@@ -64,3 +64,9 @@ gh.msi
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+
+# Protect environment secrets
+.env*
+
+# Allow safe example configuration
+!.env.example
