@@ -684,7 +684,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
 
             {/* Desktop Search Bar */}
             {resolvedVariant === 'homepage' && (
-            <div className="hidden md:flex flex-1 max-w-[1018px] mb-1 ml-auto">
+            <div className="hidden md:flex flex-1 max-w-[1038px] mb-1 ml-auto">
               <div
                 className="w-full bg-white border border-slate-200/90 rounded-[18px] shadow-[0_6px_20px_rgba(15,23,42,0.08)] px-2 py-2 transition-shadow duration-200 hover:shadow-[0_10px_28px_rgba(15,23,42,0.12)]"
               >
