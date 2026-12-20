@@ -22,6 +22,7 @@ import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
 import BusinessVerifiedBadge from '@/components/verification/BusinessVerifiedBadge';
 import toast from 'react-hot-toast';
 import { formatPrice, getAdGalleryUrls, getAdImageUrl, FALLBACK_IMAGE } from '@/lib/utils';
+import { adsApi } from '@/lib/api';
 import { subscribeWatermark } from '@/lib/image';
 import { normalizeAd } from '@/lib/normalize-ad';
 import type { NormalizedAd } from '@/lib/normalize-ad';
@@ -125,6 +126,7 @@ export default function AdDetailPage() {
   const [boostButtonLoading, setBoostButtonLoading] = useState(false);
   const [showFullscreen, setShowFullscreen] = useState(false);
   const { user } = useAuthStore();
+  const viewRecordedRef = useRef<string | null>(null);
   
   const minSwipeDistance = 50;
 
@@ -204,6 +206,18 @@ export default function AdDetailPage() {
       setError(null);
     }
   }, [fetchedAd, adLoading, adError, adFetchError, isValidSlug]);
+
+  // Record a real view when an ad detail page is opened (once per ad).
+  useEffect(() => {
+    if (!ad?.id) return;
+    const key = String(ad.id);
+    if (viewRecordedRef.current === key) return;
+    viewRecordedRef.current = key;
+
+    // Optimistic increment for immediate UI feedback; backend is source of truth on next fetch.
+    setAd((prev) => (prev && String(prev.id) === key ? { ...prev, views: (Number(prev.views) || 0) + 1 } : prev));
+    adsApi.incrementViews(ad.id).catch(() => {});
+  }, [ad?.id]);
 
   useEffect(() => {
     document.title = 'iList - Your Trusted Classified Marketplace';
@@ -556,10 +570,10 @@ export default function AdDetailPage() {
                 </div>
 
                 {/* Title */}
-                <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900">{ad.title}</h1>
+                <h1 className="text-[14px] sm:text-2xl md:text-3xl font-bold text-gray-900 leading-snug">{ad.title}</h1>
 
                 {/* Description */}
-                <div className="text-gray-600 whitespace-pre-wrap break-words pt-2 text-xs sm:text-sm md:text-base">
+                <div className="text-gray-600 whitespace-pre-wrap break-words pt-2 text-[14px]">
                   {ad.description ? (
                     <>
                       <p className={`${showFullDescription ? '' : 'line-clamp-2 sm:line-clamp-3'} transition-all duration-300`}>
@@ -568,7 +582,7 @@ export default function AdDetailPage() {
                       <div className="flex justify-end">
                         <button 
                           onClick={() => setShowFullDescription(!showFullDescription)}
-                          className="text-primary-600 hover:text-primary-700 active:scale-95 font-medium inline-flex items-center mt-1 gap-0.5 text-[10px] sm:text-xs md:text-sm transition-all duration-150"
+                          className="text-primary-600 hover:text-primary-700 active:scale-95 font-medium inline-flex items-center mt-1 gap-0.5 text-[14px] transition-all duration-150"
                         >
                           {showFullDescription ? 'Show less' : 'Show more'}
                         </button>
@@ -641,6 +655,35 @@ export default function AdDetailPage() {
                 </div>
               )}
 
+              {/* Seller Card */}
+              {(() => {
+                const sellerId = ad?.user?.id ?? ad?.user_id ?? (ad as any)?.owner_id ?? null;
+                const sellerName = ad?.user?.name || ad?.sellerName || ad?.seller || (ad as any)?.owner_name || 'Unknown Seller';
+                if (!sellerId && !sellerName) return null;
+                return (
+                  <SellerProfileCard
+                    seller={{
+                      id: sellerId,
+                      name: sellerName,
+                      avatar: ad.user?.avatar || null,
+                      full_avatar_url: ad.user?.full_avatar_url || null,
+                      google_avatar: ad.user?.google_avatar || null,
+                      facebook_avatar: ad.user?.facebook_avatar || null,
+                      verified: ad.user?.verified || false,
+                      created_at: ad.user?.created_at || ad.createdAt,
+                      phone: ad.user?.phone || ad.sellerPhone,
+                      location: ad.user?.location,
+                      is_verified: ad.user?.is_verified || false,
+                      rating: ad.user?.rating_avg || undefined,
+                      member_since: (ad.user as any)?.member_since || (ad.user as any)?.joined_date || null,
+                    }}
+                    showFollowButton={true}
+                    showLocation={false}
+                    showPhone={false}
+                  />
+                );
+              })()}
+
               {/* Contact Card */}
               <div className="bg-white rounded-2xl shadow-sm p-6">
                 <h2 className="font-semibold text-gray-900 mb-4">Contact Seller</h2>
@@ -699,34 +742,6 @@ export default function AdDetailPage() {
                   </>
                 )}
               </div>
-
-              {/* Seller Card */}
-              {(() => {
-                const sellerId = ad?.user?.id ?? ad?.user_id ?? (ad as any)?.owner_id ?? null;
-                const sellerName = ad?.user?.name || ad?.sellerName || ad?.seller || (ad as any)?.owner_name || 'Unknown Seller';
-                if (!sellerId && !sellerName) return null;
-                return (
-                  <SellerProfileCard
-                    seller={{
-                      id: sellerId,
-                      name: sellerName,
-                      avatar: ad.user?.avatar || null,
-                      full_avatar_url: ad.user?.full_avatar_url || null,
-                      google_avatar: ad.user?.google_avatar || null,
-                      facebook_avatar: ad.user?.facebook_avatar || null,
-                      verified: ad.user?.verified || false,
-                      created_at: ad.user?.created_at || ad.createdAt,
-                      phone: ad.user?.phone || ad.sellerPhone,
-                      location: ad.user?.location,
-                      is_verified: ad.user?.is_verified || false,
-                      rating: ad.user?.rating_avg || undefined,
-                    }}
-                    showFollowButton={true}
-                    showLocation={false}
-                    showPhone={false}
-                  />
-                );
-              })()}
 
               {/* Latest Reviews */}
               <div className="bg-white rounded-2xl shadow-sm p-4">

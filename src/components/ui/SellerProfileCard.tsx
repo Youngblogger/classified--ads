@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import { CheckCircle, UserPlus, Loader2, UserMinus } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
@@ -181,7 +181,7 @@ export default function SellerProfileCard({
   const currentSizes = sizes[size];
 
   const fetchFollowState = useCallback(async () => {
-    if (!sellerId || !isAuthenticated) {
+    if (!sellerId) {
       setIsInitializing(false);
       return;
     }
@@ -190,25 +190,27 @@ export default function SellerProfileCard({
       return;
     }
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-      const res = await followApi.checkFollow(sellerId);
-      clearTimeout(timeoutId);
-      const data = res.data as any;
-      setIsFollowing(data?.is_following ?? false);
-      if (data?.followers_count !== undefined) setFollowersCount(data.followers_count);
+      const res = await followApi.getUserStats(sellerId);
+      const data = (res as any)?.data as any;
+      if (data) {
+        if (typeof data.followers_count === 'number') setFollowersCount(data.followers_count);
+        if (typeof data.is_following === 'boolean') setIsFollowing(data.is_following);
+      }
     } catch {
-      // Follow status check failed — keep default state
+      // Follow stats fetch failed — keep default state
     } finally {
       setIsInitializing(false);
     }
-  }, [sellerId, isAuthenticated, isOwnProfile]);
+  }, [sellerId, isOwnProfile]);
 
   useEffect(() => {
     fetchFollowState();
   }, [fetchFollowState]);
 
+  const followRequestSeq = useRef(0);
+
   const handleFollow = async () => {
+    if (isLoading) return;
     if (!isAuthenticated) {
       toast.error('Please login to follow sellers');
       return;
@@ -222,34 +224,59 @@ export default function SellerProfileCard({
       return;
     }
 
-    setIsLoading(true);
     const previousState = isFollowing;
     const previousCount = followersCount;
+    const nextState = !isFollowing;
+    const seq = ++followRequestSeq.current;
 
-    setIsFollowing(!isFollowing);
-    setFollowersCount(c => isFollowing ? Math.max(0, c - 1) : c + 1);
+    // Instant UI feedback (no waiting spinner)
+    setIsFollowing(nextState);
+    setFollowersCount((c) => (nextState ? c + 1 : Math.max(0, c - 1)));
+    setIsLoading(true);
 
     try {
       const res = await followApi.toggleFollow(sellerId);
       const resultData = res.data as any;
-      if (resultData?.status === 'followed') {
-        setIsFollowing(true);
-        setFollowersCount(prev => Math.max(prev, 1));
-        toast.success(`Following ${seller.name}`);
-      } else if (resultData?.status === 'unfollowed') {
-        setIsFollowing(false);
-        setFollowersCount(prev => Math.max(0, prev - 1));
-        toast.success(`Unfollowed ${seller.name}`);
+      const status = resultData?.status;
+
+      if (status === 'followed' || status === 'unfollowed') {
+        const followed = status === 'followed';
+        setIsFollowing(followed);
+
+        // Sync authoritative count in background so the button doesn't feel slow
+        void (async () => {
+          try {
+            const statsRes = await followApi.getUserStats(sellerId);
+            if (seq !== followRequestSeq.current) return; // ignore stale response
+            const stats = (statsRes as any)?.data as any;
+            if (stats && typeof stats.followers_count === 'number') {
+              const serverCount = stats.followers_count;
+              if (followed && serverCount === 0) {
+                setFollowersCount(Math.max(1, previousCount + 1));
+              } else {
+                setFollowersCount(serverCount);
+              }
+            }
+            if (typeof stats?.is_following === 'boolean') {
+              setIsFollowing(stats.is_following);
+            }
+          } catch {
+            // keep optimistic state if stats refresh fails
+          }
+        })();
+
+        toast.success(followed ? `Following ${seller.name}` : `Unfollowed ${seller.name}`);
       } else {
         setIsFollowing(previousState);
         setFollowersCount(previousCount);
+        toast.error('Failed to update follow status');
       }
     } catch {
       setIsFollowing(previousState);
       setFollowersCount(previousCount);
       toast.error('Failed to update follow status');
     } finally {
-      setIsLoading(false);
+      if (seq === followRequestSeq.current) setIsLoading(false);
     }
   };
 
@@ -298,17 +325,17 @@ export default function SellerProfileCard({
             {showFollowButton && sellerId && !isOwnProfile && (
               <button
                 onClick={handleFollow}
-                disabled={isLoading || isInitializing}
+                disabled={isInitializing}
                 className={`
-                  flex items-center gap-1 px-2.5 py-1 rounded-[7px] text-[11px] font-bold transition-all duration-300 shadow-sm hover:shadow-md flex-shrink-0
+                  flex items-center gap-1 px-2.5 py-1 rounded-[7px] text-[11px] font-bold transition-all duration-200 shadow-sm hover:shadow-md flex-shrink-0
                   ${isFollowing 
                     ? 'bg-accent-600 text-white border border-accent-600 hover:bg-red-500 hover:border-red-500 group' 
                     : 'bg-gray-100 text-gray-700 hover:bg-accent-600 hover:text-white border border-gray-300'
                   }
-                  ${(isLoading || isInitializing) ? 'opacity-70 cursor-wait' : 'cursor-pointer'}
+                  ${isInitializing ? 'opacity-70 cursor-wait' : 'cursor-pointer'}
                 `}
               >
-                {isLoading ? (
+                {isInitializing ? (
                   <Loader2 className="w-2.5 h-2.5 animate-spin" />
                 ) : isFollowing ? (
                   <>
