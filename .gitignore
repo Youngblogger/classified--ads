@@ -70,3 +70,5 @@ next-env.d.ts
 
 # Allow safe example configuration
 !.env.example
+# Protect database backups
+ilist-backup*.sql
