@@ -705,11 +705,13 @@ export default function AdDetailPage() {
                   <>
                     {contactPhone ? (
                       showPhone ? (
-                        <div className="mb-3">
-                          <a href={`tel:${contactPhone}`} className="w-full py-3.5 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold text-sm sm:text-lg tracking-wide transition-colors flex items-center justify-center gap-3">
-                            <Phone className="w-5 h-5 flex-shrink-0" /><span className="truncate">{displayPhone}</span>
-                          </a>
-                        </div>
+                        <a
+                          href={`tel:${contactPhone}`}
+                          className="w-full py-3 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-medium text-sm transition-colors flex items-center justify-center gap-2 mb-3"
+                        >
+                          <Phone className="w-4 h-4 flex-shrink-0" />
+                          <span className="truncate">{displayPhone}</span>
+                        </a>
                       ) : (
                         <button 
                           onClick={() => {
