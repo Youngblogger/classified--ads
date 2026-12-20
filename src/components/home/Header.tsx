@@ -709,7 +709,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                         {isMounted ? (
                           <span 
                             key={placeholderKey}
-                            className={`inline-block transition-opacity duration-300 ${
+                            className={`inline-block text-base font-semibold transition-opacity duration-300 ${
                               isPlaceholderVisible ? 'opacity-100' : 'opacity-0'
                             }`}
                           >
