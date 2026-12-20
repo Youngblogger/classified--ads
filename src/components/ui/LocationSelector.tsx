@@ -131,7 +131,7 @@ export default function LocationSelector({ isOpen, onClose, onSelect, selectedSt
       onClick={handleOutsideClick}
     >
       <div 
-        className="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col animate-in"
+        className="bg-white rounded-2xl w-[92vw] sm:w-[70vw] max-w-[70vw] h-[95vh] max-h-[95vh] overflow-hidden flex flex-col animate-in"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
@@ -141,9 +141,10 @@ export default function LocationSelector({ isOpen, onClose, onSelect, selectedSt
               {currentLevel === 'lga' && (
                 <button 
                   onClick={handleBack}
-                  className="p-1.5 rounded-lg hover:bg-white/20 transition-colors"
+                  className="p-2 rounded-lg hover:bg-white/20 transition-colors"
+                  aria-label="Back"
                 >
-                  <ChevronLeft className="w-5 h-5" />
+                  <ChevronLeft className="w-5 h-5" strokeWidth={2.25} />
                 </button>
               )}
               <div>
@@ -157,9 +158,10 @@ export default function LocationSelector({ isOpen, onClose, onSelect, selectedSt
             </div>
             <button 
               onClick={handleClose}
-              className="p-1.5 rounded-lg hover:bg-white/20 transition-colors"
+              className="p-2 rounded-lg hover:bg-white/20 transition-colors"
+              aria-label="Close"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" strokeWidth={2.5} />
             </button>
           </div>
 

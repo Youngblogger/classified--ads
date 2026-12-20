@@ -514,7 +514,7 @@ export default function EnterpriseSidebar() {
       <aside
         ref={sidebarRef}
         onMouseLeave={handleCatLeave}
-        className="hidden lg:block w-[220px] flex-shrink-0 self-start z-40"
+        className="hidden lg:block w-[285px] flex-shrink-0 self-start z-40"
         style={{
           position: 'sticky',
           top: 'calc(104px + 8px)',

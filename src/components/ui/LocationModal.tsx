@@ -460,21 +460,32 @@ export default function LocationModal() {
       } ${
         isMobile
           ? 'inset-x-0 bottom-0 top-0 animate-slide-up'
-          : 'sm:fixed sm:top-16 sm:left-1/2 sm:-translate-x-1/2 sm:w-auto sm:flex sm:justify-center sm:p-0 inset-x-2 top-8'
+          : 'sm:fixed sm:inset-y-[2.5vh] sm:left-1/2 sm:-translate-x-1/2 sm:w-[70vw] sm:max-w-[70vw] sm:flex sm:justify-center sm:p-0 inset-x-2 top-8'
       }`}>
         <div className={`bg-white flex flex-col ${
           isMobile
             ? 'w-full h-full rounded-none'
-            : 'w-full max-w-md sm:w-[480px] rounded-xl sm:animate-scale-in h-[50vh] sm:h-[78vh]'
+            : 'w-full sm:w-[70vw] sm:max-w-[70vw] rounded-xl sm:animate-scale-in h-[70vh] sm:h-full'
         }`} onClick={(e) => e.stopPropagation()}>
           {/* Header */}
           <div className="bg-primary-600 px-4 py-2.5 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-white" />
-              <h2 className="text-sm font-bold text-white">Select Location</h2>
+              {showLGAView ? (
+                <>
+                  <button onClick={handleBack} className="p-1.5 -ml-1 hover:bg-white/20 rounded-lg transition-colors" aria-label="Back">
+                    <ChevronRight className="w-5 h-5 text-white rotate-180" strokeWidth={2.25} />
+                  </button>
+                  <h2 className="text-sm font-bold text-white">{selectedState?.name}</h2>
+                </>
+              ) : (
+                <>
+                  <MapPin className="w-4 h-4 text-white" />
+                  <h2 className="text-sm font-bold text-white">Select Location</h2>
+                </>
+              )}
             </div>
-            <button onClick={handleClose} className="p-1 hover:bg-white/20 rounded-full transition-colors">
-              <X className="w-4 h-4 text-white" />
+            <button onClick={handleClose} className="p-2 -mr-1 hover:bg-white/20 rounded-lg transition-colors" aria-label="Close">
+              <X className="w-5 h-5 text-white" strokeWidth={2.5} />
             </button>
           </div>
 
@@ -665,42 +676,42 @@ export default function LocationModal() {
                     {/* All Nigeria */}
                     <button
                       onClick={() => selectAndClose({ name: 'All Nigeria', slug: '', lga: null })}
-                      className={`w-full flex items-center gap-2 p-2.5 rounded-lg transition-colors border ${
+                      className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl transition-colors border ${
                         !selectedState ? 'bg-primary-50 border-primary-200' : 'bg-white border-gray-100 hover:bg-gray-50'
                       }`}
                     >
-                      <div className={`w-7 h-7 rounded-full flex items-center justify-center ${
+                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
                         !selectedState ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-500'
                       }`}>
-                        <Globe className="w-3.5 h-3.5" />
+                        <Globe className="w-4 h-4" />
                       </div>
-                      <span className="font-medium text-dark text-sm">All Nigeria</span>
+                      <span className="font-semibold text-dark text-base">All Nigeria</span>
                     </button>
 
                     {filteredLocations.map((state) => (
                       <button
                         key={state.id}
                         onClick={() => handleStateClick(state)}
-                        className={`w-full flex items-center justify-between p-2 rounded-lg transition-colors border ${
+                        className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition-colors border ${
                           selectedState?.id === state.id
                             ? 'bg-primary-50 border-primary-200'
                             : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200'
                         }`}
                       >
-                        <div className="flex items-center gap-2">
-                          <div className={`w-7 h-7 rounded-full flex items-center justify-center ${
+                        <div className="flex items-center gap-3">
+                          <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${
                             selectedState?.id === state.id ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-500'
                           }`}>
-                            <MapPin className="w-3.5 h-3.5" />
+                            <MapPin className="w-4 h-4" />
                           </div>
                           <div className="text-left">
-                            <span className="font-medium text-dark text-sm">{state.name}</span>
+                            <span className="font-semibold text-dark text-base">{state.name}</span>
                             {state.children && state.children.length > 0 && (
-                              <span className="text-xs text-gray-400 ml-1">({state.children.length})</span>
+                              <span className="text-sm text-gray-400 ml-1.5">({state.children.length})</span>
                             )}
                           </div>
                         </div>
-                        <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
+                        <ChevronRight className="w-4 h-4 text-gray-400" />
                       </button>
                     ))}
                   </div>
@@ -709,13 +720,13 @@ export default function LocationModal() {
 
               {/* Footer */}
               {!isMobile && (
-                <div className="px-4 py-2.5 border-t border-gray-100 bg-gray-50 sm:rounded-b-2xl">
-                  <div className="flex gap-2.5">
-                    <button onClick={handleClose} className="flex-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg font-medium text-sm transition-colors">Cancel</button>
+                <div className="px-4 py-3 border-t border-gray-100 bg-gray-50 sm:rounded-b-2xl">
+                  <div className="flex gap-3">
+                    <button onClick={handleClose} className="flex-1 px-4 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl font-semibold text-base transition-colors">Cancel</button>
                     <button
                       onClick={() => { if (selectedState) selectAndClose({ id: selectedState.id, name: selectedState.name, slug: selectedState.slug, lga: selectedLGA?.name || null }); }}
                       disabled={!selectedState}
-                      className="flex-1 px-3 py-2 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-lg font-medium text-sm transition-colors"
+                      className="flex-1 px-4 py-3 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-xl font-semibold text-base transition-colors"
                     >Apply</button>
                   </div>
                 </div>
@@ -726,17 +737,6 @@ export default function LocationModal() {
           {/* LGA Selection View */}
           {showLGAView && selectedState && (
             <>
-              <div className="bg-primary-600 px-4 py-2.5 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2">
-                  <button onClick={handleBack} className="p-1 -ml-1 hover:bg-white/20 rounded-lg">
-                    <ChevronRight className="w-4 h-4 text-white rotate-180" />
-                  </button>
-                  <h2 className="text-sm font-bold text-white">{selectedState.name}</h2>
-                </div>
-                <button onClick={handleClose} className="p-1 hover:bg-white/20 rounded-full transition-colors">
-                  <X className="w-4 h-4 text-white" />
-                </button>
-              </div>
 
               <div className="mx-3 mt-2.5 mb-1 px-3 py-1.5 bg-primary-50 rounded-lg sm:mx-4">
                 <button onClick={handleBack} className="text-[11px] text-primary-600 hover:underline flex items-center gap-1">
@@ -776,26 +776,28 @@ export default function LocationModal() {
                   <div className="space-y-0.5">
                     <button
                       onClick={() => selectAndClose({ id: selectedState.id, name: selectedState.name, slug: selectedState.slug, lga: null })}
-                      className="w-full flex items-center gap-2 p-2 rounded-lg transition-colors border bg-white border-gray-100 hover:bg-gray-50"
+                      className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl transition-colors border bg-white border-gray-100 hover:bg-gray-50"
                     >
-                      <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                      <span className="font-medium text-dark text-sm">All areas in {selectedState.name}</span>
+                      <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center">
+                        <MapPin className="w-4 h-4 text-gray-500" />
+                      </div>
+                      <span className="font-semibold text-dark text-base">All areas in {selectedState.name}</span>
                     </button>
                     {filteredLGAs.map((lga) => (
                       <button
                         key={lga.id}
                         onClick={() => handleLGASelect(lga)}
-                        className={`w-full flex items-center justify-between p-2 rounded-lg transition-colors border ${
+                        className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition-colors border ${
                           selectedLGA?.id === lga.id
                             ? 'bg-primary-50 border-primary-200'
                             : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200'
                         }`}
                       >
-                        <span className="font-medium text-dark text-sm">{lga.name}</span>
+                        <span className="font-semibold text-dark text-base">{lga.name}</span>
                         {selectedLGA?.id === lga.id ? (
-                          <Check className="w-3.5 h-3.5 text-primary-600" />
+                          <Check className="w-4 h-4 text-primary-600" />
                         ) : (
-                          <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
+                          <ChevronRight className="w-4 h-4 text-gray-400" />
                         )}
                       </button>
                     ))}
@@ -803,10 +805,10 @@ export default function LocationModal() {
                 )}
               </div>
 
-              <div className="px-4 py-2.5 border-t border-gray-100 bg-white">
-                <div className="flex gap-2.5">
-                  <button onClick={handleBack} className="flex-1 px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium text-sm transition-colors">Back</button>
-                  <button onClick={handleConfirm} disabled={!selectedLGA} className="flex-1 px-3 py-2 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-xl font-medium text-sm transition-colors">
+              <div className="px-4 py-3 border-t border-gray-100 bg-white">
+                <div className="flex gap-3">
+                  <button onClick={handleBack} className="flex-1 px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold text-base transition-colors">Back</button>
+                  <button onClick={handleConfirm} disabled={!selectedLGA} className="flex-1 px-4 py-3 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-xl font-semibold text-base transition-colors">
                     {selectedLGA ? `Apply: ${selectedLGA.name}` : 'Select an area'}
                   </button>
                 </div>
