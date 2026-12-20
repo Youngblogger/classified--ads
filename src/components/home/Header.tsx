@@ -646,7 +646,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
       {/* MAIN HEADER */}
       <div className={cn('shadow-header', resolvedVariant === 'homepage' ? 'h-auto' : 'h-16')} style={{ backgroundColor: '#3db83a' }}>
         <div className="container-app">
-          <div className={cn('flex items-center justify-between gap-3 md:gap-4', resolvedVariant === 'homepage' ? 'pt-[35px] pb-[40px]' : 'h-16 pb-2')}>
+          <div className={cn('flex items-center justify-between gap-3 md:gap-4', resolvedVariant === 'homepage' ? 'pt-[40px] pb-[10px]' : 'h-16 pb-2')}>
             {/* Logo */}
             <Link href="/" className="flex-shrink-0">
               <Image 
@@ -661,9 +661,9 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
 
             {/* Desktop Search Bar */}
             {resolvedVariant === 'homepage' && (
-            <div className="hidden md:flex flex-1 max-w-[1038px] mb-1 ml-auto">
+            <div className="hidden md:flex flex-1 max-w-[1018px] mb-1 ml-auto">
               <div
-                className="w-full bg-white border border-slate-200/90 rounded-[18px] shadow-[0_6px_20px_rgba(15,23,42,0.08)] px-2 py-2 transition-shadow duration-200 hover:shadow-[0_10px_28px_rgba(15,23,42,0.12)]"
+                className="w-full bg-white border border-gray-200/70 rounded-[18px] shadow-[0_6px_20px_rgba(15,23,42,0.08)] px-2 py-2 transition-shadow duration-200 hover:shadow-[0_10px_28px_rgba(15,23,42,0.12)]"
               >
                 <div className="relative flex w-full items-center gap-2" ref={searchRef}>
                   <div className="relative group flex-1 min-w-0">
@@ -680,7 +680,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                         }}
                         onFocus={() => setShowSearchDropdown(true)}
                         onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                        className="w-full h-12 pl-11 pr-12 bg-slate-50/70 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 transition-all duration-200"
+                        className="w-full h-[50px] pl-11 pr-12 bg-slate-50/70 rounded-xl border border-gray-200/70 hover:border-primary-300 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 transition-all duration-200"
                         autoComplete="off"
                         autoCorrect="off"
                         spellCheck="false"
@@ -731,7 +731,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                         id="header-search-category"
                         value={selectedCategorySlug}
                         onChange={(e) => setSelectedCategorySlug(e.target.value)}
-                        className="w-full h-12 pl-9 pr-8 bg-slate-50/70 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 transition-colors appearance-none cursor-pointer"
+                        className="w-full h-[50px] pl-9 pr-8 bg-slate-50/70 border border-gray-200/70 rounded-xl text-sm font-medium text-slate-700 hover:border-primary-300 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 transition-colors appearance-none cursor-pointer"
                       >
                         <option value="">All Categories</option>
                         {apiCategories.map((cat) => (
@@ -745,7 +745,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                   <button
                     type="button"
                     onClick={openLocationModal}
-                    className="h-12 min-w-0 lg:min-w-[170px] max-w-[220px] px-3 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 transition-colors shrink-0"
+                    className="h-[50px] min-w-0 lg:min-w-[170px] max-w-[220px] px-3 inline-flex items-center gap-2 rounded-xl border border-gray-200/70 bg-slate-50/70 text-slate-700 hover:border-primary-300 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 transition-colors shrink-0"
                     title={selectedLocationState}
                   >
                     <MapPin className="w-4 h-4 text-primary-600 flex-shrink-0" />
@@ -756,7 +756,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                   <button
                     onClick={handleSearch}
                     type="button"
-                    className="h-12 px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 text-white text-sm font-semibold shadow-sm hover:bg-primary-700 active:bg-primary-800 transition-colors shrink-0"
+                    className="h-[50px] px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 text-white text-sm font-semibold shadow-sm hover:bg-primary-700 active:bg-primary-800 transition-colors shrink-0"
                   >
                     <Search className="w-4 h-4" />
                     <span className="hidden sm:inline">Search</span>
