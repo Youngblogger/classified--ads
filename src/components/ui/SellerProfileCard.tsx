@@ -161,8 +161,8 @@ export default function SellerProfileCard({
   const [isFollowing, setIsFollowing] = useState(seller.is_following || false);
   const [followersCount, setFollowersCount] = useState(seller.followers_count || 0);
   const [isLoading, setIsLoading] = useState(false);
-  const [isInitializing, setIsInitializing] = useState(true);
   const [imgError, setImgError] = useState(false);
+  const followRequestSeq = useRef(0);
   
   const sellerAny = seller as any;
   const sellerId = seller.id != null && seller.id !== '' ? String(seller.id) : null;
@@ -180,16 +180,11 @@ export default function SellerProfileCard({
   const currentSizes = sizes[size];
 
   const fetchFollowState = useCallback(async () => {
-    if (!sellerId) {
-      setIsInitializing(false);
-      return;
-    }
-    if (isOwnProfile) {
-      setIsInitializing(false);
-      return;
-    }
+    if (!sellerId || isOwnProfile) return;
+    const seqAtStart = followRequestSeq.current;
     try {
       const res = await followApi.getUserStats(sellerId);
+      if (seqAtStart !== followRequestSeq.current) return;
       const data = (res as any)?.data as any;
       if (data) {
         if (typeof data.followers_count === 'number') setFollowersCount(data.followers_count);
@@ -197,16 +192,12 @@ export default function SellerProfileCard({
       }
     } catch {
       // Follow stats fetch failed — keep default state
-    } finally {
-      setIsInitializing(false);
     }
   }, [sellerId, isOwnProfile]);
 
   useEffect(() => {
     fetchFollowState();
   }, [fetchFollowState]);
-
-  const followRequestSeq = useRef(0);
 
   const handleFollow = async () => {
     if (isLoading) return;
@@ -324,19 +315,15 @@ export default function SellerProfileCard({
             {showFollowButton && sellerId && !isOwnProfile && (
               <button
                 onClick={handleFollow}
-                disabled={isInitializing}
                 className={`
-                  flex items-center gap-1 px-2.5 py-1 rounded-[7px] text-[11px] font-bold transition-all duration-200 shadow-sm hover:shadow-md flex-shrink-0
+                  flex items-center gap-1 px-2.5 py-1 rounded-[7px] text-[11px] font-bold transition-all duration-200 shadow-sm hover:shadow-md flex-shrink-0 cursor-pointer
                   ${isFollowing 
                     ? 'bg-accent-600 text-white border border-accent-600 hover:bg-red-500 hover:border-red-500 group' 
                     : 'bg-gray-100 text-gray-700 hover:bg-accent-600 hover:text-white border border-gray-300'
                   }
-                  ${isInitializing ? 'opacity-70 cursor-wait' : 'cursor-pointer'}
                 `}
               >
-                {isInitializing ? (
-                  <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                ) : isFollowing ? (
+                {isFollowing ? (
                   <>
                     <UserMinus className="w-2.5 h-2.5 group-hover:block hidden" />
                     <CheckCircle className="w-2.5 h-2.5 block group-hover:hidden" />
