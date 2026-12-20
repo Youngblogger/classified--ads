@@ -570,7 +570,7 @@ export default function AdDetailPage() {
                 </div>
 
                 {/* Title */}
-                <h1 className="text-[14px] sm:text-2xl md:text-3xl font-bold text-gray-900 leading-snug">{ad.title}</h1>
+                <h1 className="text-[14px] font-bold text-gray-900 leading-snug">{ad.title}</h1>
 
                 {/* Description */}
                 <div className="text-gray-600 whitespace-pre-wrap break-words pt-2 text-[14px]">
@@ -670,12 +670,12 @@ export default function AdDetailPage() {
                       google_avatar: ad.user?.google_avatar || null,
                       facebook_avatar: ad.user?.facebook_avatar || null,
                       verified: ad.user?.verified || false,
-                      created_at: ad.user?.created_at || ad.createdAt,
+                      created_at: ad.user?.created_at || (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
                       phone: ad.user?.phone || ad.sellerPhone,
                       location: ad.user?.location,
                       is_verified: ad.user?.is_verified || false,
                       rating: ad.user?.rating_avg || undefined,
-                      member_since: (ad.user as any)?.member_since || (ad.user as any)?.joined_date || null,
+                      member_since: (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
                     }}
                     showFollowButton={true}
                     showLocation={false}

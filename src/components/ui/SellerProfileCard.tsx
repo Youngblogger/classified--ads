@@ -39,14 +39,13 @@ interface SellerProfileCardProps {
 }
 
 function formatDate(dateString?: string): string {
-  if (!dateString) return 'N/A';
+  if (!dateString) return 'Recently';
   const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return 'Recently';
   const now = new Date();
   // Cap at current date to prevent future dates
-  if (date > now) {
-    return now.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  }
-  return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const safeDate = date > now ? now : date;
+  return safeDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 function formatFollowers(count?: number): string {
