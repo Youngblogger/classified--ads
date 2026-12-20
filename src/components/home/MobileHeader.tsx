@@ -87,7 +87,7 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
       <header
         className="fixed top-0 left-0 right-0 z-[100] transition-shadow duration-300"
         style={{
-          background: 'linear-gradient(135deg, #00B53F 0%, #009E38 50%, #008C31 100%)',
+          background: '#3db83a',
           boxShadow: hasShadow ? '0 4px 20px rgba(0, 0, 0, 0.15)' : '0 1px 3px rgba(0, 0, 0, 0.08)',
         }}
       >
@@ -194,14 +194,20 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
         </div>
 
         {/* Search Bar */}
-        <div className="px-4 pb-3 pt-1.5">
-          <button
-            onClick={() => setSearchOpen(true)}
-            className="flex items-center gap-2 w-full px-3 py-2.5 bg-white/15 backdrop-blur-sm rounded-xl border border-white/20 active:bg-white/25 transition-colors cursor-pointer text-left"
-          >
-            <Search className="w-4 h-4 text-white/70 flex-shrink-0" />
-            <span className="text-[13px] text-white/60 flex-1">Search phones, cars, properties...</span>
-          </button>
+        <div className="px-3 pb-3 pt-1.5">
+          <div className="bg-white rounded-[18px] border border-slate-200/90 shadow-[0_6px_18px_rgba(15,23,42,0.10)] p-1.5">
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="flex items-center gap-2.5 w-full px-3.5 py-3 bg-slate-50/80 rounded-xl border border-slate-200 active:bg-slate-100 hover:border-slate-300 transition-colors cursor-pointer text-left"
+              aria-label="Open search"
+            >
+              <Search className="w-4 h-4 text-primary-600 flex-shrink-0" />
+              <span className="text-[13px] text-slate-500 flex-1 truncate">Search phones, cars, properties...</span>
+              <span className="hidden xs:inline-flex items-center px-2.5 py-1 rounded-lg bg-primary-600 text-white text-[11px] font-semibold shrink-0">
+                Search
+              </span>
+            </button>
+          </div>
         </div>
       </header>
 

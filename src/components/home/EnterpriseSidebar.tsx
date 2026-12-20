@@ -514,10 +514,11 @@ export default function EnterpriseSidebar() {
       <aside
         ref={sidebarRef}
         onMouseLeave={handleCatLeave}
-        className="hidden lg:block w-[285px] flex-shrink-0 self-start z-40"
+        className="hidden lg:block w-[365px] flex-shrink-0 self-start z-40"
         style={{
           position: 'sticky',
           top: 'calc(104px + 8px)',
+          marginLeft: 'calc(-1rem - max(0px, (100vw - 1536px) / 2))',
         }}
       >
         <div className="bg-white rounded-xl border border-gray-100/80 shadow-sm flex flex-col overflow-hidden"
@@ -618,7 +619,7 @@ export default function EnterpriseSidebar() {
                       <Link href={`/ads?category=${cat.slug}`} className="flex items-center gap-2.5 flex-1 min-w-0" onClick={() => addRecentlyViewed(cat)}>
                         {renderIcon(cat)}
                         <div className="flex-1 min-w-0">
-                          <span className="text-sm font-medium truncate leading-tight block">{cat.name}</span>
+                          <span className="text-base font-medium truncate leading-tight block">{cat.name}</span>
                           <div className="flex items-center gap-1 mt-0.5">
                             {label && <Badge type={label} />}
                           </div>

@@ -161,6 +161,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
   const { selectedLocation, setSelectedLocation } = useGlobalStore();
   
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategorySlug, setSelectedCategorySlug] = useState<string>('');
   const [selectedLocationState, setSelectedLocationState] = useState<string>('All Nigeria');
   const [selectedLocationSlug, setSelectedLocationSlug] = useState<string | null>(null);
   const [selectedLGA, setSelectedLGA] = useState<string | null>(null);
@@ -380,6 +381,9 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
       setShowSearchDropdown(false);
       const params = new URLSearchParams();
       params.append('q', searchQuery.trim());
+      if (selectedCategorySlug) {
+        params.append('category', selectedCategorySlug);
+      }
       if (selectedLocationSlug) {
         params.append('location', selectedLocationSlug);
       }
@@ -637,10 +641,10 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-[100] w-full bg-primary-600">
+    <header className="fixed top-0 left-0 right-0 z-[100] w-full" style={{ backgroundColor: '#3db83a' }}>
       {/* TOP BAR */}
       {resolvedVariant === 'homepage' && (
-        <div className="bg-primary-600">
+        <div style={{ backgroundColor: '#3db83a' }}>
           <div className="container-app">
             <div className="flex items-center justify-between h-10 text-sm">
               {/* Left - Location */}
@@ -663,9 +667,9 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
       )}
 
       {/* MAIN HEADER */}
-      <div className={cn('bg-primary-600 shadow-header', resolvedVariant === 'homepage' ? 'h-16' : 'h-16')}>
+      <div className={cn('shadow-header', resolvedVariant === 'homepage' ? 'h-[76px]' : 'h-16')} style={{ backgroundColor: '#3db83a' }}>
         <div className="container-app">
-          <div className={cn('flex items-center justify-between gap-4 pb-2', resolvedVariant === 'homepage' ? 'h-16' : 'h-16')}>
+          <div className={cn('flex items-center justify-between gap-3 md:gap-4', resolvedVariant === 'homepage' ? 'h-[76px] pb-1' : 'h-16 pb-2')}>
             {/* Logo */}
             <Link href="/" className="flex-shrink-0">
               <Image 
@@ -680,67 +684,106 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
 
             {/* Desktop Search Bar */}
             {resolvedVariant === 'homepage' && (
-            <div className="hidden md:flex flex-1 max-w-2xl mb-1">
-              <div className="relative flex w-full items-center" ref={searchRef}>
-                <div className="relative group w-full">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Search className="w-5 h-5 text-slate-400 group-focus-within:text-primary-600 transition-colors" />
-                  </div>
-                  <div className="relative w-full">
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => {
-                        setSearchQuery(e.target.value);
-                        setShowSearchDropdown(true);
-                      }}
-                      onFocus={() => setShowSearchDropdown(true)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                      className="w-full pl-10 pr-14 py-2.5 md:py-3 bg-white rounded-full border-0 focus:outline-none focus:ring-2 focus:ring-primary-400 text-base font-semibold shadow-sm transition-all duration-300"
-                      autoComplete="off"
-                      autoCorrect="off"
-                      spellCheck="false"
-                    />
-                    {!searchQuery && (
-                      <span 
-                        className="absolute left-10 top-1/2 -translate-y-1/2 text-base font-medium text-slate-400 pointer-events-none"
+            <div className="hidden md:flex flex-1 max-w-[1018px] mb-1 ml-auto">
+              <div
+                className="w-full bg-white border border-slate-200/90 rounded-[18px] shadow-[0_6px_20px_rgba(15,23,42,0.08)] px-2 py-2 transition-shadow duration-200 hover:shadow-[0_10px_28px_rgba(15,23,42,0.12)]"
+              >
+                <div className="relative flex w-full items-center gap-2" ref={searchRef}>
+                  <div className="relative group flex-1 min-w-0">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                      <Search className="w-5 h-5 text-slate-400 group-focus-within:text-primary-600 transition-colors" />
+                    </div>
+                    <div className="relative w-full">
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => {
+                          setSearchQuery(e.target.value);
+                          setShowSearchDropdown(true);
+                        }}
+                        onFocus={() => setShowSearchDropdown(true)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                        className="w-full h-12 pl-11 pr-12 bg-slate-50/70 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 transition-all duration-200"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck="false"
+                        aria-label="Search listings"
+                      />
+                      {!searchQuery && (
+                        <span 
+                          className="absolute left-11 top-1/2 -translate-y-1/2 text-[15px] font-medium text-slate-400 pointer-events-none pr-10 truncate max-w-[calc(100%-3rem)]"
+                        >
+                          Search:{' '}
+                          {isMounted ? (
+                            <span 
+                              key={placeholderKey}
+                              className={`inline-block text-[15px] font-semibold text-slate-500 transition-opacity duration-300 ${
+                                isPlaceholderVisible ? 'opacity-100' : 'opacity-0'
+                              }`}
+                            >
+                              {placeholderWords[placeholderIndex]}
+                            </span>
+                          ) : null}
+                        </span>
+                      )}
+                    </div>
+                    {isSearching && (
+                      <div className="absolute inset-y-0 right-3 flex items-center">
+                        <Loader2 className="w-5 h-5 text-primary-600 animate-spin" />
+                      </div>
+                    )}
+                    {searchQuery && !isSearching && (
+                      <button
+                        onClick={() => setSearchQuery('')}
+                        type="button"
+                        className="absolute inset-y-0 right-2 my-auto h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                        aria-label="Clear search"
                       >
-                        Search:{' '}
-                        {isMounted ? (
-                          <span 
-                            key={placeholderKey}
-                            className={`inline-block text-lg font-bold transition-opacity duration-300 ${
-                              isPlaceholderVisible ? 'opacity-100' : 'opacity-0'
-                            }`}
-                          >
-                            {placeholderWords[placeholderIndex]}
-                          </span>
-                        ) : null}
-                      </span>
+                        <X className="w-4 h-4" />
+                      </button>
                     )}
                   </div>
-                  {isSearching && (
-                    <div className="absolute inset-y-0 right-28 flex items-center">
-                      <Loader2 className="w-5 h-5 text-primary-600 animate-spin" />
+
+                  <div className="hidden lg:block h-8 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+
+                  <div className="hidden lg:flex items-center min-w-[170px] max-w-[190px]">
+                    <label className="sr-only" htmlFor="header-search-category">Category</label>
+                    <div className="relative w-full">
+                      <Grid3X3 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                      <select
+                        id="header-search-category"
+                        value={selectedCategorySlug}
+                        onChange={(e) => setSelectedCategorySlug(e.target.value)}
+                        className="w-full h-12 pl-9 pr-8 bg-slate-50/70 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 transition-colors appearance-none cursor-pointer"
+                      >
+                        <option value="">All Categories</option>
+                        {apiCategories.map((cat) => (
+                          <option key={cat.id} value={cat.slug}>{cat.name}</option>
+                        ))}
+                      </select>
+                      <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                     </div>
-                  )}
-                  {searchQuery ? (
-                    <button
-                      onClick={() => setSearchQuery('')}
-                      type="button"
-                      className="absolute inset-y-0 right-28 flex items-center pr-2 rounded-full transition-colors"
-                    >
-                      <X className="w-4 h-4 text-slate-400" />
-                    </button>
-                  ) : (
-                    <button
-                      onClick={handleSearch}
-                      type="button"
-                      className="absolute inset-y-0 right-3 flex items-center pr-1 rounded-full transition-colors"
-                    >
-                      <Search className="w-5 h-5 text-slate-400" />
-                    </button>
-                  )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={openLocationModal}
+                    className="h-12 min-w-0 lg:min-w-[170px] max-w-[220px] px-3 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 text-slate-700 hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-400 transition-colors shrink-0"
+                    title={selectedLocationState}
+                  >
+                    <MapPin className="w-4 h-4 text-primary-600 flex-shrink-0" />
+                    <span className="text-sm font-medium truncate">{selectedLocationState}</span>
+                    <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0 ml-auto hidden sm:block" />
+                  </button>
+
+                  <button
+                    onClick={handleSearch}
+                    type="button"
+                    className="h-12 px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 text-white text-sm font-semibold shadow-sm hover:bg-primary-700 active:bg-primary-800 transition-colors shrink-0"
+                  >
+                    <Search className="w-4 h-4" />
+                    <span className="hidden sm:inline">Search</span>
+                  </button>
                 </div>
                 
                 {/* Search Dropdown */}
