@@ -663,9 +663,9 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
       )}
 
       {/* MAIN HEADER */}
-      <div className={cn('bg-primary-600 shadow-header', resolvedVariant === 'homepage' ? 'h-14' : 'h-16')}>
+      <div className={cn('bg-primary-600 shadow-header', resolvedVariant === 'homepage' ? 'h-16' : 'h-16')}>
         <div className="container-app">
-          <div className={cn('flex items-center justify-between gap-4', resolvedVariant === 'homepage' ? 'h-14' : 'h-16')}>
+          <div className={cn('flex items-center justify-between gap-4 pb-2', resolvedVariant === 'homepage' ? 'h-16' : 'h-16')}>
             {/* Logo */}
             <Link href="/" className="flex-shrink-0">
               <Image 
@@ -680,7 +680,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
 
             {/* Desktop Search Bar */}
             {resolvedVariant === 'homepage' && (
-            <div className="hidden md:flex flex-1 max-w-2xl">
+            <div className="hidden md:flex flex-1 max-w-2xl mb-1">
               <div className="relative flex w-full items-center" ref={searchRef}>
                 <div className="relative group w-full">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -696,20 +696,20 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                       }}
                       onFocus={() => setShowSearchDropdown(true)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                      className="w-full pl-10 pr-14 py-2.5 md:py-3 bg-white rounded-full border-0 focus:outline-none focus:ring-2 focus:ring-primary-400 text-[15px] shadow-sm transition-all duration-300"
+                      className="w-full pl-10 pr-14 py-2.5 md:py-3 bg-white rounded-full border-0 focus:outline-none focus:ring-2 focus:ring-primary-400 text-base font-semibold shadow-sm transition-all duration-300"
                       autoComplete="off"
                       autoCorrect="off"
                       spellCheck="false"
                     />
                     {!searchQuery && (
                       <span 
-                        className="absolute left-10 top-1/2 -translate-y-1/2 text-sm text-slate-400 pointer-events-none"
+                        className="absolute left-10 top-1/2 -translate-y-1/2 text-base font-medium text-slate-400 pointer-events-none"
                       >
-                        Search{' '}
+                        Search:{' '}
                         {isMounted ? (
                           <span 
                             key={placeholderKey}
-                            className={`inline-block text-base font-semibold transition-opacity duration-300 ${
+                            className={`inline-block text-lg font-bold transition-opacity duration-300 ${
                               isPlaceholderVisible ? 'opacity-100' : 'opacity-0'
                             }`}
                           >
@@ -900,7 +900,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
               )}
               {/* Desktop Actions */}
               <div className="hidden md:flex items-center gap-1">
-                {(authState === 'authenticated' || isAuthenticated) ? (
+                {(authState === 'authenticated' || (isMounted && isAuthenticated)) ? (
                   <>
                     {/* Notifications Bell with Tabs */}
                     <div className="relative" ref={notificationRef}>
