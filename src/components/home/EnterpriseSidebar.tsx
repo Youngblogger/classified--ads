@@ -518,7 +518,7 @@ export default function EnterpriseSidebar() {
         style={{
           position: 'sticky',
           top: 'calc(104px + 8px)',
-          marginLeft: 'calc(-1rem - max(0px, (100vw - 1536px) / 2))',
+          marginLeft: 'calc(-1rem - max(0px, (100vw - 1536px) / 2) + 20px)',
         }}
       >
         <div className="bg-white rounded-xl border border-gray-100/80 shadow-sm flex flex-col overflow-hidden"

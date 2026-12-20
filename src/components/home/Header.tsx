@@ -642,34 +642,11 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
 
   return (
     <header className="fixed top-0 left-0 right-0 z-[100] w-full" style={{ backgroundColor: '#3db83a' }}>
-      {/* TOP BAR */}
-      {resolvedVariant === 'homepage' && (
-        <div style={{ backgroundColor: '#3db83a' }}>
-          <div className="container-app">
-            <div className="flex items-center justify-between h-10 text-sm">
-              {/* Left - Location */}
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={openLocationModal}
-                  className="flex items-center gap-1.5 text-white hover:text-primary-100 transition-colors"
-                >
-                  📍
-                  <span className="hidden sm:inline capitalize">{selectedLocationState.toLowerCase()}</span>
-                </button>
-              </div>
-
-              {/* Right - Links */}
-              <div className="flex items-center gap-4">
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* MAIN HEADER */}
-      <div className={cn('shadow-header', resolvedVariant === 'homepage' ? 'h-[76px]' : 'h-16')} style={{ backgroundColor: '#3db83a' }}>
+      <div className={cn('shadow-header', resolvedVariant === 'homepage' ? 'h-auto' : 'h-16')} style={{ backgroundColor: '#3db83a' }}>
         <div className="container-app">
-          <div className={cn('flex items-center justify-between gap-3 md:gap-4', resolvedVariant === 'homepage' ? 'h-[76px] pb-1' : 'h-16 pb-2')}>
+          <div className={cn('flex items-center justify-between gap-3 md:gap-4', resolvedVariant === 'homepage' ? 'pt-[35px] pb-[40px]' : 'h-16 pb-2')}>
             {/* Logo */}
             <Link href="/" className="flex-shrink-0">
               <Image 
@@ -815,7 +792,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                                   )}
                                   <div className="flex-1 min-w-0">
                                     <p className="text-sm font-medium text-slate-900 truncate">{ad.title}</p>
-                                    <p className="text-sm font-bold text-primary-600">₦{ad.price?.toLocaleString()}</p>
+                                    <p className="text-sm font-bold text-primary-600">â‚¦{ad.price?.toLocaleString()}</p>
                                   </div>
                                   <ArrowRight className="w-4 h-4 text-slate-300" />
                                 </button>
