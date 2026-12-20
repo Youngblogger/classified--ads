@@ -12,7 +12,7 @@ export default function PostAdPage() {
         <ResponsiveHeader variant="default" />
       </div>
       
-      <main className="flex-1 pt-16 md:pt-24 pb-8">
+      <main className="flex-1 pt-16 md:pt-[140px] pb-8">
         <div className="container-app">
           <PostAdForm />
         </div>

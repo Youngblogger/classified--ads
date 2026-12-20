@@ -64,7 +64,7 @@ function CategoryPageContent() {
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
       <ResponsiveHeader />
-      <main className="flex-1 w-full px-4 pb-6 md:px-6 md:pt-24 lg:px-8">
+      <main className="flex-1 w-full px-4 pb-6 md:px-6 md:pt-[140px] lg:px-8">
         <div className="max-w-7xl mx-auto">
           {/* Breadcrumbs */}
           <nav className="flex items-center gap-1.5 text-sm text-gray-500 py-3 md:py-4" aria-label="Breadcrumb">
