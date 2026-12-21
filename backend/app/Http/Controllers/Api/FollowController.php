@@ -9,59 +9,109 @@ use App\Models\User;
 use App\Services\NotificationService;
 use App\Services\ReviewerNameUtility;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 class FollowController extends Controller
 {
-    private function resolveUserId($rawUserId, ?string $displayName = null): ?int
-    {
-        if (!$rawUserId) return null;
-
-        $userId = $rawUserId;
-        if (!is_numeric($userId)) {
-            $hash = 5381;
-            for ($i = 0; $i < strlen($userId); $i++) {
-                $hash = (($hash << 5) + $hash) + ord($userId[$i]);
-                $hash = unpack('l', pack('l', $hash))[1];
-            }
-            $userId = abs($hash) ?: 1;
-        } else {
-            $userId = (int) $userId;
-        }
-
-        $user = User::find($userId);
-        if (!$user) {
-            if (is_string($rawUserId) && !is_numeric($rawUserId)) {
-                $user = User::where('name', $rawUserId)->first();
-            }
-        }
-
-        if (!$user) {
-            try {
-                $resolvedName = $displayName ? ReviewerNameUtility::normalize($displayName) : 'FollowUser';
-                $user = new User();
-                $user->id = $userId;
-                $user->name = $resolvedName;
-                $user->email = $rawUserId . '@follow.placeholder.local';
-                $user->password = bcrypt(Str::random(32));
-                $user->save();
-            } catch (\Illuminate\Database\QueryException $e) {
-                $user = User::find($userId);
-                if (!$user) throw $e;
-            }
-        }
-
-        return $user ? (int) $user->id : null;
-    }
-
-    private function getAuthUserId(Request $request): ?int
+    private function resolveAuthenticatedUser(Request $request): ?User
     {
         $sanctumUser = $request->user();
-        if ($sanctumUser) return (int) $sanctumUser->id;
-        $userId = $request->input('user_id');
-        $userName = $request->input('user_name');
-        return $this->resolveUserId($userId, $userName);
+        if ($sanctumUser instanceof User) {
+            return $sanctumUser;
+        }
+
+        $token = $request->bearerToken();
+        if (!$token) {
+            return null;
+        }
+
+        // Try Sanctum personal access token manually (in case route is not behind auth.api)
+        try {
+            $accessToken = \Laravel\Sanctum\PersonalAccessToken::findToken($token);
+            if ($accessToken && $accessToken->tokenable instanceof User) {
+                $tokenable = $accessToken->tokenable;
+                if (!$tokenable->banned_at && !$tokenable->suspended_at && $tokenable->role !== 'admin') {
+                    $accessToken->last_used_at = now();
+                    $accessToken->save();
+                    $request->setUserResolver(fn () => $tokenable);
+                    return $tokenable;
+                }
+            }
+        } catch (\Throwable $e) {
+            // ignore and try Supabase verification
+        }
+
+        return $this->resolveSupabaseUser($token, $request);
+    }
+
+    private function resolveSupabaseUser(string $token, Request $request): ?User
+    {
+        $supabaseUrl = rtrim((string) (env('SUPABASE_URL') ?: env('NEXT_PUBLIC_SUPABASE_URL') ?: config('services.supabase.url')), '/');
+        $supabaseAnonKey = (string) (env('SUPABASE_ANON_KEY') ?: env('NEXT_PUBLIC_SUPABASE_ANON_KEY') ?: config('services.supabase.anon_key'));
+
+        if ($supabaseUrl === '' || $supabaseAnonKey === '') {
+            return null;
+        }
+
+        try {
+            $response = Http::timeout(5)
+                ->withHeaders([
+                    'Authorization' => 'Bearer ' . $token,
+                    'apikey' => $supabaseAnonKey,
+                ])
+                ->get($supabaseUrl . '/auth/v1/user');
+
+            if (!$response->successful()) {
+                return null;
+            }
+
+            $payload = $response->json();
+            $email = is_array($payload) ? ($payload['email'] ?? null) : null;
+            if (!is_string($email) || trim($email) === '') {
+                return null;
+            }
+
+            // Only map to an existing verified local account. Never create placeholder users.
+            $user = User::whereRaw('LOWER(email) = ?', [strtolower(trim($email))])->first();
+            if (!$user) {
+                return null;
+            }
+            if ($user->banned_at || $user->suspended_at || $user->role === 'admin') {
+                return null;
+            }
+
+            $request->setUserResolver(fn () => $user);
+            return $user;
+        } catch (\Throwable $e) {
+            Log::warning('Follow auth Supabase verification failed', ['error' => $e->getMessage()]);
+            return null;
+        }
+    }
+
+    private function resolveTargetUserId($rawUserId): ?int
+    {
+        if ($rawUserId === null || $rawUserId === '') {
+            return null;
+        }
+        if (is_int($rawUserId) || (is_string($rawUserId) && ctype_digit($rawUserId)) || (is_numeric($rawUserId) && (int)$rawUserId == $rawUserId)) {
+            $id = (int) $rawUserId;
+            return $id > 0 ? $id : null;
+        }
+        // Do not hash arbitrary external IDs into local integer IDs.
+        return null;
+    }
+
+    private function requireAuthUser(Request $request): array
+    {
+        $user = $this->resolveAuthenticatedUser($request);
+        if (!$user) {
+            return [null, response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated. Please login.',
+            ], 401)];
+        }
+        return [$user, null];
     }
 
     public function follow(Request $request)
@@ -70,36 +120,33 @@ class FollowController extends Controller
             'following_id' => 'required',
         ]);
 
-        $followerId = $this->getAuthUserId($request);
-        
-        if (!$followerId) {
+        [$user, $errorResponse] = $this->requireAuthUser($request);
+        if ($errorResponse) return $errorResponse;
+
+        $followerId = (int) $user->id;
+        $followingId = $this->resolveTargetUserId($request->input('following_id'));
+        if (!$followingId) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthenticated. Please login.'
-            ], 401);
-        }
-
-        $rawFollowingId = $request->following_id;
-        $resolvedFollowingId = $this->resolveUserId($rawFollowingId);
-
-        if (!$resolvedFollowingId) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid following_id'
+                'message' => 'Invalid following_id',
             ], 400);
         }
 
-        $followingId = (int) $resolvedFollowingId;
+        $target = User::find($followingId);
+        if (!$target) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User not found',
+            ], 404);
+        }
 
-        // Cannot follow yourself
         if ($followerId === $followingId) {
             return response()->json([
                 'success' => false,
-                'message' => 'You cannot follow yourself'
+                'message' => 'You cannot follow yourself',
             ], 400);
         }
 
-        // Check if already following
         $existingFollow = Follow::where('follower_id', $followerId)
             ->where('following_id', $followingId)
             ->first();
@@ -110,20 +157,27 @@ class FollowController extends Controller
                 'is_following' => true,
                 'followers_count' => Follow::getFollowersCount($followingId),
                 'following_count' => Follow::getFollowingCount($followerId),
-                'message' => 'Already following'
+                'message' => 'Already following',
             ]);
         }
 
-        // Follow
-        $follow = Follow::create([
-            'follower_id' => $followerId,
-            'following_id' => $followingId,
-        ]);
+        try {
+            $follow = Follow::create([
+                'follower_id' => $followerId,
+                'following_id' => $followingId,
+            ]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Unique constraint race: treat as already-following.
+            $follow = Follow::where('follower_id', $followerId)
+                ->where('following_id', $followingId)
+                ->first();
+            if (!$follow) throw $e;
+        }
 
         Log::info('User followed', [
             'follower_id' => $followerId,
             'following_id' => $followingId,
-            'follow_id' => $follow->id
+            'follow_id' => $follow->id ?? null,
         ]);
 
         return response()->json([
@@ -131,7 +185,7 @@ class FollowController extends Controller
             'is_following' => true,
             'followers_count' => Follow::getFollowersCount($followingId),
             'following_count' => Follow::getFollowingCount($followerId),
-            'message' => 'Following successfully'
+            'message' => 'Following successfully',
         ]);
     }
 
@@ -141,19 +195,18 @@ class FollowController extends Controller
             'following_id' => 'required',
         ]);
 
-        $followerId = $this->getAuthUserId($request);
-        if (!$followerId) {
-            return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
-        }
+        [$user, $errorResponse] = $this->requireAuthUser($request);
+        if ($errorResponse) return $errorResponse;
 
-        $rawFollowingId = $request->following_id;
-        $resolvedFollowingId = $this->resolveUserId($rawFollowingId);
-
-        if (!$resolvedFollowingId) {
+        $followerId = (int) $user->id;
+        $followingId = $this->resolveTargetUserId($request->input('following_id'));
+        if (!$followingId) {
             return response()->json(['success' => false, 'message' => 'Invalid following_id'], 400);
         }
 
-        $followingId = (int) $resolvedFollowingId;
+        if ($followerId === $followingId) {
+            return response()->json(['success' => false, 'message' => 'You cannot follow yourself'], 400);
+        }
 
         $follow = Follow::where('follower_id', $followerId)
             ->where('following_id', $followingId)
@@ -161,9 +214,12 @@ class FollowController extends Controller
 
         if (!$follow) {
             return response()->json([
-                'success' => false,
-                'message' => 'You are not following this user'
-            ], 400);
+                'success' => true,
+                'is_following' => false,
+                'followers_count' => Follow::getFollowersCount($followingId),
+                'following_count' => Follow::getFollowingCount($followerId),
+                'message' => 'Already not following',
+            ]);
         }
 
         $follow->delete();
@@ -173,30 +229,25 @@ class FollowController extends Controller
             'is_following' => false,
             'followers_count' => Follow::getFollowersCount($followingId),
             'following_count' => Follow::getFollowingCount($followerId),
-            'message' => 'Unfollowed successfully'
+            'message' => 'Unfollowed successfully',
         ]);
     }
 
     public function checkFollow(Request $request)
     {
-        $followerId = $this->getAuthUserId($request);
-        if (!$followerId) {
-            return response()->json(['is_following' => false], 200);
-        }
-
+        $authUser = $this->resolveAuthenticatedUser($request);
         $rawFollowingId = $request->input('following_id');
-        if (!$rawFollowingId) {
-            return response()->json(['is_following' => false, 'followers_count' => 0, 'following_count' => 0], 200);
+        $followingId = $this->resolveTargetUserId($rawFollowingId);
+
+        if (!$followingId) {
+            return response()->json([
+                'is_following' => false,
+                'followers_count' => 0,
+                'following_count' => 0,
+            ], 200);
         }
 
-        $resolvedFollowingId = $this->resolveUserId($rawFollowingId);
-        if (!$resolvedFollowingId) {
-            return response()->json(['is_following' => false, 'followers_count' => 0, 'following_count' => 0], 200);
-        }
-
-        $followingId = (int) $resolvedFollowingId;
-
-        $isFollowing = Follow::isFollowing($followerId, $followingId);
+        $isFollowing = $authUser ? Follow::isFollowing((int) $authUser->id, $followingId) : false;
 
         return response()->json([
             'is_following' => $isFollowing,
@@ -207,8 +258,12 @@ class FollowController extends Controller
 
     public function followers(Request $request, $userId)
     {
-        $user = User::findOrFail($userId);
-        $followers = Follow::where('following_id', $userId)
+        $targetId = $this->resolveTargetUserId($userId);
+        if (!$targetId) {
+            return response()->json(['message' => 'Invalid user id'], 400);
+        }
+        User::findOrFail($targetId);
+        $followers = Follow::where('following_id', $targetId)
             ->with('follower:id,name,avatar,google_avatar,facebook_avatar,verified')
             ->orderBy('created_at', 'desc')
             ->paginate(20);
@@ -218,8 +273,12 @@ class FollowController extends Controller
 
     public function following(Request $request, $userId)
     {
-        $user = User::findOrFail($userId);
-        $following = Follow::where('follower_id', $userId)
+        $targetId = $this->resolveTargetUserId($userId);
+        if (!$targetId) {
+            return response()->json(['message' => 'Invalid user id'], 400);
+        }
+        User::findOrFail($targetId);
+        $following = Follow::where('follower_id', $targetId)
             ->with('following:id,name,avatar,google_avatar,facebook_avatar,verified')
             ->orderBy('created_at', 'desc')
             ->paginate(20);
@@ -229,12 +288,10 @@ class FollowController extends Controller
 
     public function followingFeed(Request $request)
     {
-        $userId = $this->getAuthUserId($request);
-        if (!$userId) {
-            return response()->json(['data' => [], 'message' => 'Unauthenticated'], 401);
-        }
-        
-        // Get IDs of users that this user follows
+        [$user, $errorResponse] = $this->requireAuthUser($request);
+        if ($errorResponse) return $errorResponse;
+        $userId = (int) $user->id;
+
         $followingIds = Follow::where('follower_id', $userId)
             ->pluck('following_id')
             ->toArray();
@@ -246,7 +303,6 @@ class FollowController extends Controller
             ]);
         }
 
-        // Get ads from followed users
         $ads = Ad::with(['user:id,name,avatar,google_avatar,facebook_avatar,verified', 'images', 'category', 'location'])
             ->whereIn('user_id', $followingIds)
             ->where('status', 'active')
@@ -258,19 +314,16 @@ class FollowController extends Controller
 
     public function suggestedSellers(Request $request)
     {
-        $userId = $this->getAuthUserId($request);
-        if (!$userId) {
-            return response()->json(['data' => [], 'message' => 'Unauthenticated'], 401);
-        }
-        
-        // Get IDs of users that this user already follows
+        [$user, $errorResponse] = $this->requireAuthUser($request);
+        if ($errorResponse) return $errorResponse;
+        $userId = (int) $user->id;
+
         $followingIds = Follow::where('follower_id', $userId)
             ->pluck('following_id')
             ->toArray();
-        
-        $followingIds[] = $userId; // Exclude self
 
-        // Get top sellers with most ads (excluding already followed)
+        $followingIds[] = $userId;
+
         $sellers = User::whereNotIn('id', $followingIds)
             ->withCount('ads')
             ->whereHas('ads', function ($query) {
@@ -279,7 +332,7 @@ class FollowController extends Controller
             ->orderBy('ads_count', 'desc')
             ->limit(10)
             ->get()
-            ->map(function ($seller) use ($userId) {
+            ->map(function ($seller) {
                 return [
                     'id' => $seller->id,
                     'name' => $seller->name,
@@ -287,24 +340,31 @@ class FollowController extends Controller
                     'verified' => $seller->verified,
                     'ads_count' => $seller->ads_count,
                     'followers_count' => Follow::getFollowersCount($seller->id),
-                    'is_following' => Follow::isFollowing($userId, $seller->id),
+                    'is_following' => false,
                 ];
             });
 
-        return response()->json($sellers);
+        return response()->json(['data' => $sellers]);
     }
 
     public function userStats(Request $request, $userId)
     {
-        $user = User::findOrFail($userId);
-        
-        $followersCount = Follow::getFollowersCount($userId);
-        $followingCount = Follow::getFollowingCount($userId);
-        $adsCount = Ad::where('user_id', $userId)->where('status', 'active')->count();
-        
-        // Check if current user is following
-        $currentUserId = $this->getAuthUserId($request);
-        $isFollowing = $currentUserId ? Follow::isFollowing($currentUserId, $userId) : false;
+        $targetId = $this->resolveTargetUserId($userId);
+        if (!$targetId) {
+            return response()->json(['message' => 'Invalid user id'], 400);
+        }
+
+        $user = User::find($targetId);
+        if (!$user) {
+            return response()->json(['message' => 'User not found'], 404);
+        }
+
+        $followersCount = Follow::getFollowersCount($targetId);
+        $followingCount = Follow::getFollowingCount($targetId);
+        $adsCount = Ad::where('user_id', $targetId)->where('status', 'active')->count();
+
+        $authUser = $this->resolveAuthenticatedUser($request);
+        $isFollowing = $authUser ? Follow::isFollowing((int) $authUser->id, $targetId) : false;
 
         return response()->json([
             'followers_count' => $followersCount,

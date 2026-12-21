@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 use App\Http\Controllers\Api\AdController;
 use App\Http\Controllers\Api\AdImageController;
@@ -52,7 +52,7 @@ Route::get('/health', function () {
     return response()->json(['status' => 'ok', 'timestamp' => now()->toIso8601String()]);
 });
 
-// Watermark settings (public GET — used by Next.js client-side load)
+// Watermark settings (public GET â€” used by Next.js client-side load)
 // These routes match what the frontend calls at fetch('/api/admin/watermark')
 // and work both when routed through Next.js (dev) or directly to Laravel (production).
 Route::get('/admin/watermark', [WatermarkController::class, 'index']);
@@ -533,7 +533,7 @@ Route::middleware('auth.api')->group(function () {
     Route::get('/analytics/store', [AnalyticsController::class, 'storePerformance']);
 });
 
-// Follow System (no auth.api - uses body-based user_id to support Supabase auth)
+// Follow System (auth resolved in controller: Sanctum token or verified Supabase token; no body user_id trust)
 Route::post('/follow', [FollowController::class, 'follow']);
 Route::delete('/unfollow', [FollowController::class, 'unfollow']);
 Route::get('/follow/check', [FollowController::class, 'checkFollow']);
@@ -581,3 +581,4 @@ Route::get('/test', function () {
 Route::post('/test', function () {
     return response()->json(['success' => true, 'message' => 'POST works!']);
 });
+

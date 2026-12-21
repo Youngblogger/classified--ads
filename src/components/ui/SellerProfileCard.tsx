@@ -226,32 +226,30 @@ export default function SellerProfileCard({
 
     try {
       const res = await followApi.toggleFollow(sellerId);
-      const resultData = res.data as any;
+      const resultData = (res as any)?.data as any;
       const status = resultData?.status;
 
       if (status === 'followed' || status === 'unfollowed') {
         const followed = status === 'followed';
         setIsFollowing(followed);
+        if (typeof resultData?.followers_count === 'number') {
+          setFollowersCount(resultData.followers_count);
+        }
 
-        // Sync authoritative count in background so the button doesn't feel slow
+        // Sync authoritative count/state in background (source of truth)
         void (async () => {
           try {
             const statsRes = await followApi.getUserStats(sellerId);
             if (seq !== followRequestSeq.current) return; // ignore stale response
             const stats = (statsRes as any)?.data as any;
             if (stats && typeof stats.followers_count === 'number') {
-              const serverCount = stats.followers_count;
-              if (followed && serverCount === 0) {
-                setFollowersCount(Math.max(1, previousCount + 1));
-              } else {
-                setFollowersCount(serverCount);
-              }
+              setFollowersCount(stats.followers_count);
             }
             if (typeof stats?.is_following === 'boolean') {
               setIsFollowing(stats.is_following);
             }
           } catch {
-            // keep optimistic state if stats refresh fails
+            // keep optimistic/response state if stats refresh fails
           }
         })();
 
@@ -259,7 +257,8 @@ export default function SellerProfileCard({
       } else {
         setIsFollowing(previousState);
         setFollowersCount(previousCount);
-        toast.error('Failed to update follow status');
+        const errMsg = (res as any)?.error?.message || resultData?.message || 'Failed to update follow status';
+        toast.error(errMsg);
       }
     } catch {
       setIsFollowing(previousState);
