@@ -8,92 +8,174 @@ import { useGlobalStore } from '@/lib/store';
 import { useDebounce } from './useDebounce';
 import { normalizeAd, normalizeAds } from '@/lib/normalize-ad';
 
-// Mapping from integer category_id to slug (for Supabase fallback queries)
-const CATEGORY_ID_TO_SLUG: Record<string, string> = {
-  '1': 'vehicles', '101': 'cars', '102': 'motorcycles', '103': 'buses-vans', '104': 'trucks-trailers',
-  '2': 'property', '201': 'apartments-rent', '202': 'apartments-sale', '203': 'houses-rent', '204': 'houses-sale',
-  '3': 'mobile-phones', '301': 'smartphones', '302': 'tablets', '303': 'smartwatches', '304': 'phone-accessories',
-  '4': 'electronics', '401': 'laptops', '402': 'desktops', '403': 'tvs', '404': 'gaming',
-  '5': 'fashion', '501': 'men-clothing', '502': 'women-clothing', '503': 'shoes', '504': 'watches',
-  '6': 'home-furniture', '601': 'furniture', '602': 'home-decor', '603': 'kitchen-appliances', '604': 'bedding',
-  '7': 'jobs', '701': 'full-time-jobs', '702': 'part-time-jobs', '703': 'remote-jobs', '704': 'internship-jobs',
-  '8': 'services', '801': 'cleaning-services', '802': 'repair-services', '803': 'moving-services', '804': 'event-planning',
-  '9': 'pets', '901': 'dogs', '902': 'cats', '903': 'birds', '904': 'pet-food',
-  '10': 'health-beauty', '1001': 'skincare', '1002': 'haircare', '1003': 'makeup', '1004': 'fragrances',
+// Laravel categories/locations use dynamic database IDs — never hardcode them.
+// Resolve slugs and numeric IDs from the live taxonomy API instead.
+type Taxonomy = {
+  categories: any[];
+  locations: any[];
+  slugById: Map<number, string>;
+  idBySlug: Map<string, number>;
+  parentBySlug: Map<string, string | null>;
+  locationSlugByName: Map<string, string>;
+  locationSlugs: Set<string>;
 };
 
-async function fetchSupabaseListings(params: Record<string, string>, page: number = 1, perPage: number = 20, forUser?: string): Promise<{ data: any[], meta: any }> {
-  try {
-    const sp = new URLSearchParams();
-    sp.set('page', String(page));
-    sp.set('limit', String(perPage));
+let taxonomyPromise: Promise<Taxonomy> | null = null;
+let taxonomyFetchedAt = 0;
+const TAXONOMY_TTL = 5 * 60 * 1000;
 
-    // Determine category slug for Supabase query
-    let categorySlug = '';
-    if (params.category) {
-      categorySlug = params.category;
-    } else if (params.category_id && CATEGORY_ID_TO_SLUG[params.category_id]) {
-      categorySlug = CATEGORY_ID_TO_SLUG[params.category_id];
-    }
-    // If we have a subcategory_id, use its slug as the category param for Supabase
-    if (params.subcategory_id && CATEGORY_ID_TO_SLUG[params.subcategory_id]) {
-      categorySlug = CATEGORY_ID_TO_SLUG[params.subcategory_id];
-    }
-
-    for (const [key, value] of Object.entries(params)) {
-      if (value && key !== 'category' && key !== 'category_id' && key !== 'subcategory_id' && key !== 'limit' && key !== 'page' && key !== 'per_page') {
-        sp.set(key, value);
-      }
-    }
-    if (categorySlug) sp.set('category', categorySlug);
-    if (forUser) sp.set('user_id', forUser);
-
-    const res = await fetch(`/api/listings?${sp.toString()}`, { cache: 'no-store' });
-    if (!res.ok) {
-      console.warn('[SupabaseFallback] API route returned', res.status);
-      return { data: [], meta: { total: 0, current_page: page, per_page: perPage, last_page: 1 } };
-    }
-    const json = await res.json();
-    const raw = json?.data || [];
-
-    if (raw.length === 0) {
-      return { data: [], meta: json?.meta || { total: 0, current_page: page, per_page: perPage, last_page: 1 } };
-    }
-
-    const mapped = raw.map((listing: any) => {
-      const images = listing.listing_images || [];
-      return normalizeAd({ ...listing, images, listing_images: images });
-    });
-
-    return {
-      data: mapped,
-      meta: json?.meta || {
-        total: mapped.length,
-        current_page: page,
-        per_page: perPage,
-        last_page: Math.ceil(mapped.length / perPage),
-      },
-    };
-  } catch (e) {
-    console.warn('[SupabaseFallback] Query failed:', e);
-    return { data: [], meta: { total: 0, current_page: page, per_page: perPage, last_page: 1 } };
+function flattenCategories(nodes: any[], parentSlug: string | null = null): any[] {
+  const out: any[] = [];
+  for (const node of nodes || []) {
+    if (!node || node.id == null) continue;
+    out.push({ ...node, _parentSlug: parentSlug });
+    const children = node.active_children || node.activeChildren || node.subcategories || [];
+    out.push(...flattenCategories(children, node.slug));
   }
+  return out;
 }
 
-async function fetchSupabaseAdDetail(slug: string): Promise<any> {
-  try {
-    const res = await fetch(`/api/listings?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const data = json?.data || null;
-    if (!data) return null;
-    return normalizeAd({
-      ...data,
-      images: data.listing_images || [],
-      listing_images: data.listing_images || [],
-    }, true);
-  } catch {
-    return null;
+function buildEmptyTaxonomy(): Taxonomy {
+  return {
+    categories: [],
+    locations: [],
+    slugById: new Map(),
+    idBySlug: new Map(),
+    parentBySlug: new Map(),
+    locationSlugByName: new Map(),
+    locationSlugs: new Set(),
+  };
+}
+
+function buildTaxonomy(categories: any[], locations: any[]): Taxonomy {
+  const flat = flattenCategories(categories);
+  const taxonomy = buildEmptyTaxonomy();
+  taxonomy.categories = flat;
+  taxonomy.locations = locations || [];
+
+  for (const cat of flat) {
+    taxonomy.slugById.set(Number(cat.id), cat.slug);
+    taxonomy.idBySlug.set(cat.slug, Number(cat.id));
+    taxonomy.parentBySlug.set(cat.slug, cat._parentSlug ?? null);
+  }
+  for (const loc of taxonomy.locations) {
+    if (!loc?.slug) continue;
+    taxonomy.locationSlugs.add(String(loc.slug).toLowerCase());
+    if (loc.name) taxonomy.locationSlugByName.set(String(loc.name).toLowerCase(), String(loc.slug));
+  }
+  return taxonomy;
+}
+
+function loadTaxonomy(): Promise<Taxonomy> {
+  if (taxonomyPromise && Date.now() - taxonomyFetchedAt < TAXONOMY_TTL) {
+    return taxonomyPromise;
+  }
+  taxonomyFetchedAt = Date.now();
+  taxonomyPromise = Promise.all([http.get('/categories'), http.get('/locations')])
+    .then(([catsRes, locsRes]) => {
+      const taxonomy = buildTaxonomy(
+        catsRes?.data?.data || [],
+        locsRes?.data?.data || []
+      );
+      // Don't cache an empty taxonomy if the API was temporarily unavailable.
+      if (taxonomy.categories.length === 0) {
+        taxonomyPromise = null;
+      }
+      return taxonomy;
+    })
+    .catch(() => {
+      taxonomyPromise = null;
+      return buildEmptyTaxonomy();
+    });
+  return taxonomyPromise;
+}
+
+function slugifyLocation(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-');
+}
+
+async function buildBrowseParams(params: Record<string, any>): Promise<Record<string, string>> {
+  const taxonomy = await loadTaxonomy();
+  const out: Record<string, string> = {};
+
+  const catFromId = params.category_id ? taxonomy.slugById.get(Number(params.category_id)) : undefined;
+  const subFromId = params.subcategory_id ? taxonomy.slugById.get(Number(params.subcategory_id)) : undefined;
+  const categorySlug = params.category || catFromId;
+  const subcategorySlug = params.subcategory || subFromId;
+
+  if (subcategorySlug) {
+    const parentSlug = taxonomy.parentBySlug.get(subcategorySlug);
+    out.category = parentSlug || categorySlug || subcategorySlug;
+    out.subcategory = subcategorySlug;
+  } else if (categorySlug) {
+    out.category = categorySlug;
+  } else if (params.category_id) {
+    // Unknown ID — let Laravel decide instead of silently dropping the filter.
+    out.category_id = String(params.category_id);
+  }
+
+  if (params.location) {
+    const raw = String(params.location);
+    const lower = raw.toLowerCase();
+    out.location = taxonomy.locationSlugByName.get(lower)
+      || (taxonomy.locationSlugs.has(lower) ? lower : slugifyLocation(raw));
+  }
+  if (params.lga) out.lga = String(params.lga);
+  if (params.min_price) out.min_price = String(params.min_price);
+  if (params.max_price) out.max_price = String(params.max_price);
+  if (params.condition) out.condition = String(params.condition);
+  if (params.sort_by) out.sort_by = String(params.sort_by);
+  if (params.sort_order) out.sort_order = String(params.sort_order);
+  for (const [k, v] of Object.entries(params)) {
+    if (k.startsWith('attr_') && v !== '' && v != null) out[k] = String(v);
+  }
+
+  out.page = String(params.page || '1');
+  out.limit = String(params.limit || params.per_page || '20');
+  return out;
+}
+
+async function buildSearchParams(params: Record<string, any>): Promise<Record<string, string>> {
+  const taxonomy = await loadTaxonomy();
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (v === '' || v == null) continue;
+    out[k] = String(v);
+  }
+
+  // SearchService expects category_id / subcategory_id plus a location name or slug.
+  const slug = params.category || (params.category_id ? taxonomy.slugById.get(Number(params.category_id)) : undefined);
+  const subSlug = params.subcategory || (params.subcategory_id ? taxonomy.slugById.get(Number(params.subcategory_id)) : undefined);
+  if (subSlug) {
+    const parentSlug = taxonomy.parentBySlug.get(subSlug);
+    const parentId = parentSlug ? taxonomy.idBySlug.get(parentSlug) : undefined;
+    if (parentId) out.category_id = String(parentId);
+    const subId = taxonomy.idBySlug.get(subSlug);
+    if (subId) out.subcategory_id = String(subId);
+    delete out.category;
+    delete out.subcategory;
+  } else if (slug) {
+    const id = taxonomy.idBySlug.get(slug);
+    if (id) out.category_id = String(id);
+    delete out.category;
+  }
+  if (!out.subcategory_id) delete out.subcategory_id;
+
+  if (params.location) {
+    const raw = String(params.location);
+    const lower = raw.toLowerCase();
+    out.location = taxonomy.locationSlugByName.get(lower)
+      || (taxonomy.locationSlugs.has(lower) ? lower : slugifyLocation(raw));
+  }
+  return out;
+}
+
+function throwIfHttpError(res: any, endpoint: string): void {
+  if (res && typeof res.status === 'number' && (res.status < 200 || res.status >= 300)) {
+    const message = res?.data?.message || `Backend request failed (${res.status}) for ${endpoint}`;
+    const err = new Error(message) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
   }
 }
 
@@ -135,20 +217,6 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     let boosted = normalizeAds((boostedRes?.data?.data || []).filter((a: any) => a.is_boosted));
     const categories = (catsRes?.data?.data || []);
 
-    const supabaseRecent = await fetchSupabaseListings({ status: 'active' }, 1, 20);
-    if (supabaseRecent.data.length > 0) {
-      const recentIds = new Set(recent.map((a: any) => a.id));
-      const mergedRecent = supabaseRecent.data.filter((a: any) => !recentIds.has(a.id));
-      if (mergedRecent.length > 0) {
-        recent = [...mergedRecent, ...recent].sort(
-          (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
-      }
-      if (featured.length === 0) {
-        featured = supabaseRecent.data.slice(0, 10);
-      }
-    }
-
     return {
       data: {
         featured,
@@ -168,71 +236,15 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
 
   if (endpoint.startsWith('ads?')) {
     const params = Object.fromEntries(new URLSearchParams(endpoint.replace('ads?', '')));
-    const page = parseInt(params.page || '1', 10);
-    const perPage = parseInt(params.limit || params.per_page || '20', 10);
+    const adParams = await buildBrowseParams(params);
 
-    // Convert category slug to integer category_id for Laravel API
-    if (params.category && !params.category_id) {
-      const slugToId: Record<string, number> = {
-        'vehicles': 1, 'cars': 101, 'motorcycles': 102, 'buses-vans': 103, 'trucks-trailers': 104,
-        'property': 2, 'apartments-rent': 201, 'apartments-sale': 202, 'houses-rent': 203, 'houses-sale': 204,
-        'mobile-phones': 3, 'smartphones': 301, 'tablets': 302, 'smartwatches': 303, 'phone-accessories': 304,
-        'electronics': 4, 'laptops': 401, 'desktops': 402, 'tvs': 403, 'gaming': 404,
-        'fashion': 5, 'men-clothing': 501, 'women-clothing': 502, 'shoes': 503, 'watches': 504,
-        'home-furniture': 6, 'furniture': 601, 'home-decor': 602, 'kitchen-appliances': 603, 'bedding': 604,
-        'jobs': 7, 'full-time-jobs': 701, 'part-time-jobs': 702, 'remote-jobs': 703, 'internship-jobs': 704,
-        'services': 8, 'cleaning-services': 801, 'repair-services': 802, 'moving-services': 803, 'event-planning': 804,
-        'pets': 9, 'dogs': 901, 'cats': 902, 'birds': 903, 'pet-food': 904,
-        'health-beauty': 10, 'skincare': 1001, 'haircare': 1002, 'makeup': 1003, 'fragrances': 1004,
-        'baby-kids': 11, 'sports': 12, 'books-music-movies': 13, 'food-drinks': 14, 'agriculture': 15,
-      };
-      const id = slugToId[params.category];
-      if (id) {
-        // If it's a subcategory ID (>= 100), resolve parent
-        if (id >= 100) {
-          const parentMap: Record<number, number> = {
-            101:1,102:1,103:1,104:1, 201:2,202:2,203:2,204:2,
-            301:3,302:3,303:3,304:3, 401:4,402:4,403:4,404:4,
-            501:5,502:5,503:5,504:5, 601:6,602:6,603:6,604:6,
-            701:7,702:7,703:7,704:7, 801:8,802:8,803:8,804:8,
-            901:9,902:9,903:9,904:9, 1001:10,1002:10,1003:10,1004:10,
-          };
-          params.category_id = String(parentMap[id] || id);
-          params.subcategory_id = String(id);
-        } else {
-          params.category_id = String(id);
-        }
-      }
-      delete params.category;
-    }
-
-    const res = await http.get('/ads', { params: params as any });
+    const res = await http.get('/ads', { params: adParams as any });
+    throwIfHttpError(res, endpoint);
     const responseData = res?.data || { data: [], meta: null };
     const mapped = normalizeAds(responseData.data || []);
 
-    const supabaseResult = await fetchSupabaseListings(params, page, perPage);
-
-    if (mapped.length > 0 && supabaseResult.data.length > 0) {
-      const existingIds = new Set(mapped.map((a: any) => a.id));
-      const merged = [...mapped, ...supabaseResult.data.filter((a: any) => !existingIds.has(a.id))].sort(
-        (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-      );
-      return { data: merged, meta: responseData.meta || supabaseResult.meta || { total: 0, current_page: 1, per_page: 20, last_page: 1 } };
-    }
-
-    if (mapped.length > 0) {
-      return {
-        data: mapped,
-        meta: responseData.meta || { total: 0, current_page: 1, per_page: 20, last_page: 1 },
-      };
-    }
-
-    if (supabaseResult.data.length > 0) {
-      return { data: supabaseResult.data, meta: supabaseResult.meta };
-    }
-
     return {
-      data: [],
+      data: mapped,
       meta: responseData.meta || { total: 0, current_page: 1, per_page: 20, last_page: 1 },
     };
   }
@@ -249,12 +261,6 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
           return { data: normalizeAds(ads), meta: null };
         }
       } catch {}
-      try {
-        const fbRes = await fetch(`/api/listings?limit=${limit}&status=active`, { cache: 'no-store' });
-        const fbJson = await fbRes.json();
-        const fbAds = (fbJson?.data || []).map((item: any) => normalizeAd({ ...item, images: item.listing_images || [], listing_images: item.listing_images || [] }));
-        if (fbAds.length > 0) return { data: fbAds.filter(Boolean), meta: null };
-      } catch {}
     }
     return { data: [], meta: null };
   }
@@ -262,9 +268,8 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
   if (endpoint.startsWith('ads/')) {
     const slug = endpoint.replace('ads/', '');
     if (slug && slug.length > 0 && !slug.includes('?')) {
-      const supabaseAd = await fetchSupabaseAdDetail(slug);
-      if (supabaseAd) return { data: supabaseAd };
       const res = await http.get(`/ads/${slug}`);
+      throwIfHttpError(res, endpoint);
       const raw = res?.data?.data || res?.data || null;
       const ad = raw?.id ? raw : null;
       if (ad) return { data: normalizeAd(ad, true) };
@@ -285,34 +290,15 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     if (hasQuery) {
       let responseData: any = { data: [], meta: null };
       try {
-        const res = await http.get('/search', { params: params as any });
+        const searchParams = await buildSearchParams(params);
+        const res = await http.get('/search', { params: searchParams as any });
+        throwIfHttpError(res, endpoint);
         responseData = res?.data || { data: [], meta: null };
-      } catch (e) {
-        console.warn('[AdsFetch] Laravel search failed, trying Supabase fallback', e);
+      } catch (e: any) {
+        if (e?.status) throw e;
+        console.warn('[AdsFetch] Laravel search failed', e);
       }
       const mapped = normalizeAds(responseData.data || []);
-      if (mapped.length === 0 && params.q) {
-        console.debug('[AdsFetch] Laravel search returned 0 results — falling back to Supabase ILIKE', { q: params.q });
-        try {
-          const origin = window.location.origin;
-          const fallbackParams = new URLSearchParams({ q: params.q, page: params.page || '1', per_page: params.per_page || '20' });
-          const fbRes = await fetch(`${origin}/api/ads/search?${fallbackParams}`);
-          const fbData = await fbRes.json();
-          if (fbData?.data?.length > 0) {
-            console.debug('[AdsFetch] Supabase fallback returned', fbData.data.length, 'results');
-            const fbMeta = fbData.meta || { total: fbData.data.length, current_page: 1, per_page: 20, last_page: 1 };
-            fbMeta.engine = 'supabase-ilike';
-            return {
-              data: fbData.data,
-              meta: fbMeta,
-              related_ads: [],
-              autocomplete_suggestions: [],
-            };
-          }
-        } catch (fbErr) {
-          console.warn('[AdsFetch] Supabase fallback also failed', fbErr);
-        }
-      }
       return {
         data: mapped,
         meta: responseData.meta || { total: 0, current_page: 1, per_page: 20, last_page: 1 },
@@ -322,22 +308,9 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     }
     /* [DEBUG] ads endpoint — /ads (AdListResource, full boost metadata) */
     console.debug('[AdsFetch] Using /ads endpoint (browsing)');
-    const adParams: Record<string, string> = {};
-    if (params.category_id) adParams.category_id = params.category_id;
-    if (params.subcategory_id) adParams.subcategory_id = params.subcategory_id;
-    if (params.location) adParams.location = params.location;
-    if (params.lga) adParams.lga = params.lga;
-    if (params.min_price) adParams.min_price = params.min_price;
-    if (params.max_price) adParams.max_price = params.max_price;
-    if (params.condition) adParams.condition = params.condition;
-    if (params.sort_by) adParams.sort_by = params.sort_by;
-    if (params.sort_order) adParams.sort_order = params.sort_order;
-    adParams.page = params.page || '1';
-    adParams.limit = params.per_page || '20';
-    for (const [k, v] of Object.entries(params)) {
-      if (k.startsWith('attr_')) adParams[k] = v as string;
-    }
+    const adParams = await buildBrowseParams(params);
     const res = await http.get('/ads', { params: adParams as any });
+    throwIfHttpError(res, endpoint);
     const responseData = res?.data || { data: [], meta: null };
     return {
       data: normalizeAds(responseData.data || []),
@@ -358,11 +331,6 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     const res = await http.get('/ads/similar', { params: params as any });
     const laravelData = normalizeAds(res?.data?.data || []);
     if (laravelData.length > 0) return { data: laravelData };
-    // Fallback to Supabase
-    try {
-      const { data: supabaseData } = await fetchSupabaseListings({ status: 'active' }, 1, 8);
-      if (supabaseData.length > 0) return { data: supabaseData };
-    } catch {}
     return { data: [] };
   }
 
@@ -509,7 +477,7 @@ export function useLocations() {
     }
   );
 
-  return { locations: data || [], isLoading, isError: !!error };
+  return { locations: data?.data || [], isLoading, isError: !!error };
 }
 
 export function useTrendingAds() {
@@ -582,7 +550,7 @@ export function useSearchSuggestions(query: string) {
   return { suggestions: data || { categories: [], ads: [] }, isLoading, isError: !!error };
 }
 
-export function useSearchInfinite(params: Record<string, any> = {}, pageSize: number = 20) {
+export function useSearchInfinite(params: Record<string, any> = {}, pageSize: number = 20, enabled: boolean = true) {
   const buildParams = (pageNum: number) => {
     const p: Record<string, string> = {};
     for (const [k, v] of Object.entries(params)) p[k] = String(v);
@@ -592,6 +560,7 @@ export function useSearchInfinite(params: Record<string, any> = {}, pageSize: nu
   };
 
   const getKey = (pageIndex: number, previousPageData: any) => {
+    if (!enabled) return null;
     if (previousPageData && !previousPageData.data?.length) return null;
     return `search?${buildParams(pageIndex + 1)}`;
   };

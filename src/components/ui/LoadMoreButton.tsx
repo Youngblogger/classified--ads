@@ -1,12 +1,32 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { ChevronDown, Loader2 } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 
 interface LoadMoreButtonProps {
   onClick: () => void;
   loading: boolean;
   hasMore: boolean;
+}
+
+function DancingBalls() {
+  const colors = ['#3DB83A', '#00B53F', '#7ED957']; // mixed to match the iList logo greens
+
+  return (
+    <div className="flex items-center justify-center gap-1.5 h-6" aria-label="Loading more" role="status">
+      {colors.map((color, i) => (
+        <span
+          key={i}
+          className="w-2.5 h-2.5 rounded-full animate-bounce shadow-[0_0_0_2px_rgba(61,184,58,0.10)]"
+          style={{
+            backgroundColor: color,
+            animationDelay: `${i * 0.15}s`,
+            animationDuration: '0.6s',
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 export default function LoadMoreButton({ onClick, loading, hasMore }: LoadMoreButtonProps) {
@@ -42,45 +62,44 @@ export default function LoadMoreButton({ onClick, loading, hasMore }: LoadMoreBu
 
   if (!hasMore) {
     return (
-      <div className="flex justify-center py-6 animate-fade-in">
-        <div className="flex items-center gap-2 text-gray-400 text-sm">
-          <span className="w-8 h-px bg-gray-200" />
+      <div className="flex justify-center py-8 animate-fade-in">
+        <div className="flex items-center gap-3 text-gray-400 text-sm">
+          <span className="w-10 h-px bg-gray-200" />
           <span>You&apos;ve reached the end</span>
-          <span className="w-8 h-px bg-gray-200" />
+          <span className="w-10 h-px bg-gray-200" />
         </div>
       </div>
     );
   }
 
   return (
-    <div ref={btnRef} className="flex justify-center py-6 animate-fade-in">
+    <div ref={btnRef} className="flex justify-center py-8 animate-fade-in">
       <button
         onClick={onClick}
         disabled={loading}
         className="
-          group relative inline-flex items-center gap-2.5
-          h-[50px] px-8
-          bg-white border-2 border-primary-500
-          text-primary-600 font-semibold text-sm
+          group relative inline-flex items-center justify-center gap-2
+          min-w-[190px] h-[48px] px-10
+          bg-white
+          text-[#1f8f3a] font-semibold text-[15px]
           rounded-full
-          hover:bg-primary-50
-          hover:scale-[1.02]
-          active:scale-[0.98]
-          disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100
+          border border-transparent
+          [background:linear-gradient(#fff,#fff)_padding-box,linear-gradient(90deg,#3DB83A_0%,#00B53F_50%,#7ED957_100%)_border-box]
+          shadow-[0_2px_10px_rgba(61,184,58,0.10)]
+          hover:shadow-[0_6px_18px_rgba(61,184,58,0.18)] hover:-translate-y-[1px]
+          active:translate-y-0 active:scale-[0.98]
+          disabled:hover:translate-y-0 disabled:hover:shadow-[0_2px_10px_rgba(61,184,58,0.10)] disabled:cursor-default
           transition-all duration-200 ease-out
-          will-change-transform
           cursor-pointer
         "
+        aria-busy={loading}
       >
         {loading ? (
-          <>
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Loading more ads...</span>
-          </>
+          <DancingBalls />
         ) : (
           <>
-            <span>Show more ads</span>
-            <ChevronDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform duration-200" />
+            <span className="tracking-[0.01em]">Show more</span>
+            <ChevronDown className="w-4 h-4 text-[#3DB83A] group-hover:translate-y-0.5 transition-transform duration-200" />
           </>
         )}
       </button>

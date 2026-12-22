@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Search, ChevronRight, ChevronLeft, X, Check, Loader2, Package } from 'lucide-react';
 import { getCategoryIcon } from '@/lib/categoryIcons';
+import { http } from '@/lib/http-client';
 
 interface Category {
   id: number;
@@ -55,11 +56,9 @@ export default function CategorySelector({ isOpen, onClose, onSelect, selectedCa
   const fetchCategories = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_URL}/categories`, {
-        headers: { 'Accept': 'application/json' }
-      });
-      const data = await response.json();
-      if (data.success && data.data) {
+      const response = await http.get('/categories');
+      const data = response.data;
+      if (data?.data) {
         const cats = data.data.filter((c: any) => !c.parent_id);
         if (cats.length > 0) {
           setCategories(cats);

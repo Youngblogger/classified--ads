@@ -150,6 +150,7 @@ export default function ChatModal({
 
   const currentUserId = user?.id;
   const currentUserIdStr = currentUserId != null ? String(currentUserId) : undefined;
+  const isSelfChat = currentUserIdStr != null && String(sellerId) === currentUserIdStr;
   const MAX_RECORDING_DURATION = 60;
 
   const handleNewMessage = useCallback((message: Message) => {
@@ -204,10 +205,7 @@ export default function ChatModal({
     if (!isOpen || !isAuthenticated || !user || !adId || !sellerId) return;
     
     // Prevent messaging yourself
-    if (currentUserIdStr && String(sellerId) === currentUserIdStr) {
-      console.warn('Cannot message yourself');
-      return;
-    }
+    if (isSelfChat) return;
 
     const initConversation = async () => {
       // Don't reinitialize if we already have one
@@ -234,7 +232,7 @@ export default function ChatModal({
     };
 
     initConversation();
-  }, [isOpen, isAuthenticated, user, adId, sellerId, conversationId]);
+  }, [isOpen, isAuthenticated, user, adId, sellerId, conversationId, isSelfChat]);
 
   const fetchMessages = useCallback(async () => {
     if (!conversationId) return;
@@ -582,8 +580,8 @@ export default function ChatModal({
     if (isSendingRef.current) return;
     
     // Prevent messaging yourself
-    if (currentUserIdStr && String(sellerId) === currentUserIdStr) {
-      toast.error('Cannot message yourself');
+    if (isSelfChat) {
+      toast.error("You can't chat with yourself");
       return;
     }
 
@@ -937,37 +935,45 @@ export default function ChatModal({
         </div>
 
         {/* Quick Messages */}
-        <div className="block px-2 py-1.5 bg-[#f0f2f5] border-t border-[#d1d7db]">
-          <div className="flex gap-1.5 overflow-x-auto scrollbar-hide">
-            <button
-              onClick={() => {
-                setNewMessage("Is this still available?");
-                inputRef?.current?.focus();
-              }}
-              className="flex-shrink-0 px-2 py-1 text-xs bg-white border border-[#00a884] text-[#00a884] rounded-full hover:bg-[#dcf8c6] transition-colors whitespace-nowrap"
-            >
-              Is this still available?
-            </button>
-            <button
-              onClick={() => {
-                setNewMessage("What is your last price?");
-                inputRef?.current?.focus();
-              }}
-              className="flex-shrink-0 px-2 py-1 text-xs bg-white border border-[#00a884] text-[#00a884] rounded-full hover:bg-[#dcf8c6] transition-colors whitespace-nowrap"
-            >
-              What is your last price?
-            </button>
-            <button
-              onClick={() => {
-                setNewMessage("Where is the exact location?");
-                inputRef?.current?.focus();
-              }}
-              className="flex-shrink-0 px-2 py-1 text-xs bg-white border border-[#00a884] text-[#00a884] rounded-full hover:bg-[#dcf8c6] transition-colors whitespace-nowrap"
-            >
-              Where is the exact location?
-            </button>
+        {!isSelfChat && (
+          <div className="block px-2 py-1.5 bg-[#f0f2f5] border-t border-[#d1d7db]">
+            <div className="flex gap-1.5 overflow-x-auto scrollbar-hide">
+              <button
+                onClick={() => {
+                  setNewMessage("Is this still available?");
+                  inputRef?.current?.focus();
+                }}
+                className="flex-shrink-0 px-2 py-1 text-xs bg-white border border-[#00a884] text-[#00a884] rounded-full hover:bg-[#dcf8c6] transition-colors whitespace-nowrap"
+              >
+                Is this still available?
+              </button>
+              <button
+                onClick={() => {
+                  setNewMessage("What is your last price?");
+                  inputRef?.current?.focus();
+                }}
+                className="flex-shrink-0 px-2 py-1 text-xs bg-white border border-[#00a884] text-[#00a884] rounded-full hover:bg-[#dcf8c6] transition-colors whitespace-nowrap"
+              >
+                What is your last price?
+              </button>
+              <button
+                onClick={() => {
+                  setNewMessage("Where is the exact location?");
+                  inputRef?.current?.focus();
+                }}
+                className="flex-shrink-0 px-2 py-1 text-xs bg-white border border-[#00a884] text-[#00a884] rounded-full hover:bg-[#dcf8c6] transition-colors whitespace-nowrap"
+              >
+                Where is the exact location?
+              </button>
+            </div>
           </div>
-        </div>
+        )}
+
+        {isSelfChat && (
+          <div className="px-4 py-3 bg-amber-50 border-t border-amber-200 text-center text-sm text-amber-800 flex-shrink-0">
+            You can&apos;t chat with yourself.
+          </div>
+        )}
 
         {/* Input */}
         <div className="px-2 py-2 sm:px-3 sm:py-3 bg-[#f0f2f5] border-t border-[#d1d7db] flex-shrink-0">
@@ -980,7 +986,7 @@ export default function ChatModal({
               accept="image/*"
             />
 
-            <button onClick={() => fileInputRef.current?.click()} className="p-2 sm:p-2.5 text-[#54656f] hover:bg-[#dfe5e7] rounded-full transition-colors flex-shrink-0">
+            <button onClick={() => isSelfChat ? toast.error("You can't chat with yourself") : fileInputRef.current?.click()} className="p-2 sm:p-2.5 text-[#54656f] hover:bg-[#dfe5e7] rounded-full transition-colors flex-shrink-0">
               <ImageIcon className="w-5 h-5 sm:w-6 sm:h-6" />
             </button>
 
@@ -1004,13 +1010,21 @@ export default function ChatModal({
                   value={newMessage}
                   onChange={handleInputChange}
                   onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-                  placeholder="Type a message..."
+                  placeholder={isSelfChat ? "You can't chat with yourself" : 'Type a message...'}
+                  disabled={isSelfChat}
                   className="w-full py-1 bg-transparent text-[15px] text-gray-800 placeholder-gray-400 focus:outline-none min-w-0"
                 />
               )}
             </div>
 
-            {newMessage.trim() ? (
+            {isSelfChat ? (
+              <button
+                onClick={() => toast.error("You can't chat with yourself")}
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gray-300 text-white flex items-center justify-center flex-shrink-0"
+              >
+                <SendIcon className="w-5 h-5" />
+              </button>
+            ) : newMessage.trim() ? (
               <button
                 onClick={handleSendMessage}
                 className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#00a884] text-white flex items-center justify-center hover:bg-[#009977] transition-colors shadow-md flex-shrink-0"

@@ -7,7 +7,7 @@ import {
   ArrowRight,
   Search
 } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import { http } from '@/lib/http-client';
 
 const XIcon = ({ className }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -21,11 +21,12 @@ export default function Footer() {
   const [categoryLinks, setCategoryLinks] = useState<{ label: string; href: string }[]>([]);
 
   useEffect(() => {
-    supabase.from('categories').select('name, slug').order('sort_order').limit(8).then(({ data }) => {
-      if (data && data.length > 0) {
-        setCategoryLinks(data.map((c: any) => ({ label: c.name, href: `/ads?category=${c.slug}` })));
+    http.get('/categories').then((res) => {
+      const data = res.data?.data || [];
+      if (data.length > 0) {
+        setCategoryLinks(data.slice(0, 8).map((c: any) => ({ label: c.name, href: `/ads?category=${c.slug}` })));
       }
-    });
+    }).catch(() => {});
   }, []);
 
   const companyLinks = [

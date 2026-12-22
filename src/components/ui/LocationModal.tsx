@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { X, Search, MapPin, ChevronRight, Check, Loader2, Globe, Navigation, RefreshCw } from 'lucide-react';
 import { useUIStore, useGlobalStore } from '@/lib/store';
+import { http } from '@/lib/http-client';
 
 function GpsCrosshair({ className }: { className?: string }) {
   return (
@@ -92,12 +93,9 @@ export default function LocationModal() {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/locations`, {
-        headers: { 'Accept': 'application/json' }
-      });
-      if (!response.ok) throw new Error('Failed to fetch locations');
-      const data = await response.json();
-      setLocations(data.data || []);
+      const response = await http.get('/locations');
+      if (response.status < 200 || response.status >= 300) throw new Error('Failed to fetch locations');
+      setLocations(response.data?.data || []);
     } catch (err: any) {
       setError(err.message);
     } finally {

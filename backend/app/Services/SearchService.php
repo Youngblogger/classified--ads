@@ -185,7 +185,11 @@ class SearchService
             ->active()
             ->where(function($q) {
                 $q->where('is_seeded', true)
-                  ->orWhere(fn($sq) => $sq->where('is_seeded', false)->where('processing_status', 'completed'));
+                  ->orWhere('processing_status', 'completed')
+                  ->orWhereNull('processing_status');
+                if (app()->environment('local')) {
+                    $q->orWhere('processing_status', 'pending');
+                }
             });
 
         if ($query) {
@@ -470,8 +474,14 @@ class SearchService
 
         $query = Ad::with(['images', 'category', 'location'])
             ->active()
-            ->where(fn($q) => $q->where('is_seeded', true)
-                ->orWhere(fn($sq) => $sq->where('is_seeded', false)->where('processing_status', 'completed')))
+            ->where(function ($q) {
+                $q->where('is_seeded', true)
+                  ->orWhere('processing_status', 'completed')
+                  ->orWhereNull('processing_status');
+                if (app()->environment('local')) {
+                    $q->orWhere('processing_status', 'pending');
+                }
+            })
             ->whereNotIn('id', $adIds);
 
         if ($categoryId) {

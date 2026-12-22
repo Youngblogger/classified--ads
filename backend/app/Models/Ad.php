@@ -132,7 +132,13 @@ class Ad extends Model
 
     public function scopeByCategory($query, string $slug)
     {
-        return $query->whereHas('category', fn($q) => $q->where('slug', $slug));
+        return $query->where(function ($q) use ($slug) {
+            $q->whereHas('category', fn($category) => $category->where('slug', $slug))
+              ->orWhereHas('subcategory', fn($subcategory) => $subcategory->where('slug', $slug))
+              ->orWhereHas('category', function ($category) use ($slug) {
+                  $category->whereHas('parent', fn($parent) => $parent->where('slug', $slug));
+              });
+        });
     }
 
     public function scopeBySubcategory($query, string $slug)
@@ -142,7 +148,10 @@ class Ad extends Model
 
     public function scopeByLocation($query, string $slug)
     {
-        return $query->whereHas('location', fn($q) => $q->where('slug', $slug));
+        return $query->whereHas('location', function ($location) use ($slug) {
+            $location->where('slug', $slug)
+                ->orWhere('slug', 'like', $slug . '-%');
+        });
     }
 
     public function scopeSearch($query, string $term)

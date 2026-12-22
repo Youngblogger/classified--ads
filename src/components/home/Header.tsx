@@ -18,6 +18,7 @@ import {
 import { useAuthStore, useUIStore, useGlobalStore } from '@/lib/store';
 import { useAuthContext } from '@/components/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
+import { http } from '@/lib/http-client';
 import { api, notificationsApi, messagesApi } from '@/lib/api';
 import { cn, BACKEND_URL, getAdImageUrl } from '@/lib/utils';
 import { getCategoryIcon } from '@/lib/categoryIcons';
@@ -27,7 +28,7 @@ import Image from 'next/image';
 import toast from 'react-hot-toast';
 import { useSocket } from '@/hooks/useSocket';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
 
 interface ApiLocation {
   id: number;
@@ -260,18 +261,15 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
     const fetchData = async () => {
       try {
         const [categoriesRes, locationsRes] = await Promise.all([
-          fetch(`${API_URL}/categories`),
-          fetch(`${API_URL}/locations`),
+          http.get('/categories'),
+          http.get('/locations'),
         ]);
-        
-        const categoriesData = await categoriesRes.json();
-        const locationsData = await locationsRes.json();
-        
-        if (categoriesData.data) {
-          setApiCategories(categoriesData.data);
+
+        if (categoriesRes.data?.data) {
+          setApiCategories(categoriesRes.data.data);
         }
-        if (locationsData.data) {
-          setApiLocations(locationsData.data);
+        if (locationsRes.data?.data) {
+          setApiLocations(locationsRes.data.data);
         }
       } catch (error) {
         console.error('Error fetching categories/locations:', error);

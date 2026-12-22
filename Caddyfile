@@ -1,0 +1,11 @@
+{$SITE_HOST:localhost} {
+	handle /api/* {
+		reverse_proxy backend-nginx:8080
+	}
+	handle /storage/* {
+		reverse_proxy backend-nginx:8080
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

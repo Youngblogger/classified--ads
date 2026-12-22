@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { X, Mail, Lock, Eye, EyeOff, CheckCircle, Loader2, Search, Plus, Shield } from 'lucide-react';
 import { useUIStore, useAuthStore } from '@/lib/store';
 import { authApi } from '@/lib/api';
-import { supabase } from '@/lib/supabase';
+import { API_URL } from '@/lib/config';
 import OtpModal from './OtpModal';
 import toast from 'react-hot-toast';
 
@@ -58,7 +58,7 @@ export default function RegisterModal() {
         sessionStorage.clear();
       }
       const displayName = email ? email.split('@')[0] : 'User';
-      const result = await authApi.register(displayName, email || '', password, pendingPhone || undefined);
+      const result = await authApi.registerLaravel(displayName, email || '', password, pendingPhone || undefined);
       const regData = result?.data?.data;
 
       if (regData?.user && regData?.session) {
@@ -112,31 +112,15 @@ export default function RegisterModal() {
     setPendingPhone('');
   };
 
-  const getRedirectUrl = () => {
-    if (typeof window === 'undefined') return '';
-    return `${window.location.origin}/auth/callback`;
-  };
-
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     setError('');
 
     try {
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: getRedirectUrl() },
-      });
-
-      if (error) {
-        if (error.message?.includes('popup')) throw new Error('Popup was blocked. Please allow popups and try again.');
-        if (error.message?.includes('cancelled')) throw new Error('Sign up cancelled. Please try again.');
-        throw error;
-      }
-      if (data?.url) {
-        window.location.href = data.url;
-      } else {
-        throw new Error('Unable to start Google sign up. Please try again.');
-      }
+      const response = await fetch(`${API_URL}/auth/google`, { credentials: 'include' });
+      const data = await response.json();
+      if (!response.ok || !data.url) throw new Error(data.message || 'Unable to start Google sign up.');
+      window.location.href = data.url;
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Google sign up failed. Please try again.');
       setGoogleLoading(false);
@@ -148,21 +132,10 @@ export default function RegisterModal() {
     setError('');
 
     try {
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'facebook',
-        options: { redirectTo: getRedirectUrl() },
-      });
-
-      if (error) {
-        if (error.message?.includes('popup')) throw new Error('Popup was blocked. Please allow popups and try again.');
-        if (error.message?.includes('cancelled')) throw new Error('Sign up cancelled. Please try again.');
-        throw error;
-      }
-      if (data?.url) {
-        window.location.href = data.url;
-      } else {
-        throw new Error('Unable to start Facebook sign up. Please try again.');
-      }
+      const response = await fetch(`${API_URL}/auth/facebook`, { credentials: 'include' });
+      const data = await response.json();
+      if (!response.ok || !data.url) throw new Error(data.message || 'Unable to start Facebook sign up.');
+      window.location.href = data.url;
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Facebook sign up failed. Please try again.');
       setFacebookLoading(false);

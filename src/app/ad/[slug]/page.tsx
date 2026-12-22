@@ -323,12 +323,18 @@ export default function AdDetailPage() {
 
   const handleChat = () => {
     if (!requireAuth(window.location.pathname)) return;
-    if (!ad?.user) {
+
+    const sellerId = ad?.user?.id ?? ad?.user_id ?? (ad as any)?.owner_id ?? null;
+    if (!sellerId) {
       toast.error('Cannot start chat');
       return;
     }
-    if (ad.user.id && user?.id && Number(ad.user.id) === Number(user.id)) {
-      toast.error("You can't message yourself");
+    if (user?.id != null && String(sellerId) === String(user.id)) {
+      toast.error("You can't chat with yourself");
+      return;
+    }
+    if (!ad?.user) {
+      toast.error('Seller information unavailable');
       return;
     }
     setShowChat(true);

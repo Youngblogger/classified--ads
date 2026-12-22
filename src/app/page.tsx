@@ -178,7 +178,7 @@ export default function HomePage() {
       <ErrorBoundary>
         <ResponsiveHeader />
       </ErrorBoundary>
-      <div className="flex flex-1 max-w-screen-2xl mx-auto w-full px-0 md:px-4 mt-0 md:mt-[140px]">
+      <div className="flex flex-1 max-w-screen-2xl mx-auto w-full px-0 md:px-4 mt-0 md:mt-[108px]">
         <ErrorBoundary>
           <EnterpriseSidebar />
         </ErrorBoundary>
@@ -186,7 +186,7 @@ export default function HomePage() {
           <ErrorBoundary>
           {/* Desktop Hero */}
           <section className="hidden md:block w-full overflow-visible">
-            <div className="relative rounded-b-[5px] mb-6" style={{ backgroundColor: '#173a38', marginRight: 'calc(-1rem + min(0px, (1536px - 100vw) / 2))' }}>
+            <div className="relative rounded-b-[5px]" style={{ backgroundColor: '#173a38', marginRight: 'calc(-1rem + min(0px, (1536px - 100vw) / 2))' }}>
               <div className="relative py-6">
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                   <div className="pl-6">

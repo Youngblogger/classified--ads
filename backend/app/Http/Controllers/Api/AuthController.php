@@ -11,9 +11,12 @@ use App\Services\AdminEmailNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Sanctum\Sanctum;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -21,6 +24,55 @@ class AuthController extends Controller
         private OtpService $otpService,
         private ReferralService $referralService
     ) {}
+    public function forgotPassword(Request $request)
+    {
+        $request->validate(['email' => 'required|email']);
+
+        $status = Password::broker()->sendResetLink(
+            ['email' => $request->email],
+            function ($user, $token) use ($request) {
+                $frontendUrl = rtrim((string) config('app.frontend_url'), '/');
+                $resetUrl = $frontendUrl . '/auth/reset-password?token=' . rawurlencode($token)
+                    . '&email=' . rawurlencode($request->email);
+
+                Mail::raw("Reset your iList password using this link:\n{$resetUrl}\n\nThis link may expire.", function ($message) use ($request) {
+                    $message->to($request->email)->subject('Reset your iList password');
+                });
+            }
+        );
+
+        return response()->json([
+            'message' => 'If the account exists, password reset instructions have been sent.',
+        ], $status === Password::RESET_LINK_SENT ? 200 : 200);
+    }
+
+    public function resetPassword(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+            'token' => 'required|string',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $status = Password::broker()->reset(
+            [
+                'email' => $request->email,
+                'password' => $request->password,
+                'password_confirmation' => $request->password_confirmation,
+                'token' => $request->token,
+            ],
+            function (User $user, string $password) {
+                $user->forceFill(['password' => Hash::make($password)])->save();
+            }
+        );
+
+        if ($status !== Password::PASSWORD_RESET) {
+            return response()->json(['message' => 'The reset link is invalid or has expired.'], 422);
+        }
+
+        return response()->json(['message' => 'Password reset successfully.']);
+    }
+
     public function register(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -143,7 +195,11 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $bearerToken = $request->bearerToken();
+        $accessToken = $bearerToken ? PersonalAccessToken::findToken($bearerToken) : null;
+        if ($accessToken) {
+            $accessToken->delete();
+        }
         return response()->json(['message' => 'Logged out successfully']);
     }
 

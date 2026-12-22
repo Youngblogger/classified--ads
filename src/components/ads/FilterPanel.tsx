@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import useSWR from 'swr';
 import { ChevronDown, Search, MapPin, X, SlidersHorizontal, Star, Shield, Zap, TrendingUp, Sparkles, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { API_URL } from '@/lib/config';
+import { http } from '@/lib/http-client';
 import { useGlobalStore, useUIStore } from '@/lib/store';
 
 const fetcher = (url: string) =>
@@ -77,12 +77,15 @@ export default function FilterPanel({
   const syncTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const metaUrl = categorySlug
-    ? `${API_URL}/filters/meta?category=${categorySlug}${subcategorySlug ? `&subcategory=${subcategorySlug}` : ''}`
+    ? `/filters/meta?category=${categorySlug}${subcategorySlug ? `&subcategory=${subcategorySlug}` : ''}`
     : null;
 
   const { data: meta, isLoading } = useSWR<FilterMeta>(
     metaUrl,
-    fetcher,
+    async (url: string) => {
+      const res = await http.get<FilterMeta>(url);
+      return res.data || {};
+    },
     { revalidateOnFocus: false, dedupingInterval: 60000, fallbackData: {} as FilterMeta }
   );
 

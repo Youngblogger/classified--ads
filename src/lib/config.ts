@@ -1,6 +1,5 @@
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || supabaseUrl;
-const appUrl = process.env.NEXT_PUBLIC_APP_URL || '';
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
 export const config = {
   api: {
@@ -14,7 +13,7 @@ export const config = {
     name: 'iList',
   },
   images: {
-    cloudinaryCloudName: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'dcklcvihq',
+    cloudinaryCloudName: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || '',
     fallback: '/placeholder-image.svg',
     maxUploadSize: 5 * 1024 * 1024,
     compressionEnabled: process.env.NEXT_PUBLIC_ENABLE_IMAGE_OPTIMIZATION !== 'false',

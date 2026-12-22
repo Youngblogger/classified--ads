@@ -36,13 +36,24 @@ function CategoryPageContent() {
   const breadcrumb = getCategoryBreadcrumb(slug);
   const displayName = subcategoryInfo?.sub.name || category?.name || slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
-  const queryParams = useMemo(() => ({
-    category: slug,
-    sort_by: 'created_at',
-    sort_order: 'desc',
-  }), [slug]);
+  const queryParams = useMemo(() => {
+    const sub = getSubcategoryBySlug(slug);
+    if (sub) {
+      return {
+        category: sub.parent.slug,
+        subcategory: sub.sub.slug,
+        sort_by: 'created_at',
+        sort_order: 'desc',
+      };
+    }
+    return {
+      category: slug,
+      sort_by: 'created_at',
+      sort_order: 'desc',
+    };
+  }, [slug]);
 
-  const { ads, isLoading, isLoadingMore, hasMore, isError, loadMore, fallbackLevel } = useSearchInfinite(queryParams);
+  const { ads, total, isLoading, isLoadingMore, hasMore, isError, loadMore, fallbackLevel } = useSearchInfinite(queryParams);
 
   // Load more ref for infinite scroll
   const [loadMoreRef, setLoadMoreRef] = useState<HTMLDivElement | null>(null);
@@ -89,7 +100,7 @@ function CategoryPageContent() {
               {displayName}
             </h1>
             <p className="text-sm text-gray-500 mt-1">
-              {breadcrumb}{ads.length > 0 ? ` \u2022 ${ads.length} ads found` : ''}
+              {breadcrumb}{(total || ads.length) > 0 ? ` \u2022 ${total || ads.length} ads found` : ''}
             </p>
           </div>
 

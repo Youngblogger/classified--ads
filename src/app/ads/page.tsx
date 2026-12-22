@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useMemo, useCallback, Suspense, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
-import useSWR from 'swr';
 import ResponsiveHeader from '@/components/home/ResponsiveHeader';
 import Footer from '@/components/layout/Footer';
 import AdCard from '@/components/ui/AdCard';
@@ -12,25 +11,9 @@ import { Search, X, SlidersHorizontal, Loader2 } from 'lucide-react';
 import { AdMasonrySkeleton } from '@/components/ui/Skeleton';
 import MasonryGrid from '@/components/ui/MasonryGrid';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { useSearchInfinite } from '@/hooks/useAds';
+import { useCategories, useLocations, useSearchInfinite } from '@/hooks/useAds';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useRealtimeAds } from '@/hooks/useRealtime';
-
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
-const fetcher = async (url: string) => {
-  try {
-    const response = await fetch(url);
-    if (!response.ok) {
-      if (response.status === 404) return { data: [], meta: {} };
-      throw new Error('Network response was not ok');
-    }
-    return response.json();
-  } catch (error) {
-    console.error('Fetch error:', error);
-    return { data: [], meta: {} };
-  }
-};
 
 function getEmojiForCategory(name?: string): string {
   if (!name) return '📦';
@@ -104,6 +87,7 @@ function AdsPageContent() {
   const [condition, setCondition] = useState<string>('');
   const [attrFilters, setAttrFilters] = useState<Record<string, string>>({});
   const [showFilters, setShowFilters] = useState(false);
+  const [filtersReady, setFiltersReady] = useState(false);
 
   const { toggleLocationModal } = useUIStore();
   const { selectedLocation } = useGlobalStore();
@@ -126,22 +110,25 @@ function AdsPageContent() {
   
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  // Fetch categories
-  const { data: categoriesData } = useSWR(
-    `${API_URL}/categories`,
-    fetcher,
-    { revalidateOnFocus: false, dedupingInterval: 300000, fallbackData: [], shouldRetryOnError: false }
-  );
-  
-  // Fetch locations
-  const { data: locationsData } = useSWR(
-    `${API_URL}/locations`,
-    fetcher,
-    { revalidateOnFocus: false, dedupingInterval: 300000, fallbackData: [], shouldRetryOnError: false }
-  );
-  
-  const categories: Category[] = useMemo(() => categoriesData?.data || categoriesData || [], [categoriesData]);
-  const locations = locationsData?.data || locationsData || [];
+  // Fetch taxonomy through the same-origin backend proxy
+  const { categories } = useCategories();
+  const { locations } = useLocations();
+
+  // Build flat lookup for categories (id -> cat) and parent lookup (id -> parent_id)
+  const { catLookup, parentLookup } = useMemo(() => {
+    const byId = new Map<number, Category>();
+    const byParent = new Map<number, number>();
+    const walk = (cats: Category[], parentId?: number) => {
+      for (const c of cats) {
+        byId.set(c.id, c);
+        if (parentId) byParent.set(c.id, parentId);
+        const children = (c as any).active_children || (c as any).activeChildren || c.subcategories;
+        if (children) walk(children, c.id);
+      }
+    };
+    walk(categories);
+    return { catLookup: byId, parentLookup: byParent };
+  }, [categories]);
 
   const queryParams = useMemo(() => {
     const sortMapping: Record<SortOption, { sort_by: string; sort_order: string }> = {
@@ -152,8 +139,16 @@ function AdsPageContent() {
     };
     const p: Record<string, string> = {};
     if (localQuery) p.q = localQuery;
-    if (selectedCategoryId) p.category_id = selectedCategoryId.toString();
-    if (selectedSubcategoryId) p.subcategory_id = selectedSubcategoryId.toString();
+    if (selectedCategoryId) {
+      const cat = catLookup.get(selectedCategoryId);
+      if (cat) p.category = cat.slug;
+      else p.category_id = selectedCategoryId.toString();
+    }
+    if (selectedSubcategoryId) {
+      const sub = catLookup.get(selectedSubcategoryId);
+      if (sub) p.subcategory = sub.slug;
+      else p.subcategory_id = selectedSubcategoryId.toString();
+    }
     if (selectedLocationSlug) p.location = selectedLocationSlug;
     if (selectedLGA) p.lga = selectedLGA;
     if (priceMinRaw) p.min_price = priceMinRaw;
@@ -166,11 +161,12 @@ function AdsPageContent() {
     p.sort_by = sortConfig.sort_by;
     p.sort_order = sortConfig.sort_order;
     return p;
-  }, [localQuery, selectedCategoryId, selectedSubcategoryId, selectedLocationSlug, selectedLGA, priceMinRaw, priceMaxRaw, condition, attrFilters, sortBy]);
+  }, [localQuery, selectedCategoryId, selectedSubcategoryId, selectedLocationSlug, selectedLGA, priceMinRaw, priceMaxRaw, condition, attrFilters, sortBy, catLookup]);
 
   const debouncedParams = useDebounce(queryParams, 400);
+  const paramsSynced = filtersReady && JSON.stringify(debouncedParams) === JSON.stringify(queryParams);
 
-  const { ads, isLoading, isLoadingMore, hasMore, isError, error, loadMore, fallbackLevel, searchQuery } = useSearchInfinite(debouncedParams);
+  const { ads, isLoading, isLoadingMore, hasMore, isError, error, loadMore, fallbackLevel, searchQuery } = useSearchInfinite(debouncedParams, 20, paramsSynced);
 
   // Infinite scroll observer
   useEffect(() => {
@@ -187,21 +183,6 @@ function AdsPageContent() {
     observer.observe(loadMoreRef.current);
     return () => observer.disconnect();
   }, [hasMore, isLoadingMore, loadMore]);
-
-  // Build flat lookup for categories (id -> cat) and parent lookup (id -> parent_id)
-  const { catLookup, parentLookup } = useMemo(() => {
-    const byId = new Map<number, Category>();
-    const byParent = new Map<number, number>();
-    const walk = (cats: Category[], parentId?: number) => {
-      for (const c of cats) {
-        byId.set(c.id, c);
-        if (parentId) byParent.set(c.id, parentId);
-        if (c.subcategories) walk(c.subcategories, c.id);
-      }
-    };
-    walk(categories);
-    return { catLookup: byId, parentLookup: byParent };
-  }, [categories]);
 
   // Sync category and subcategory from URL
   useEffect(() => {
@@ -238,6 +219,7 @@ function AdsPageContent() {
 
     setSelectedCategoryId(catId);
     setSelectedSubcategoryId(subId);
+    setFiltersReady(true);
   }, [categorySlug, subcategorySlug, categories, catLookup, parentLookup]);
 
 
@@ -395,7 +377,7 @@ function AdsPageContent() {
             </div>
 
             {/* Active Filters */}
-            {(query || locationSlug || lgaParam) && (
+            {(query || selectedLocationSlug || selectedLGA) && (
               <div className="flex flex-wrap items-center gap-2 mb-4">
                 <span className="text-sm text-gray-500">Active filters:</span>
                 {query && (
@@ -406,10 +388,10 @@ function AdsPageContent() {
                     </button>
                   </span>
                 )}
-                {locationSlug && (
+                {selectedLocationSlug && (
                   <span className="inline-flex items-center gap-1 px-3 py-1 bg-primary-50 text-primary-600 rounded-full text-sm">
-                    {locations.find((l: any) => l.slug === locationSlug)?.name || locationSlug}
-                    {lgaParam && ` - ${lgaParam}`}
+                    {locations.find((l: any) => l.slug === selectedLocationSlug)?.name || selectedLocationSlug}
+                    {selectedLGA && ` - ${selectedLGA}`}
                     <button onClick={() => { setSelectedLocationSlug(''); setSelectedLGA(''); handleSearch(); }} className="hover:text-primary-800">
                       <X className="w-3 h-3" />
                     </button>
@@ -442,7 +424,7 @@ function AdsPageContent() {
             )}
 
             {/* Ads Grid/List */}
-            {isLoading ? (
+            {isLoading || !paramsSynced ? (
               <AdMasonrySkeleton count={12} />
             ) : isError ? (
               <div className="bg-white rounded-xl p-12 text-center">

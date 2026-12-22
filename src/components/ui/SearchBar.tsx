@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useDebounce } from '@/hooks/useDebounce';
 import { api } from '@/lib/api';
+import { http } from '@/lib/http-client';
 import { useGlobalStore } from '@/lib/store';
 import { parseQuery, type ParsedQuery } from '@/lib/search-query';
 import { getAdImageUrl } from '@/lib/utils';
@@ -122,8 +123,8 @@ export default function SearchBar({
   const locationDropdownRef = useRef<HTMLDivElement>(null);
 
   const { data: locationsData } = useSWR(
-    `${API_URL}/locations`,
-    fetcher,
+    '/locations',
+    async () => (await http.get('/locations')).data,
     { revalidateOnFocus: false, dedupingInterval: 300000, fallbackData: { data: [] } }
   );
   const locations = useMemo(() => locationsData?.data || locationsData || [], [locationsData]);

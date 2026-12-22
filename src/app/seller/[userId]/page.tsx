@@ -14,6 +14,7 @@ import AdCard from '@/components/ui/AdCard';
 import SellerTrustCard from '@/components/verification/SellerTrustCard';
 import FraudRiskIndicator from '@/components/verification/FraudRiskIndicator';
 import { sellerReviewsApi, followApi } from '@/lib/api';
+import { http } from '@/lib/http-client';
 import { normalizeAds } from '@/lib/normalize-ad';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/lib/store';
@@ -46,10 +47,9 @@ export default function SellerProfilePage() {
       const profileRes = await sellerReviewsApi.getSellerProfile(Number(sellerId));
       setSeller((profileRes.data as any)?.data ?? null);
       
-      const adsRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/ads?user_id=${sellerId}&status=active`);
-      if (adsRes.ok) {
-        const adsData = await adsRes.json();
-        setAds(normalizeAds(adsData.data || []));
+      const adsRes = await http.get('/ads', { params: { user_id: sellerId, status: 'active', limit: 50 } as any });
+      if (adsRes.status >= 200 && adsRes.status < 300) {
+        setAds(normalizeAds(adsRes.data?.data || []));
       }
     } catch (error: any) {
       console.error('Error fetching seller profile:', error);

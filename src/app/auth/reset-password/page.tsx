@@ -1,46 +1,27 @@
 'use client';
 
 import { useEffect, useState, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
+import { useSearchParams } from 'next/navigation';
+import { http } from '@/lib/http-client';
 import { Lock, Mail, Loader2, CheckCircle, XCircle, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 
 function ResetPasswordContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const code = searchParams.get('code');
+  const token = searchParams.get('token');
+  const resetEmail = searchParams.get('email') || '';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isExchanging, setIsExchanging] = useState(false);
-  const [step, setStep] = useState<'request' | 'reset' | 'success' | 'error'>(code ? 'reset' : 'request');
+  const [step, setStep] = useState<'request' | 'reset' | 'success' | 'error'>(
+    token && resetEmail ? 'reset' : 'request'
+  );
   const [message, setMessage] = useState('');
-
   useEffect(() => {
-    if (code) {
-      exchangeCode(code);
-    }
-  }, [code]);
-
-  async function exchangeCode(code: string) {
-    setIsExchanging(true);
-    setMessage('');
-    try {
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (error) {
-        setStep('error');
-        setMessage(error.message || 'Invalid or expired reset link. Please request a new one.');
-      }
-    } catch (err: any) {
-      setStep('error');
-      setMessage(err?.message || 'Failed to process reset link. Please try again.');
-    } finally {
-      setIsExchanging(false);
-    }
-  }
+    if (resetEmail) setEmail(resetEmail);
+  }, [resetEmail]);
 
   const handleRequestReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,15 +31,11 @@ function ResetPasswordContent() {
     setMessage('');
 
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/reset-password`,
-      });
-
-      if (error) {
-        setMessage(error.message);
+      const response = await http.post('/auth/password/forgot', { email });
+      if (response.status < 200 || response.status >= 300) {
+        setMessage((response.data as any)?.message || 'Failed to send reset email.');
         return;
       }
-
       setStep('success');
       setMessage('Check your email for a password reset link.');
     } catch (err: any) {
@@ -79,13 +56,16 @@ function ResetPasswordContent() {
     setMessage('');
 
     try {
-      const { error: updateError } = await supabase.auth.updateUser({ password });
-
-      if (updateError) {
-        setMessage(updateError.message);
+      const response = await http.post('/auth/password/reset', {
+        email: resetEmail,
+        token,
+        password,
+        password_confirmation: password,
+      });
+      if (response.status < 200 || response.status >= 300) {
+        setMessage((response.data as any)?.message || 'Failed to reset password.');
         return;
       }
-
       setStep('success');
       setMessage('Your password has been reset successfully.');
     } catch (err: any) {
@@ -203,11 +183,6 @@ function ResetPasswordContent() {
                 </Link>
               </p>
             </>
-          ) : isExchanging ? (
-            <div className="text-center py-12">
-              <Loader2 className="w-8 h-8 animate-spin text-primary-600 mx-auto mb-4" />
-              <p className="text-gray-500">Verifying reset link...</p>
-            </div>
           ) : (
             <>
               <h1 className="text-2xl font-bold text-center text-dark mb-2">Set New Password</h1>

@@ -66,6 +66,8 @@ Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login');
     Route::match(['get', 'post'], '/google', [AuthController::class, 'google']);
     Route::match(['get', 'post'], '/facebook', [AuthController::class, 'facebook']);
+    Route::post('/password/forgot', [AuthController::class, 'forgotPassword']);
+    Route::post('/password/reset', [AuthController::class, 'resetPassword']);
 
     // OTP Verification routes
     Route::post('/register-otp', [AuthOtpController::class, 'register']);

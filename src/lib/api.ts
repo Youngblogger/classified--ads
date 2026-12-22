@@ -80,43 +80,51 @@ function buildMeta(total: number, page: number, perPage: number) {
 // ==============================
 export const authApi = {
   login: async (email: string, password: string) => {
-    setIgnoreSignOut(true);
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        const msg = error.message.toLowerCase();
-        if (msg.includes('invalid login credentials')) {
-          throw new Error('Incorrect password. Please try again.');
-        }
-        if (msg.includes('user not found')) {
-          throw new Error('No account found with this email.');
-        }
-        if (msg.includes('email not confirmed')) {
-          throw new Error('Please confirm your email address before signing in.');
-        }
-        throw new Error(error.message);
-      }
-      const { data: profile, error: profileError } = await supabase.from('profiles').select('*').eq('id', data.user?.id).single();
-      if (profileError) {
-        console.error('[Auth API] Profile fetch after login failed:', profileError.message);
-      }
-      const token = data.session?.access_token || '';
+    const response = await http.post<any>('/auth/login', { login: email, password });
+    if (response.status === 200 && response.data?.token) {
       return sbResponse({
         data: {
-          user: { ...(profile || {}), id: data.user?.id },
-          token,
-          access_token: token,
+          user: response.data.user,
+          token: response.data.token,
+          access_token: response.data.token,
         },
         message: 'Login successful',
       });
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        throw new Error('Connection timed out. Please check your internet and try again.');
-      }
-      throw err;
-    } finally {
-      setIgnoreSignOut(false);
     }
+    if (response.status === 200 && response.data?.requires_verification) {
+      return sbResponse({ data: response.data, message: response.data.message });
+    }
+    throw new Error(
+      response.data?.message
+      || response.data?.errors?.login?.[0]
+      || 'Login failed'
+    );
+  },
+
+  registerLaravel: async (name: string, email: string, password: string, phone?: string) => {
+    const response = await http.post<any>('/auth/register', {
+      name,
+      email,
+      password,
+      password_confirmation: password,
+      phone,
+    });
+    if (response.status === 201 && response.data?.token) {
+      return sbResponse({
+        data: {
+          user: response.data.user,
+          token: response.data.token,
+          session: response.data.token,
+          autoLogin: true,
+        },
+      });
+    }
+    throw new Error(
+      response.data?.message
+      || response.data?.errors?.email?.[0]
+      || response.data?.errors?.password?.[0]
+      || 'Registration failed'
+    );
   },
 
   register: async (name: string, email: string, password: string, phone?: string) => {
@@ -221,21 +229,14 @@ export const authApi = {
       sessionStorage.setItem('just_logged_out', 'true');
     }
     
-    await supabase.auth.signOut({ scope: 'global' });
+    await http.post('/auth/logout');
     return sbResponse({ data: { message: 'Logged out' } });
   },
 
   me: async () => {
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user) return sbError(error || { message: 'Not authenticated' });
-    const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-    return sbResponse({
-      data: {
-        ...profile,
-        id: user.id,
-        email: user.email,
-      },
-    });
+    const response = await http.get('/auth/me');
+    if (response.status === 200) return sbResponse({ data: response.data });
+    return sbError({ message: 'Not authenticated', status: response.status });
   },
 
   updateProfile: async (data: { name?: string; phone?: string; location?: string; avatar?: File }) => {
@@ -289,7 +290,7 @@ export const categoriesApi = {
       const allCats = raw.map((cat: any) => ({
         ...cat,
         id: String(cat.id),
-        children: (cat.activeChildren || []).map((s: any) => ({ ...s, id: String(s.id), parent_id: String(cat.id), ad_count: s.ad_count || 0 })),
+        children: ((cat.active_children || cat.activeChildren || cat.subcategories) || []).map((s: any) => ({ ...s, id: String(s.id), parent_id: String(cat.id), ad_count: s.ad_count || 0 })),
       }));
       return sbResponse({ data: allCats });
     } catch {
@@ -1293,6 +1294,19 @@ export const reviewsApi = {
 // ==============================
 export const sellerReviewsApi = {
   getReviews: async (sellerId: number, _params?: any) => {
+    try {
+      const res = await http.get(`/sellers/${sellerId}/reviews`);
+      if (res?.status >= 200 && res?.status < 300 && Array.isArray(res?.data?.data)) {
+        return sbResponse({
+          data: res.data.data,
+          meta: res.data.meta || {
+            total: res.data.total || 0,
+            current_page: res.data.current_page || 1,
+            last_page: res.data.last_page || 1,
+          },
+        });
+      }
+    } catch {}
     return reviewsApi.getUserReviews(sellerId);
   },
   getLatestReviews: async (sellerId: number) => {
@@ -1306,6 +1320,12 @@ export const sellerReviewsApi = {
     return sbResponse({ data: { average: avg, count: ratings.length, distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } } });
   },
   getSellerProfile: async (sellerId: number) => {
+    try {
+      const res = await http.get(`/sellers/${sellerId}/profile`);
+      if (res?.status >= 200 && res?.status < 300 && res?.data?.seller) {
+        return sbResponse({ data: res.data });
+      }
+    } catch {}
     const { data, error } = await supabase.from('profiles').select('*').eq('id', String(sellerId)).single();
     return error ? sbError(error) : sbResponse({ data });
   },

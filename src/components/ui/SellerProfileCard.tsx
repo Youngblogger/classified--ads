@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { CheckCircle, UserPlus, Loader2, UserMinus } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { BACKEND_URL } from '@/lib/config';
@@ -279,33 +280,61 @@ export default function SellerProfileCard({
     >
       <div className="flex items-start gap-2 sm:gap-3">
         {/* Profile Image */}
-        <div className="relative flex-shrink-0" style={{ width: currentSizes.image, height: currentSizes.image }}>
-          {profileImage && !imgError ? (
-            <Image
-              src={profileImage}
-              alt={seller.name}
-              fill
-              sizes="56px"
-              className="rounded-full object-cover border-2 border-gray-100"
-              onError={() => setImgError(true)}
-            />
-          ) : null}
-          {(!profileImage || imgError) && (
-            <SellerInitials name={seller.name || 'U'} size={currentSizes.image} />
-          )}
-        </div>
+        {sellerId ? (
+          <Link href={`/seller/${sellerId}`} className="relative flex-shrink-0" style={{ width: currentSizes.image, height: currentSizes.image }} aria-label={`View ${seller.name || 'seller'}'s profile`}>
+            {profileImage && !imgError ? (
+              <Image
+                src={profileImage}
+                alt={seller.name}
+                fill
+                sizes="56px"
+                className="rounded-full object-cover border-2 border-gray-100"
+                onError={() => setImgError(true)}
+              />
+            ) : null}
+            {(!profileImage || imgError) && (
+              <SellerInitials name={seller.name || 'U'} size={currentSizes.image} />
+            )}
+          </Link>
+        ) : (
+          <div className="relative flex-shrink-0" style={{ width: currentSizes.image, height: currentSizes.image }}>
+            {profileImage && !imgError ? (
+              <Image
+                src={profileImage}
+                alt={seller.name}
+                fill
+                sizes="56px"
+                className="rounded-full object-cover border-2 border-gray-100"
+                onError={() => setImgError(true)}
+              />
+            ) : null}
+            {(!profileImage || imgError) && (
+              <SellerInitials name={seller.name || 'U'} size={currentSizes.image} />
+            )}
+          </div>
+        )}
         
         {/* Right side - Name and Follow button */}
         <div className="flex-1 min-w-0">
           {/* Line 1: Name + Follow Button (same row) */}
           <div className="flex items-center gap-2 min-w-0">
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <span
-                className="font-bold text-dark truncate"
-                style={{ fontSize: currentSizes.name }}
-              >
-                {seller.name || 'Unknown Seller'}
-              </span>
+              {sellerId ? (
+                <Link
+                  href={`/seller/${sellerId}`}
+                  className="font-bold text-dark truncate hover:text-primary-600 hover:underline"
+                  style={{ fontSize: currentSizes.name }}
+                >
+                  {seller.name || 'Unknown Seller'}
+                </Link>
+              ) : (
+                <span
+                  className="font-bold text-dark truncate"
+                  style={{ fontSize: currentSizes.name }}
+                >
+                  {seller.name || 'Unknown Seller'}
+                </span>
+              )}
               {((seller as any).is_verified_seller || seller.verified) && <VerifiedSellerBadge size={size === 'sm' ? 'sm' : 'md'} />}
               {((seller as any).is_verified_business) && <BusinessVerifiedBadge size={size === 'sm' ? 'sm' : 'md'} />}
             </div>
