@@ -403,18 +403,18 @@ export default function AdDetailPage() {
       <main className="flex-1 container mx-auto px-3 sm:px-4 md:pb-6 md:pt-[140px] overflow-x-hidden">
         <div className="max-w-6xl mx-auto">
           {/* Breadcrumb */}
-          <div className="pt-2 mb-1 sm:mb-4 md:pt-4 flex items-center gap-1 text-xs text-gray-500 flex-wrap">
-            <Link href="/" className="hover:text-primary-600 flex items-center gap-0.5"><Home className="w-3 h-3" />Home</Link>
-            <ChevronRight className="w-3 h-3" />
+          <div className="pt-2 mb-1 sm:mb-4 md:pt-4 flex items-center gap-1 text-xs text-gray-500 flex-nowrap whitespace-nowrap overflow-hidden">
+            <Link href="/" className="hover:text-primary-600 flex items-center gap-0.5 shrink-0"><Home className="w-3 h-3" />Home</Link>
+            <ChevronRight className="w-3 h-3 shrink-0" />
             {categoryName ? (
-              <Link href={`/category/${categorySlug || ''}`} className="hover:text-primary-600">
+              <Link href={`/category/${categorySlug || ''}`} className="hover:text-primary-600 shrink-0 truncate max-w-[180px]">
                 {categoryName}
               </Link>
             ) : (
-              <span className="text-gray-900">Category</span>
+              <span className="text-gray-900 shrink-0 truncate max-w-[180px]">Category</span>
             )}
-            <ChevronRight className="w-3 h-3" />
-            <span className="text-gray-900 truncate max-w-[150px]">{ad.title}</span>
+            <ChevronRight className="w-3 h-3 shrink-0" />
+            <span className="text-gray-900 min-w-0 flex-1 truncate">{ad.title}</span>
           </div>
 
           <div className="grid lg:grid-cols-3 gap-3 md:gap-6">

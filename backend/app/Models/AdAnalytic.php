@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 class AdAnalytic extends Model
 {
@@ -29,28 +29,51 @@ class AdAnalytic extends Model
         return $this->belongsTo(Ad::class);
     }
 
+    private static function incrementStat(int $adId, string $column): void
+    {
+        $today = now()->toDateString();
+        $defaults = [
+            'views' => 0,
+            'unique_views' => 0,
+            'favorites' => 0,
+            'messages' => 0,
+            'phone_clicks' => 0,
+            'whatsapp_clicks' => 0,
+            'shares' => 0,
+        ];
+
+        $attributes = ['ad_id' => $adId, 'date' => $today] + $defaults;
+        $attributes[$column] = 1;
+
+        try {
+            self::create($attributes);
+            return;
+        } catch (UniqueConstraintViolationException $e) {
+            $record = self::where('ad_id', $adId)
+                ->whereDate('date', $today)
+                ->first();
+
+            if (!$record) {
+                throw $e;
+            }
+
+            $record->increment($column);
+        }
+    }
+
     public static function recordView(int $adId): void
     {
-        self::updateOrCreate(
-            ['ad_id' => $adId, 'date' => now()->toDateString()],
-            ['views' => DB::raw('views + 1')]
-        );
+        self::incrementStat($adId, 'views');
     }
 
     public static function recordUniqueView(int $adId): void
     {
-        self::updateOrCreate(
-            ['ad_id' => $adId, 'date' => now()->toDateString()],
-            ['unique_views' => DB::raw('unique_views + 1')]
-        );
+        self::incrementStat($adId, 'unique_views');
     }
 
     public static function recordFavorite(int $adId): void
     {
-        self::updateOrCreate(
-            ['ad_id' => $adId, 'date' => now()->toDateString()],
-            ['favorites' => DB::raw('favorites + 1')]
-        );
+        self::incrementStat($adId, 'favorites');
     }
 
     public static function recordUnfavorite(int $adId): void
@@ -63,34 +86,22 @@ class AdAnalytic extends Model
 
     public static function recordMessage(int $adId): void
     {
-        self::updateOrCreate(
-            ['ad_id' => $adId, 'date' => now()->toDateString()],
-            ['messages' => DB::raw('messages + 1')]
-        );
+        self::incrementStat($adId, 'messages');
     }
 
     public static function recordPhoneClick(int $adId): void
     {
-        self::updateOrCreate(
-            ['ad_id' => $adId, 'date' => now()->toDateString()],
-            ['phone_clicks' => DB::raw('phone_clicks + 1')]
-        );
+        self::incrementStat($adId, 'phone_clicks');
     }
 
     public static function recordWhatsAppClick(int $adId): void
     {
-        self::updateOrCreate(
-            ['ad_id' => $adId, 'date' => now()->toDateString()],
-            ['whatsapp_clicks' => DB::raw('whatsapp_clicks + 1')]
-        );
+        self::incrementStat($adId, 'whatsapp_clicks');
     }
 
     public static function recordShare(int $adId): void
     {
-        self::updateOrCreate(
-            ['ad_id' => $adId, 'date' => now()->toDateString()],
-            ['shares' => DB::raw('shares + 1')]
-        );
+        self::incrementStat($adId, 'shares');
     }
 
     public static function getAdStats(int $adId, string $startDate, string $endDate)
