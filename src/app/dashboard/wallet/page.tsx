@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '@/lib/api';
-import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import { Wallet } from 'lucide-react';
@@ -148,14 +147,14 @@ export default function WalletPage() {
   const handleFund = async (amount: number) => {
     setFunding(true);
     try {
-      const { data: { user: authUser } } = await supabase.auth.getUser();
-      const uuid = authUser?.id || useAuthStore.getState().user?.id || '';
+      const authUser = useAuthStore.getState().user;
+      const uuid = authUser?.id ? String(authUser.id) : '';
       console.log('[Wallet fund] API URL:', process.env.NEXT_PUBLIC_API_URL);
       const res = await api.post('/wallet/fund', {
         amount,
         method: 'paystack',
         user_id: uuid,
-        email: authUser?.email || useAuthStore.getState().user?.email,
+        email: authUser?.email,
       });
 
       if (res.data.authorization_url) {

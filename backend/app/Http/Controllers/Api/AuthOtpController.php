@@ -114,7 +114,7 @@ class AuthOtpController extends Controller
         
         $validator = Validator::make($request->all(), [
             'email' => 'required|email|exists:users,email',
-            'otp' => 'required|string|min:4|max:4',
+            'otp' => 'required|string|min:4|max:6',
         ]);
 
         if ($validator->fails()) {

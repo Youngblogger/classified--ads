@@ -1,9 +1,6 @@
-import { supabase, getServiceRoleClient } from '@/lib/supabase';
-import { useAuthStore, setIgnoreSignOut } from '@/lib/store';
+import { useAuthStore } from '@/lib/store';
 import { http, type RequestConfig } from '@/lib/http-client';
-import type { Database, Tables } from '@/types/supabase';
 import { normalizeAd, normalizeAds } from '@/lib/normalize-ad';
-import { resolveCategoryUuid, resolveSubcategoryUuid, isChildId, getParentId, ID_TO_SLUG } from '@/lib/uuid-resolver';
 
 type SupabaseResponse<T = any> = {
   data: T;
@@ -25,33 +22,6 @@ function sbError(error: any): SupabaseResponse<any> {
 function getUserId(): string | null {
   const id = useAuthStore.getState().user?.id;
   return id ? String(id) : null;
-}
-
-async function ensureUserId(): Promise<string | null> {
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user?.id) return user.id;
-  } catch {}
-  const storeId = useAuthStore.getState().user?.id;
-  if (storeId) return String(storeId);
-  return null;
-}
-
-// Always returns Supabase auth UUID — never a numeric ID.
-// Wallet and payment operations MUST use this instead of getUserId/ensureUserId.
-async function getSupabaseUserId(): Promise<string | null> {
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user?.id) return user.id;
-  } catch {}
-  const storeUser = useAuthStore.getState().user;
-  const storeId: unknown = storeUser?.id;
-  if (typeof storeId === 'string' && storeId.includes('-')) return storeId;
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.user?.id) return session.user.id;
-  } catch {}
-  return null;
 }
 
 function transformListing(listing: any): any {
@@ -101,127 +71,53 @@ export const authApi = {
     );
   },
 
-  registerLaravel: async (name: string, email: string, password: string, phone?: string) => {
-    const response = await http.post<any>('/auth/register', {
+  registerLaravel: async (name: string, email: string, password: string, phone?: string, referralCode?: string) => {
+    const response = await http.post<any>('/auth/register-otp', {
       name,
       email,
       password,
       password_confirmation: password,
       phone,
+      referral_code: referralCode,
     });
-    if (response.status === 201 && response.data?.token) {
+    const data = response.data;
+    if ((response.status === 201 || response.status === 200) && data?.success) {
       return sbResponse({
         data: {
-          user: response.data.user,
-          token: response.data.token,
-          session: response.data.token,
-          autoLogin: true,
+          requires_verification: true,
+          email: data.email || email,
+          user_id: data.user_id,
+          expires_at: data.expires_at,
+          message: data.message,
         },
+        message: data.message || 'Verification code sent',
       });
     }
     throw new Error(
-      response.data?.message
-      || response.data?.errors?.email?.[0]
-      || response.data?.errors?.password?.[0]
+      data?.message
+      || data?.errors?.email?.[0]
+      || data?.errors?.password?.[0]
+      || data?.errors?.name?.[0]
       || 'Registration failed'
     );
   },
 
   register: async (name: string, email: string, password: string, phone?: string) => {
-    setIgnoreSignOut(true);
-    try {
-      await supabase.auth.signOut({ scope: 'local' });
-    } catch {}
-    try {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { full_name: name, phone } },
-      });
-      if (error) {
-        const msg = error.message?.toLowerCase() || '';
-        if (msg.includes('user already registered')) {
-          console.log('[Auth API] User already registered — falling back to login');
-          try {
-            const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({ email, password });
-            if (loginError) {
-              const loginMsg = loginError.message.toLowerCase();
-              if (loginMsg.includes('invalid login credentials')) {
-                return sbResponse({
-                  data: { user: null, session: null, autoLogin: false, code: 'USER_EXISTS', message: 'User already exists. Please sign in instead.' },
-                });
-              }
-              return sbResponse({
-                data: { user: null, session: null, autoLogin: false, code: 'USER_EXISTS', message: 'User already exists. Please sign in instead.' },
-              });
-            }
-            if (loginData.user) {
-              const { error: profileError } = await supabase.from('profiles').upsert({
-                id: loginData.user.id,
-                full_name: name,
-                email,
-                phone: phone || null,
-                username: email.split('@')[0],
-              }, { onConflict: 'id' });
-              if (profileError) {
-                console.error('[Auth API] Profile upsert after auto-login failed:', profileError.message);
-              }
-            }
-            return sbResponse({
-              data: { user: loginData.user, session: loginData.session, autoLogin: true, message: 'Account found — logging you in...' },
-            });
-          } catch (loginErr) {
-            console.error('[Auth API] Auto-login exception:', loginErr);
-            return sbResponse({
-              data: { user: null, session: null, autoLogin: false, code: 'USER_EXISTS', message: 'User already exists. Please sign in instead.' },
-            });
-          }
-        }
-        if (msg.includes('weak password')) {
-          return sbResponse({
-            data: { user: null, session: null, autoLogin: false, message: 'Password is too weak. Use at least 6 characters with a mix of letters and numbers.' },
-          });
-        }
-        if (msg.includes('invalid email')) {
-          return sbResponse({
-            data: { user: null, session: null, autoLogin: false, message: 'Please enter a valid email address.' },
-          });
-        }
-        console.error('[Auth API] Signup failed:', error.message);
-        return sbResponse({
-          data: { user: null, session: null, autoLogin: false, message: 'Registration failed. Please try again.' },
-        });
-      }
-      if (data.user) {
-        const { error: profileError } = await supabase.from('profiles').upsert({
-          id: data.user.id,
-          full_name: name,
-          email,
-          phone: phone || null,
-          username: email.split('@')[0],
-        });
-        if (profileError) {
-          console.error('[Auth API] Profile creation after signup failed:', profileError.message);
-        }
-      }
-      return sbResponse({ data: { user: data.user, session: data.session, autoLogin: false } });
-    } finally {
-      setIgnoreSignOut(false);
-    }
+    // Laravel-only registration (Phase 1). Uses OTP verification flow.
+    return authApi.registerLaravel(name, email, password, phone);
   },
-
   logout: async () => {
     if (typeof window !== 'undefined') {
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (key && (key.includes('supabase') || key.startsWith('sb-') || key.includes('auth') || key === 'user-auth-storage')) {
+        if (key && (key.includes('auth') || key === 'token' || key === 'user-auth-storage')) {
           keysToRemove.push(key);
         }
       }
       keysToRemove.forEach(key => localStorage.removeItem(key));
       
-      ['token', 'ilist-supabase-auth-token', 'sb:token'].forEach((name) => {
+      ['token'].forEach((name) => {
         document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;SameSite=Lax`;
       });
       
@@ -240,30 +136,38 @@ export const authApi = {
   },
 
   updateProfile: async (data: { name?: string; phone?: string; location?: string; avatar?: File }) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    const updates: any = {};
-    if (data.name) updates.full_name = data.name;
-    if (data.phone) updates.phone = data.phone;
-    if (data.location) updates.location = data.location;
     if (data.avatar) {
-      const fileExt = data.avatar.name.split('.').pop();
-      const filePath = `avatars/${userId}.${fileExt}`;
-      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, data.avatar, { upsert: true });
-      if (!uploadError) {
-        const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
-        updates.avatar_url = publicUrl;
+      const form = new FormData();
+      form.append('avatar', data.avatar);
+      const avatarRes = await http.post('/auth/profile/avatar', form);
+      if (avatarRes.status < 200 || avatarRes.status >= 300) {
+        return sbError({ message: (avatarRes.data as any)?.message || 'Avatar upload failed', status: avatarRes.status });
       }
     }
-    const { data: profile, error } = await supabase.from('profiles').update(updates).eq('id', userId).select().single();
-    if (error) return sbError(error);
-    return sbResponse({ data: profile });
+    const payload: any = {};
+    if (data.name) payload.name = data.name;
+    if (data.phone) payload.phone = data.phone;
+    if (data.location) payload.location = data.location;
+    if (Object.keys(payload).length === 0) {
+      return await authApi.me();
+    }
+    const response = await http.put('/auth/profile', payload);
+    if (response.status >= 200 && response.status < 300) {
+      return sbResponse({ data: (response.data as any)?.user || response.data });
+    }
+    return sbError({ message: (response.data as any)?.message || 'Profile update failed', status: response.status });
   },
 
   changePassword: async (currentPassword: string, newPassword: string) => {
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) return sbError(error);
-    return sbResponse({ data: { message: 'Password changed' } });
+    const response = await http.post('/auth/change-password', {
+      current_password: currentPassword,
+      new_password: newPassword,
+      new_password_confirmation: newPassword,
+    });
+    if (response.status >= 200 && response.status < 300) {
+      return sbResponse({ data: response.data || { message: 'Password changed' } });
+    }
+    return sbError({ message: (response.data as any)?.message || 'Password change failed', status: response.status });
   },
 
   setup2FA: async () => sbResponse({ data: { message: '2FA not available', secret: '' } }),
@@ -272,10 +176,11 @@ export const authApi = {
   verify2FA: async (_code: string) => sbResponse({ data: { message: '2FA not available' } }),
 
   deleteAccount: async (password: string) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    const { error } = await supabase.rpc('delete_user', { password } as any);
-    return error ? sbError(error) : sbResponse({ data: { message: 'Account deleted' } });
+    const response = await http.post('/auth/delete-account', { password, confirm: 'DELETE' });
+    if (response.status >= 200 && response.status < 300) {
+      return sbResponse({ data: response.data || { message: 'Account deleted' } });
+    }
+    return sbError({ message: (response.data as any)?.message || 'Account deletion failed', status: response.status });
   },
 };
 
@@ -314,8 +219,16 @@ export const categoriesApi = {
     } catch { return sbError({ message: 'Category not found' }); }
   },
 
-  getSubcategories: async (_parentId: number) => {
-    return sbResponse({ data: [] });
+  getSubcategories: async (parentId: number) => {
+    try {
+      const res = await http.get('/categories/all');
+      const allCats = (res?.data?.data || []) as any[];
+      const parent = allCats.find((c: any) => String(c.id) === String(parentId));
+      const children = parent ? (parent.active_children || parent.activeChildren || parent.children || []) : [];
+      return sbResponse({ data: children.map((c: any) => ({ ...c, id: String(c.id), parent_id: String(parentId) })) });
+    } catch (e: any) {
+      return sbError(e);
+    }
   },
 };
 
@@ -323,10 +236,43 @@ export const categoriesApi = {
 //  LOCATIONS API
 // ==============================
 export const locationsApi = {
-  getAll: async () => sbResponse({ data: [] }),
-  getById: async (_id: number) => sbResponse({ data: null }),
-  getBySlug: async (_slug: string) => sbResponse({ data: null }),
-  getChildren: async (_parentId: number) => sbResponse({ data: [] }),
+  getAll: async () => {
+    try {
+      const res = await http.get('/locations');
+      return sbResponse({ data: res?.data?.data || [] });
+    } catch (e: any) {
+      return sbError(e);
+    }
+  },
+  getById: async (id: number) => {
+    try {
+      const res = await http.get('/locations');
+      const states = (res?.data?.data || []) as any[];
+      const match = states.find((s: any) => String(s.id) === String(id))
+        || states.flatMap((s: any) => s.children || []).find((c: any) => String(c.id) === String(id));
+      return match ? sbResponse({ data: match }) : sbError({ message: 'Location not found', status: 404 });
+    } catch (e: any) {
+      return sbError(e);
+    }
+  },
+  getBySlug: async (slug: string) => {
+    try {
+      const res = await http.get(`/locations/${encodeURIComponent(slug)}`);
+      return sbResponse({ data: res?.data?.data || null });
+    } catch (e: any) {
+      return sbError(e);
+    }
+  },
+  getChildren: async (parentId: number) => {
+    try {
+      const res = await http.get('/locations');
+      const states = (res?.data?.data || []) as any[];
+      const parent = states.find((s: any) => String(s.id) === String(parentId));
+      return sbResponse({ data: parent?.children || [] });
+    } catch (e: any) {
+      return sbError(e);
+    }
+  },
 };
 
 // ==============================
@@ -334,481 +280,156 @@ export const locationsApi = {
 // ==============================
 export const adsApi = {
   get: async (id: string | number) => {
-    try {
-      const res = await http.get(`/ads/${id}`);
-      if (res?.status >= 200 && res?.status < 300) {
-        const ad = res?.data?.data || res?.data || null;
-        if (ad) return sbResponse({ data: normalizeAd(ad, true) });
-      }
-    } catch {}
-    const { data, error } = await supabase.from('listings').select('*, listing_images(*), profiles(*)').eq('id', String(id)).maybeSingle();
-    if (error || !data) return sbError({ message: 'Ad not found' });
-    return sbResponse({ data: normalizeAd({ ...data, user: data.profiles, images: data.listing_images, listing_images: data.listing_images }, true) });
+    const res = await http.get(`/ads/${encodeURIComponent(String(id))}`);
+    const ad = res?.data?.data || res?.data || null;
+    if (res?.status < 200 || res?.status >= 300 || !ad) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Ad not found', status: res?.status });
+    }
+    return sbResponse({ data: normalizeAd(ad, true) });
   },
 
   getAll: async (params?: Record<string, any>) => {
-    try {
-      const res = await http.get('/ads', { params: params as any });
-      if (res?.status >= 200 && res?.status < 300) {
-        const responseData = res?.data || { data: [], meta: null };
-        const ads = responseData.data || [];
-        if (Array.isArray(ads) && ads.length > 0) {
-          return sbResponse({
-            data: normalizeAds(ads),
-            meta: responseData.meta || buildMeta(0, params?.page || 1, params?.per_page || params?.limit || PAGE_SIZE),
-          });
-        }
-      }
-    } catch {}
-    const page = params?.page || 1;
-    const perPage = params?.per_page || params?.limit || PAGE_SIZE;
-    const { data, error, count } = await supabase.from('listings').select('*, listing_images(*), profiles(*)', { count: 'exact' }).eq('status', 'active').order('created_at', { ascending: false }).range((page - 1) * perPage, page * perPage - 1);
-    if (error) return sbError(error);
-    const items = (data || []).map((item: any) => normalizeAd({ ...item, user: item.profiles, images: item.listing_images, listing_images: item.listing_images }));
-    return sbResponse({ data: items, meta: buildMeta(count || 0, page, perPage) });
+    const res = await http.get('/ads', { params: params as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load ads', status: res?.status });
+    }
+    const responseData = res?.data || { data: [], meta: null };
+    return sbResponse({
+      data: normalizeAds(responseData.data || []),
+      meta: responseData.meta || buildMeta(responseData.total || 0, params?.page || 1, params?.per_page || params?.limit || PAGE_SIZE),
+    });
   },
 
   getById: async (id: string | number) => adsApi.get(id),
 
   getBySlug: async (slug: string) => {
-    try {
-      const res = await http.get(`/ads/${slug}`);
-      if (res?.status >= 200 && res?.status < 300) {
-        const ad = res?.data?.data || res?.data || null;
-        if (ad) return sbResponse({ data: normalizeAd(ad, true) });
-      }
-    } catch {}
-    const { data, error } = await supabase.from('listings').select('*, listing_images(*), profiles(*)').eq('slug', slug).maybeSingle();
-    if (error || !data) return sbError({ message: 'Ad not found' });
-    return sbResponse({ data: normalizeAd({ ...data, user: data.profiles, images: data.listing_images, listing_images: data.listing_images }, true) });
+    const res = await http.get(`/ads/${encodeURIComponent(slug)}`);
+    const ad = res?.data?.data || res?.data || null;
+    if (res?.status < 200 || res?.status >= 300 || !ad) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Ad not found', status: res?.status });
+    }
+    return sbResponse({ data: normalizeAd(ad, true) });
   },
 
   getFeatured: async (limit = 10) => {
-    try {
-      const res = await http.get('/ads/featured');
-      if (res?.status >= 200 && res?.status < 300) {
-        const ads = res?.data?.data || [];
-        if (Array.isArray(ads) && ads.length > 0) return sbResponse({ data: normalizeAds(ads) });
-      }
-    } catch {}
-    const { data, error } = await supabase.from('listings').select('*, listing_images(*), profiles(*)').eq('status', 'active').not('boost_type', 'is', null).order('boost_priority_score', { ascending: false }).limit(limit);
-    if (error) return sbResponse({ data: [] });
-    return sbResponse({ data: (data || []).map((item: any) => normalizeAd({ ...item, user: item.profiles, images: item.listing_images, listing_images: item.listing_images })) });
+    const res = await http.get('/ads/featured', { params: { limit } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load featured ads', status: res?.status });
+    }
+    return sbResponse({ data: normalizeAds(res?.data?.data || []) });
   },
 
   getRecent: async (limit = 20) => {
-    try {
-      const res = await http.get('/ads/recent');
-      if (res?.status >= 200 && res?.status < 300) {
-        const ads = res?.data?.data || [];
-        if (Array.isArray(ads) && ads.length > 0) return sbResponse({ data: normalizeAds(ads) });
-      }
-    } catch {}
-    const { data, error } = await supabase.from('listings').select('*, listing_images(*), profiles(*)').eq('status', 'active').order('created_at', { ascending: false }).limit(limit);
-    if (error) return sbResponse({ data: [] });
-    return sbResponse({ data: (data || []).map((item: any) => normalizeAd({ ...item, user: item.profiles, images: item.listing_images, listing_images: item.listing_images })) });
+    const res = await http.get('/ads/recent', { params: { limit } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load recent ads', status: res?.status });
+    }
+    return sbResponse({ data: normalizeAds(res?.data?.data || []) });
   },
 
   getSimilar: async (adId: number, limit = 8) => {
-    try {
-      const res = await http.get('/ads/similar', { params: { ad_id: adId, limit } as any });
-      if (res?.status >= 200 && res?.status < 300) {
-        const ads = res?.data?.data || [];
-        if (Array.isArray(ads) && ads.length > 0) return sbResponse({ data: normalizeAds(ads) });
-      }
-    } catch {}
-    const { data, error } = await supabase.from('listings').select('*, listing_images(*), profiles(*)').eq('status', 'active').limit(limit);
-    if (error) return sbResponse({ data: [] });
-    return sbResponse({ data: (data || []).map((item: any) => normalizeAd({ ...item, user: item.profiles, images: item.listing_images, listing_images: item.listing_images })) });
+    const res = await http.get('/ads/similar', { params: { ad_id: adId, limit } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load similar ads', status: res?.status });
+    }
+    return sbResponse({ data: normalizeAds(res?.data?.data || []) });
   },
 
   create: async (formData: FormData) => {
-    // Must have a valid Supabase session — store ID can be a Laravel integer
-    // which would fail RLS (auth.uid() = user_id).
-    let supabaseUuid: string | null = null;
-
-    // 1) Validate with server — getUser() validates the JWT against the API
-    const { data: { user: supaUser }, error: supaErr } = await supabase.auth.getUser();
-    if (supaUser?.id) {
-      supabaseUuid = supaUser.id;
-    } else if (supaErr) {
-      // getUser() hit a network/server error — try session from local storage
-      // as a best-effort fallback (the JWT may still be accepted by the API)
-      const { data: { session } } = await supabase.auth.getSession();
-      supabaseUuid = session?.user?.id ?? null;
+    if (!getUserId()) {
+      throw new Error('Your session has expired. Please login again.');
     }
 
-    if (!supabaseUuid) {
-      throw new Error(supaErr
-        ? `Authentication server unreachable. Please try again.`
-        : 'Your session has expired. Please login again.');
+    const res = await http.post('/ads', formData);
+    const payload: any = res?.data || {};
+    const adData = payload.data || (payload.id ? payload : null);
+
+    if (res?.status < 200 || res?.status >= 300 || !adData) {
+      const firstError = payload.errors ? Object.values(payload.errors)[0] : null;
+      const message = (Array.isArray(firstError) ? firstError[0] : null)
+        || payload.error
+        || payload.message
+        || 'Failed to post ad. Please try again.';
+      throw new Error(message);
     }
 
-    let adData: any = null;
-    let adImages: any[] = [];
-
-    // Build listing data from form (send all form fields as-is for Supabase compatibility)
-    const listing: any = { user_id: supabaseUuid, status: 'active' };
-    for (const [key, value] of Array.from(formData.entries())) {
-      if (key !== 'images[]' && key !== 'image' && key !== 'status') {
-        listing[key] = value;
-      }
-    }
-    listing.slug = listing.title?.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') + '-' + Date.now();
-
-    // Strip fields incompatible with Supabase listings table
-    delete listing._idempotency_key;
-    delete listing.image_urls;
-    delete listing.location_id;
-
-    // Map field names: Laravel form → Supabase columns
-    if (listing.phone) { listing.phone_number = listing.phone; }
-    delete listing.phone;
-    if (listing.whatsapp) { listing.whatsapp_number = listing.whatsapp; }
-    delete listing.whatsapp;
-    if (listing.attributes) {
-      try {
-        listing.specifications = typeof listing.attributes === 'string' ? JSON.parse(listing.attributes) : listing.attributes;
-      } catch {
-        listing.specifications = listing.attributes;
-      }
-      delete listing.attributes;
-    }
-
-    // Resolve integer category/subcategory IDs to Supabase UUIDs
-    if (listing.category_id) {
-      try {
-        const rawId = listing.category_id;
-        const rawSlug: string | undefined = listing.category_slug;
-        const parentSlug: string | undefined = listing.category_parent_slug;
-
-        // Store category_slug in metadata for querying by category
-        const metadata: Record<string, unknown> = {};
-        if (listing.metadata && typeof listing.metadata === 'object') {
-          Object.assign(metadata, listing.metadata);
-        }
-        if (rawSlug) metadata.category_slug = rawSlug;
-        if (parentSlug) metadata.category_parent_slug = parentSlug;
-
-        // Also store subcategory_slug if available
-        const subSlug = listing.subcategory_slug;
-        if (subSlug) metadata.subcategory_slug = subSlug;
-
-        // Remove raw slug fields from listing top-level (not DB columns)
-        delete listing.category_slug;
-        delete listing.category_parent_slug;
-        delete listing.subcategory_slug;
-
-        if (isChildId(rawId)) {
-          const parentId = getParentId(rawId);
-          if (parentId) {
-            listing.category_id = await resolveCategoryUuid(parentId);
-            if (!metadata.category_parent_slug && ID_TO_SLUG[parentId]) {
-              metadata.category_parent_slug = ID_TO_SLUG[parentId];
-            }
-          }
-          listing.subcategory_id = await resolveSubcategoryUuid(rawId, undefined);
-          if (!metadata.subcategory_slug) {
-            const resolvedSlug = ID_TO_SLUG[typeof rawId === 'string' ? parseInt(rawId, 10) : rawId];
-            if (resolvedSlug) metadata.subcategory_slug = resolvedSlug;
-          }
-        } else if (parentSlug) {
-          listing.category_id = await resolveCategoryUuid(0, parentSlug);
-          listing.subcategory_id = await resolveSubcategoryUuid(0, rawSlug);
-        } else if (rawSlug) {
-          listing.category_id = await resolveCategoryUuid(rawId, rawSlug);
-          delete listing.subcategory_id;
-        } else {
-          listing.category_id = await resolveCategoryUuid(rawId);
-          delete listing.subcategory_id;
-        }
-
-        listing.metadata = metadata;
-      } catch (e: any) {
-        console.error('[adsApi.create] UUID resolution failed:', e.message);
-        throw new Error(`Category mapping failed: ${e.message}`);
-      }
-    }
-
-    // Validate resolved UUIDs against their target tables — fail safe, never cross-table
-    if (listing.category_id) {
-      const { data: catRow } = await supabase.from('categories').select('id').eq('id', listing.category_id).maybeSingle();
-      if (!catRow) {
-        console.warn(`[adsApi.create] category_id ${listing.category_id} not in categories table — clearing`);
-        listing.category_id = null;
-      }
-    }
-    if (listing.subcategory_id) {
-      const { data: subRow } = await supabase.from('subcategories').select('id').eq('id', listing.subcategory_id).maybeSingle();
-      if (!subRow) {
-        console.warn(`[adsApi.create] subcategory_id ${listing.subcategory_id} not in subcategories table — clearing`);
-        listing.subcategory_id = null;
-      }
-    }
-
-    // Always save to Supabase first (source of truth for user dashboard)
-    try {
-      const { data, error } = await supabase.from('listings').insert(listing).select().single();
-      if (!error && data) {
-        adData = data;
-      } else if (error) {
-        console.error('[adsApi.create] Supabase insert error:', error);
-        throw error;
-      }
-    } catch (e: any) {
-      console.error('[adsApi.create] Supabase insert failed:', e);
-      throw e;
-    }
-
-    if (!adData) throw new Error('Failed to create listing in Supabase');
-
-    // Process images
-    const imageUrlsStr = formData.get('image_urls');
-    if (imageUrlsStr) {
-      try {
-        const imageData = JSON.parse(imageUrlsStr as string);
-        for (let i = 0; i < imageData.length; i++) {
-          const img = imageData[i];
-          console.log(`[adsApi.create] FINAL_SAVED_URL[${i}]: ${img.url} (from pre-uploaded URLs)`);
-          const { data: imgInsert, error: imgErr } = await supabase.from('listing_images').insert({
-            listing_id: adData.id, url: img.url,
-            thumbnail_url: img.thumbnail_url || img.url,
-            medium_url: img.medium_url || img.url,
-            storage_path: img.storage_path || img.url,
-            is_primary: i === 0, sort_order: i,
-          }).select().single();
-          if (!imgErr && imgInsert) adImages.push(imgInsert);
-        }
-      } catch (e) {
-        console.error('[adsApi.create] Failed to create listing_images from pre-uploaded URLs:', e);
-      }
-    }
-
-    const imageFiles = formData.getAll('images[]').concat(formData.getAll('image')).filter(Boolean);
-    if (imageFiles.length > 0) {
-      console.warn(`[adsApi.create] WARNING: ${imageFiles.length} raw file(s) bypassed Cloudinary upload — using Supabase Storage without watermark`);
-      for (let i = 0; i < imageFiles.length; i++) {
-        const file = imageFiles[i] as File;
-        try {
-          const ext = file.name.split('.').pop();
-          const path = `listings/${adData.id}/${i}.${ext}`;
-          const { error: uploadErr } = await supabase.storage.from('listing-images').upload(path, file);
-          if (uploadErr) continue;
-          const { data: { publicUrl } } = supabase.storage.from('listing-images').getPublicUrl(path);
-          console.warn(`[adsApi.create] FINAL_SAVED_URL[${adImages.length}] (NO WATERMARK): ${publicUrl}`);
-          const { data: imgInsert, error: imgErr } = await supabase.from('listing_images').insert({
-            listing_id: adData.id, url: publicUrl, storage_path: path,
-            is_primary: adImages.length === 0 && i === 0, sort_order: adImages.length + i,
-          }).select().single();
-          if (!imgErr && imgInsert) adImages.push(imgInsert);
-        } catch (e) {
-          console.error('[adsApi.create] Failed to upload image:', e);
-        }
-      }
-    }
-
-    // Also try Laravel backend (non-blocking)
-    try {
-      await http.post('/ads', formData);
-    } catch (e: any) {
-      console.warn('[adsApi.create] Laravel sync failed (non-blocking):', e?.message || e);
-    }
-    const normalized = normalizeAd({
-      ...adData,
-      images: adImages,
-      listing_images: adImages,
-    }, true);
-
-    return sbResponse({ data: normalized });
+    return sbResponse({ data: normalizeAd(adData, true) });
   },
 
   update: async (id: string | number, formData: FormData) => {
-    const userId = await ensureUserId();
+    const userId = getUserId();
     if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      formData.append('_method', 'PUT');
-      const res = await http.post(`/ads/${id}`, formData);
-      if (res?.data?.data) return sbResponse({ data: res.data.data });
-    } catch {}
-    const updates: any = {};
-    for (const [key, value] of Array.from(formData.entries())) {
-      if (key !== 'images[]' && key !== 'image' && key !== '_method' && key !== 'status') {
-        updates[key] = value;
-      }
+    formData.append('_method', 'PUT');
+    const res = await http.post(`/ads/${encodeURIComponent(String(id))}`, formData);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to update ad', status: res?.status });
     }
-    delete updates._idempotency_key;
-    delete updates.image_urls;
-    delete updates.location_id;
-    if (updates.phone) { updates.phone_number = updates.phone; }
-    delete updates.phone;
-    if (updates.whatsapp) { updates.whatsapp_number = updates.whatsapp; }
-    delete updates.whatsapp;
-    if (updates.attributes) { updates.specifications = updates.attributes; delete updates.attributes; }
-    if (updates.category_id) {
-      try {
-        const rawId = updates.category_id;
-        if (isChildId(rawId)) {
-          const parentId = getParentId(rawId);
-          if (parentId) {
-            updates.category_id = await resolveCategoryUuid(parentId);
-          }
-          updates.subcategory_id = await resolveSubcategoryUuid(rawId, undefined);
-        } else {
-          updates.category_id = await resolveCategoryUuid(rawId);
-          delete updates.subcategory_id;
-        }
-      } catch (e: any) {
-        console.error('[adsApi.update] UUID resolution failed:', e.message);
-      }
-    }
-    const { data, error } = await supabase.from('listings').update(updates).eq('id', String(id)).eq('user_id', userId).select().single();
-    if (error) return sbError(error);
-
-    // Handle removed images
-    const removedImagesRaw = formData.get('removed_images');
-    if (removedImagesRaw) {
-      try {
-        const removedIds = JSON.parse(removedImagesRaw as string);
-        if (Array.isArray(removedIds) && removedIds.length > 0) {
-          const { data: imagesToDelete } = await supabase.from('listing_images').select('storage_path').in('id', removedIds);
-          if (imagesToDelete) {
-            for (const img of imagesToDelete) {
-              if (img.storage_path) {
-                await supabase.storage.from('listing-images').remove([img.storage_path]).catch(() => {});
-              }
-            }
-          }
-          await supabase.from('listing_images').delete().in('id', removedIds);
-        }
-      } catch {}
-    }
-
-    // Handle new images
-    const imageFiles = formData.getAll('images[]').filter(Boolean);
-    if (imageFiles.length > 0) {
-      const newImages: any[] = [];
-      for (let i = 0; i < imageFiles.length; i++) {
-        const file = imageFiles[i] as File;
-        try {
-          const ext = file.name.split('.').pop();
-          const path = `listings/${data!.id}/${Date.now()}-${i}.${ext}`;
-          const { error: uploadErr } = await supabase.storage.from('listing-images').upload(path, file);
-          if (uploadErr) continue;
-          const { data: { publicUrl } } = supabase.storage.from('listing-images').getPublicUrl(path);
-          const { data: imgInsert, error: imgErr } = await supabase.from('listing_images').insert({
-            listing_id: data!.id, url: publicUrl, storage_path: path,
-            is_primary: i === 0, sort_order: i,
-          }).select().single();
-          if (!imgErr && imgInsert) newImages.push(imgInsert);
-        } catch {}
-      }
-    }
-
-    return sbResponse({ data });
+    return sbResponse({ data: res?.data?.data || res?.data });
   },
 
   delete: async (slug: string) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.delete(`/ads/${slug}`);
-      if (res?.data) return sbResponse({ data: { message: 'Deleted' } });
-    } catch {}
-    const { data: listing } = await supabase.from('listings').select('id').eq('slug', slug).single();
-    if (!listing) return sbError({ message: 'Not found' });
-    const { error } = await supabase.from('listings').delete().eq('id', listing.id).eq('user_id', userId);
-    return error ? sbError(error) : sbResponse({ data: { message: 'Deleted' } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.delete(`/ads/${encodeURIComponent(slug)}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to delete ad', status: res?.status });
+    }
+    return sbResponse({ data: { message: 'Deleted' } });
   },
 
-  deleteById: async (id: string | number) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.delete(`/ads/${id}`);
-      if (res?.data) return sbResponse({ data: { message: 'Deleted' } });
-    } catch {}
-    const { error } = await supabase.from('listings').delete().eq('id', String(id)).eq('user_id', userId);
-    return error ? sbError(error) : sbResponse({ data: { message: 'Deleted' } });
-  },
+  deleteById: async (id: string | number) => adsApi.delete(String(id)),
 
   incrementViews: async (id: string | number) => {
-    try {
-      await http.post(`/analytics/record-view/${id}`);
-      return sbResponse({ data: { message: 'View counted' } });
-    } catch {}
-    await supabase.rpc('increment_listing_views', { listing_id: String(id) } as any);
+    const res = await http.post(`/analytics/record-view/${id}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to record view', status: res?.status });
+    }
     return sbResponse({ data: { message: 'View counted' } });
   },
 
   getMyAds: async (params?: Record<string, any>) => {
-    const userId = await ensureUserId();
+    const userId = getUserId();
     if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.get('/my-ads', { params: { ...params } as any });
-      const responseData = res?.data || { data: [], meta: null };
-      if (Array.isArray(responseData.data) && responseData.data.length > 0) {
-        return sbResponse({
-          data: normalizeAds(responseData.data),
-          meta: responseData.meta || responseData.pagination || null,
-        });
-      }
-    } catch {}
-    try {
-      const supabaseUserId = await getSupabaseUserId();
-      if (!supabaseUserId) return sbResponse({ data: [] });
-      const sp = new URLSearchParams();
-      sp.set('user_id', supabaseUserId);
-      sp.set('limit', '100');
-      if (params?.status && params.status !== 'all') sp.set('status', params.status);
-      const res = await fetch(`/api/listings?${sp.toString()}`, { cache: 'no-store' });
-      if (res.ok) {
-        const json = await res.json();
-        const raw = json?.data || [];
-        const mapped = raw.map((listing: any) =>
-          normalizeAd({ ...listing, images: listing.listing_images || [], listing_images: listing.listing_images || [] })
-        );
-        return sbResponse({ data: mapped });
-      }
-    } catch (e: any) {
-      console.warn('[AdsApi] Supabase fallback for my-ads failed:', e);
+    const res = await http.get('/my-ads', { params: { ...params } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load your ads', status: res?.status });
     }
-    return sbResponse({ data: [] });
+    const responseData = res?.data || { data: [], meta: null };
+    return sbResponse({
+      data: normalizeAds(responseData.data || []),
+      meta: responseData.meta || responseData.pagination || null,
+    });
   },
 
   pause: async (id: number) => {
-    try {
-      const res = await http.post(`/ads/${id}/pause`);
-      if (res?.data) return sbResponse({ data: res.data });
-    } catch {}
-    const { error } = await supabase.from('listings').update({ status: 'inactive' }).eq('id', String(id));
-    return error ? sbError(error) : sbResponse({ data: { message: 'Ad paused' } });
+    const res = await http.post(`/ads/${id}/pause`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to pause ad', status: res?.status });
+    }
+    return sbResponse({ data: res.data });
   },
 
   reactivate: async (id: number) => {
-    try {
-      const res = await http.post(`/ads/${id}/reactivate`);
-      if (res?.data) return sbResponse({ data: res.data });
-    } catch {}
-    const { error } = await supabase.from('listings').update({ status: 'active' }).eq('id', String(id));
-    return error ? sbError(error) : sbResponse({ data: { message: 'Ad reactivated' } });
+    const res = await http.post(`/ads/${id}/reactivate`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to reactivate ad', status: res?.status });
+    }
+    return sbResponse({ data: res.data });
   },
 
   sold: async (id: number) => {
-    try {
-      const res = await http.post(`/ads/${id}/sold`);
-      if (res?.data) return sbResponse({ data: res.data });
-    } catch {}
-    const { error } = await supabase.from('listings').update({ status: 'sold' }).eq('id', String(id));
-    return error ? sbError(error) : sbResponse({ data: { message: 'Marked as sold' } });
+    const res = await http.post(`/ads/${id}/sold`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to mark ad as sold', status: res?.status });
+    }
+    return sbResponse({ data: res.data });
   },
 
   renew: async (id: number) => {
-    try {
-      const res = await http.post(`/ads/${id}/renew`);
-      if (res?.data) return sbResponse({ data: res.data });
-    } catch {}
-    const { error } = await supabase.from('listings').update({ status: 'pending', created_at: new Date().toISOString() }).eq('id', String(id));
-    return error ? sbError(error) : sbResponse({ data: { message: 'Ad renewed' } });
+    const res = await http.post(`/ads/${id}/renew`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to renew ad', status: res?.status });
+    }
+    return sbResponse({ data: res.data });
   },
 };
 
@@ -817,79 +438,42 @@ export const adsApi = {
 // ==============================
 export const favoritesApi = {
   getAll: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: [] });
-    try {
-      const res = await http.get('/favorites');
-      const data = res?.data?.data || res?.data || [];
-      if (Array.isArray(data) && data.length > 0) {
-        const items = data.map((item: any) => {
-          if (item.ad) return item;
-          const ad = normalizeAd(item);
-          if (!ad) return { id: item.id, ad: item };
-          return { id: item.id || ad.id, ad };
-        });
-        return sbResponse({ data: items });
-      }
-    } catch {}
-    const supabaseUserId = await getSupabaseUserId();
-    if (!supabaseUserId) return sbResponse({ data: [] });
-    const { data, error } = await supabase.from('listing_favorites').select('*, listings(*, profiles(*))').eq('user_id', supabaseUserId).limit(50);
-    if (error) return sbError(error);
-    return sbResponse({
-      data: (data || []).map((f: any) => {
-        const ad = transformListing({ ...f.listings, user: f.listings?.profiles }) || {};
-        return { id: f.id, ad };
-      }),
-    });
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/favorites');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load favorites', status: res?.status });
+    }
+    const data = res?.data?.data || [];
+    const items = (Array.isArray(data) ? data : []).map((item: any) => ({
+      ...item,
+      ad: item.ad ? normalizeAd(item.ad) : normalizeAd(item),
+    }));
+    return sbResponse({ data: items, meta: res?.data?.meta || null });
   },
 
   add: async (adId: number | string) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.post('/favorites', { ad_id: adId });
-      if (res?.status >= 200 && res?.status < 300 && res?.data) return sbResponse({ data: { message: 'Added to favorites' } });
-    } catch {}
-    const supabaseUserId = await getSupabaseUserId();
-    if (!supabaseUserId) return sbError({ message: 'Not authenticated with Supabase' });
-    const { error } = await supabase.from('listing_favorites').insert({ user_id: supabaseUserId, listing_id: String(adId) });
-    if (error) {
-      console.error('Supabase favorite insert error:', error);
-      throw error;
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.post('/favorites', { ad_id: adId });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to add favorite', status: res?.status });
     }
     return sbResponse({ data: { message: 'Added to favorites' } });
   },
 
   remove: async (adId: number | string) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.delete(`/favorites/${adId}`);
-      if (res?.status >= 200 && res?.status < 300 && res?.data) return sbResponse({ data: { message: 'Removed from favorites' } });
-    } catch {}
-    const supabaseUserId = await getSupabaseUserId();
-    if (!supabaseUserId) return sbError({ message: 'Not authenticated with Supabase' });
-    const { error } = await supabase.from('listing_favorites').delete().eq('user_id', supabaseUserId).eq('listing_id', String(adId));
-    if (error) {
-      console.error('Supabase favorite remove error:', error);
-      throw error;
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.delete(`/favorites/${encodeURIComponent(String(adId))}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to remove favorite', status: res?.status });
     }
     return sbResponse({ data: { message: 'Removed from favorites' } });
   },
 
   check: async (adId: number | string) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: { is_favorited: false } });
-    try {
-      const res = await http.get(`/favorites/check/${adId}`);
-      const is_favorited = res?.data?.data?.is_favorited ?? res?.data?.is_favorited;
-      if (res?.status >= 200 && res?.status < 300 && is_favorited !== undefined) return sbResponse({ data: { is_favorited } });
-    } catch {}
-    const supabaseUserId = await getSupabaseUserId();
-    if (!supabaseUserId) return sbResponse({ data: { is_favorited: false } });
-    const { data } = await supabase.from('listing_favorites').select('id').eq('user_id', supabaseUserId).eq('listing_id', String(adId)).maybeSingle();
-    return sbResponse({ data: { is_favorited: !!data } });
+    if (!getUserId()) return sbResponse({ data: { is_favorited: false } });
+    const res = await http.get(`/favorites/check/${encodeURIComponent(String(adId))}`);
+    const is_favorited = Boolean(res?.data?.is_favorite ?? res?.data?.is_favorited ?? res?.data?.data?.is_favorited);
+    return sbResponse({ data: { is_favorited, is_favorite: is_favorited } });
   },
 };
 
@@ -898,165 +482,114 @@ export const favoritesApi = {
 // ==============================
 export const messagesApi = {
   getConversations: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: [] });
-    try {
-      const res = await http.get('/messages/conversations');
-      const data = res?.data?.data || res?.data || [];
-      if (Array.isArray(data) && data.length > 0) return sbResponse({ data });
-    } catch {}
-    const { data, error } = await supabase.from('conversations').select('*, listings(title, slug), buyer:profiles!conversations_buyer_id_fkey(*), seller:profiles!conversations_seller_id_fkey(*)')
-      .or(`buyer_id.eq.${userId},seller_id.eq.${userId}`)
-      .order('last_message_at', { ascending: false })
-      .limit(50);
-    if (error) return sbError(error);
-    return sbResponse({ data: (data || []).map((c: any) => ({
-      id: c.id, ad_id: c.listing_id, ad_title: c.listings?.title, ad: c.listings,
-      other_user: c.buyer_id === userId ? c.seller : c.buyer,
-      last_message: c.last_message_preview, last_message_at: c.last_message_at,
-      unread_count: 0, is_blocked: c.is_blocked,
-    })) });
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/messages/conversations');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load conversations', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
   },
 
   getMessages: async (conversationId: number) => {
-    try {
-      const res = await http.get(`/messages/${conversationId}`);
-      const data = res?.data?.data || res?.data || [];
-      if (Array.isArray(data) && data.length > 0) return sbResponse({ data });
-    } catch {}
-    const { data, error } = await supabase.from('messages').select('*, sender:profiles!messages_sender_id_fkey(*)').eq('conversation_id', String(conversationId)).order('created_at', { ascending: true }).limit(100);
-    if (error) return sbError(error);
-    return sbResponse({ data: (data || []).map((m: any) => ({
-      id: m.id, conversation_id: m.conversation_id, sender_id: m.sender_id,
-      sender: m.sender ? { id: m.sender.id, name: m.sender.full_name || m.sender.username, avatar: m.sender.avatar_url } : null,
-      message: m.content, content: m.content, message_type: m.message_type,
-      attachment: m.attachment_url, attachment_url: m.attachment_url,
-      duration: m.duration, is_read: m.is_read, created_at: m.created_at,
-    })) });
+    const res = await http.get(`/messages/${conversationId}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load messages', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
   },
 
   sendMessage: async (conversationId: number, content: string, attachment?: File | Blob, messageType?: string) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const formData = new FormData();
+    formData.append('content', content);
+    formData.append('message_type', messageType || 'text');
+    if (attachment) formData.append('attachment', attachment);
+    const res = await http.post(`/messages/${conversationId}`, formData);
+    const data = res?.data?.data || res?.data;
+    if (res?.status < 200 || res?.status >= 300 || !data) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to send message', status: res?.status });
+    }
+    return sbResponse({ data });
+  },
+
+  sendVoiceMessage: async (conversationId: number, audioBlob: Blob, duration: number, onProgress?: (pct: number) => void) => {
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const formData = new FormData();
+    formData.append('attachment', audioBlob, 'voice.webm');
+    formData.append('duration', String(duration));
+    formData.append('message_type', 'voice');
+    formData.append('content', '');
+    const res = await http.upload(`/messages/${conversationId}`, formData, onProgress);
+    const data = res?.data?.data || res?.data;
+    if (res?.status < 200 || res?.status >= 300 || !data) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to send voice message', status: res?.status });
+    }
+    return sbResponse({ data });
+  },
+
+  sendMessageNew: async (receiverId: number | string, adId: number | null, content: string, messageType?: string, attachment?: File | Blob, duration?: number) => {
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    if (attachment || duration) {
+      const convRes = await http.get('/messages/conversation/get-or-create', {
+        params: { receiver_id: receiverId, ad_id: adId || undefined } as any,
+      });
+      const conversationId = convRes?.data?.id ?? convRes?.data?.data?.id;
+      if (!conversationId) return sbError({ message: 'Failed to create conversation', status: convRes?.status });
+      if (attachment) {
+        return messagesApi.sendMessage(conversationId, content, attachment, messageType || 'file');
+      }
       const formData = new FormData();
-      formData.append('conversation_id', String(conversationId));
       formData.append('content', content);
-      formData.append('message_type', messageType || 'text');
-      if (attachment) formData.append('attachment', attachment);
+      formData.append('message_type', messageType || 'voice');
+      if (duration) formData.append('duration', String(duration));
       const res = await http.post(`/messages/${conversationId}`, formData);
-      if (res?.data?.data) return sbResponse({ data: res.data.data });
-    } catch {}
-    const msg: any = { conversation_id: String(conversationId), sender_id: userId, content, message_type: messageType || 'text' };
-    if (attachment) {
-      const isBlob = attachment instanceof Blob && !(attachment instanceof File);
-      const fileName = isBlob ? `voice_${Date.now()}.webm` : (attachment as File).name;
-      const path = `messages/${conversationId}/${Date.now()}_${fileName}`;
-      await supabase.storage.from('message-attachments').upload(path, attachment);
-      const { data: { publicUrl } } = supabase.storage.from('message-attachments').getPublicUrl(path);
-      msg.attachment_url = publicUrl;
+      return res?.status >= 200 && res?.status < 300
+        ? sbResponse({ data: res?.data?.data || res?.data })
+        : sbError({ message: res?.data?.error || 'Failed to send message', status: res?.status });
     }
-    const { data, error } = await supabase.from('messages').insert(msg).select().single();
-    await supabase.from('conversations').update({ last_message_at: new Date().toISOString(), last_message_preview: content }).eq('id', String(conversationId));
-    return error ? sbError(error) : sbResponse({ data });
-  },
-
-  sendVoiceMessage: async (conversationId: number, audioBlob: Blob, duration: number, _onProgress?: (pct: number) => void) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const formData = new FormData();
-      formData.append('conversation_id', String(conversationId));
-      formData.append('audio', audioBlob, 'voice.webm');
-      formData.append('duration', String(duration));
-      formData.append('message_type', 'voice');
-      const res = await http.post(`/messages/${conversationId}`, formData);
-      if (res?.data?.data) return sbResponse({ data: res.data.data });
-    } catch {}
-    const path = `messages/${conversationId}/voice_${Date.now()}.webm`;
-    await supabase.storage.from('message-attachments').upload(path, audioBlob);
-    const { data: { publicUrl } } = supabase.storage.from('message-attachments').getPublicUrl(path);
-    const { data, error } = await supabase.from('messages').insert({
-      conversation_id: String(conversationId), sender_id: userId,
-      content: '', message_type: 'voice', attachment_url: publicUrl, duration,
-    }).select().single();
-    return error ? sbError(error) : sbResponse({ data });
-  },
-
-  sendMessageNew: async (receiverId: number | string, adId: number | null, content: string, _messageType?: string, _attachment?: File | Blob, _duration?: number) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.post('/messages/start', { receiver_id: receiverId, listing_id: adId, content });
-      if (res?.data?.data) return sbResponse({ data: res.data.data });
-    } catch {}
-    let convId: string | null = null;
-    const userIdStr = String(userId).trim();
-    const receiverIdStr = String(receiverId).trim();
-    const { data: existing } = await supabase.from('conversations').select('id')
-      .or(`and(buyer_id.eq.${userIdStr},seller_id.eq.${receiverIdStr}),and(buyer_id.eq.${receiverIdStr},seller_id.eq.${userIdStr})`)
-      .maybeSingle();
-    if (existing) {
-      convId = existing.id;
-    } else {
-      const { data: newConv } = await supabase.from('conversations').insert({
-        listing_id: adId ? String(adId) : null, buyer_id: userIdStr, seller_id: receiverIdStr,
-      }).select().single();
-      convId = newConv?.id || null;
+    const res = await http.post('/messages/start', {
+      receiver_id: receiverId,
+      ad_id: adId,
+      content,
+      message_type: messageType || 'text',
+    });
+    const data = res?.data?.message || res?.data?.data || res?.data;
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to send message', status: res?.status });
     }
-    if (!convId) return sbError({ message: 'Failed to create conversation' });
-    const { data, error } = await supabase.from('messages').insert({
-      conversation_id: convId, sender_id: userIdStr, content, message_type: 'text',
-    }).select().single();
-    await supabase.from('conversations').update({ last_message_at: new Date().toISOString(), last_message_preview: content }).eq('id', convId);
-    return error ? sbError(error) : sbResponse({ data });
+    return sbResponse({ data: { ...data, conversation_id: res?.data?.conversation?.id ?? data?.conversation_id } });
   },
 
   startConversation: async (adId: number, content: string) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.post('/messages/start', { listing_id: adId, content });
-      if (res?.data?.data) return sbResponse({ data: res.data.data });
-    } catch {}
-    const { data: listing } = await supabase.from('listings').select('user_id').eq('id', String(adId)).single();
-    if (!listing) return sbError({ message: 'Ad not found' });
-    return messagesApi.sendMessageNew(Number(listing.user_id), Number(adId), content);
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const adRes = await http.get(`/ads/${encodeURIComponent(String(adId))}`);
+    const ad = adRes?.data?.data || adRes?.data;
+    const receiverId = ad?.user_id ?? ad?.user?.id;
+    if (!receiverId) return sbError({ message: 'Ad not found', status: adRes?.status });
+    return messagesApi.sendMessageNew(receiverId, adId, content);
   },
 
   markAsRead: async (conversationId: number) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.post(`/messages/${conversationId}/read`);
-      if (res?.data) return sbResponse({ data: { message: 'Marked as read' } });
-    } catch {}
-    const { error } = await supabase.from('messages').update({ is_read: true, read_at: new Date().toISOString() })
-      .eq('conversation_id', String(conversationId)).neq('sender_id', userId);
-    return error ? sbError(error) : sbResponse({ data: { message: 'Marked as read' } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.post(`/messages/${conversationId}/read`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to mark as read', status: res?.status });
+    }
+    return sbResponse({ data: { message: 'Marked as read' } });
   },
 
   deleteMessage: async (messageId: number) => {
-    try {
-      const res = await http.delete(`/messages/message/${messageId}`);
-      if (res?.data) return sbResponse({ data: { message: 'Deleted' } });
-    } catch {}
-    const { error } = await supabase.from('messages').delete().eq('id', String(messageId));
-    return error ? sbError(error) : sbResponse({ data: { message: 'Deleted' } });
+    const res = await http.delete(`/messages/message/${messageId}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to delete message', status: res?.status });
+    }
+    return sbResponse({ data: { message: 'Deleted' } });
   },
 };
 
 // ==============================
-//  FOLLOW API — tries Next.js API route, then Supabase direct, then Laravel
+//  FOLLOW API — Laravel user IDs
 // ==============================
-const FOLLOWS_TABLE = 'follows';
-const IS_UUID = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
-
-function getStoreToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('authToken');
-}
-
 function invalidateFollowCache() {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent('ilist:cache-invalidate'));
@@ -1064,184 +597,73 @@ function invalidateFollowCache() {
 
 export const followApi = {
   toggleFollow: async (followingId: string) => {
-    const supabaseId = await getSupabaseUserId();
-    const fallbackId = await ensureUserId();
-    const followerId = supabaseId || fallbackId;
-    if (!followerId) return sbError({ message: 'Not authenticated' });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
 
-    const isUuidOp = IS_UUID(followingId) && IS_UUID(followerId);
-
-    // 1. Try Next.js API route with whatever token we have
-    if (isUuidOp) {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token || getStoreToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-      try {
-        const res = await fetch('/api/follow-toggle', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ follower_id: followerId, following_id: followingId }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.status) { invalidateFollowCache(); return sbResponse({ status: data.status }); }
-        }
-      } catch {}
+    const check = await http.get('/follow/check', { params: { following_id: followingId } as any });
+    if (check?.status < 200 || check?.status >= 300) {
+      return sbError({ message: check?.data?.message || 'Follow action failed', status: check?.status });
     }
+    const isFollowing = Boolean(check?.data?.is_following ?? check?.data?.data?.is_following);
+    const res = isFollowing
+      ? await http.delete('/unfollow', { params: { following_id: followingId } as any })
+      : await http.post('/follow', { following_id: followingId });
 
-    // 2. Try Supabase direct (RLS must allow) — with 3-second timeout
-    if (isUuidOp) {
-      try {
-        const result = await Promise.race([
-          (async () => {
-            const { data: existing } = await supabase
-              .from(FOLLOWS_TABLE)
-              .select('id')
-              .eq('follower_id', followerId)
-              .eq('following_id', followingId)
-              .maybeSingle();
-            if (existing) {
-              const { error } = await supabase.from(FOLLOWS_TABLE).delete().eq('id', existing.id);
-              if (!error) { invalidateFollowCache(); return sbResponse({ status: 'unfollowed' }); }
-            } else {
-              const { error } = await supabase.from(FOLLOWS_TABLE).insert({ follower_id: followerId, following_id: followingId });
-              if (!error) { invalidateFollowCache(); return sbResponse({ status: 'followed' }); }
-            }
-            throw new Error('Supabase operation did not complete');
-          })(),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Supabase timeout')), 3000)),
-        ]);
-        return result;
-      } catch {}
+    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
+      return sbError({ message: res?.data?.message || 'Follow action failed', status: res?.status });
     }
-
-    // 3. Try Laravel backend (handles both UUID and numeric IDs)
-    try {
-      const was = await http.get('/follow/check', { params: { following_id: followingId, user_id: followerId } } as any);
-      const isFollowing = was?.data?.is_following ?? was?.data?.data?.is_following ?? false;
-      if (isFollowing) {
-        await http.delete('/unfollow', { data: { following_id: followingId, user_id: followerId } } as any);
-        invalidateFollowCache(); return sbResponse({ status: 'unfollowed' });
-      }
-      await http.post('/follow', { following_id: followingId, user_id: followerId });
-      invalidateFollowCache(); return sbResponse({ status: 'followed' });
-    } catch {}
-
-    return sbError({ message: 'Follow action failed. Ensure the follows table exists in Supabase or the Laravel backend is reachable.' });
+    invalidateFollowCache();
+    return sbResponse({ status: isFollowing ? 'unfollowed' : 'followed', data: res.data });
   },
   checkFollow: async (followingId: string) => {
-    const supabaseId = await getSupabaseUserId();
-    const fallbackId = await ensureUserId();
-    const followerId = supabaseId || fallbackId;
-    if (!followerId) return sbResponse({ is_following: false });
-
-    const isUuidOp = IS_UUID(followingId) && IS_UUID(followerId);
-
-    // 1. Try Supabase direct
-    if (isUuidOp) {
-      try {
-        const { data } = await supabase
-          .from(FOLLOWS_TABLE)
-          .select('id')
-          .eq('follower_id', followerId)
-          .eq('following_id', followingId)
-          .maybeSingle();
-        if (data !== undefined) return sbResponse({ is_following: !!data });
-      } catch {}
+    if (!getUserId()) return sbResponse({ is_following: false });
+    const res = await http.get('/follow/check', { params: { following_id: followingId } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.message || 'Failed to check follow status', status: res?.status });
     }
-
-    // 2. Try Laravel backend
-    try {
-      const res = await http.get('/follow/check', { params: { following_id: followingId, user_id: followerId } } as any);
-      const is_following = res?.data?.is_following ?? res?.data?.data?.is_following;
-      if (is_following !== undefined) return sbResponse({ is_following });
-    } catch {}
-    return sbResponse({ is_following: false });
+    return sbResponse({ is_following: Boolean(res?.data?.is_following ?? res?.data?.data?.is_following) });
   },
   getFollowers: async (userId: string, page = 1) => {
-    try {
-      const res = await http.get(`/users/${userId}/followers`, { params: { page } as any });
-      return sbResponse({ data: res?.data?.data || [] });
-    } catch {
-      const from = (page - 1) * 20;
-      const to = from + 19;
-      const { data } = await supabase
-        .from('follows')
-        .select('*, follower:profiles!follower_id(*)')
-        .eq('following_id', userId)
-        .range(from, to)
-        .order('created_at', { ascending: false });
-      return sbResponse({ data: (data || []).map((f: any) => f.follower) });
+    const res = await http.get(`/users/${encodeURIComponent(userId)}/followers`, { params: { page } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.message || 'Failed to load followers', status: res?.status });
     }
+    return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
   },
   getFollowing: async (userId: string, page = 1) => {
-    try {
-      const res = await http.get(`/users/${userId}/following`, { params: { page } as any });
-      return sbResponse({ data: res?.data?.data || [] });
-    } catch {
-      const from = (page - 1) * 20;
-      const to = from + 19;
-      const { data } = await supabase
-        .from('follows')
-        .select('*, following:profiles!following_id(*)')
-        .eq('follower_id', userId)
-        .range(from, to)
-        .order('created_at', { ascending: false });
-      return sbResponse({ data: (data || []).map((f: any) => f.following) });
+    const res = await http.get(`/users/${encodeURIComponent(userId)}/following`, { params: { page } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.message || 'Failed to load following', status: res?.status });
     }
+    return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
   },
   getUserStats: async (userId: string) => {
-    try {
-      const res = await http.get(`/users/${userId}/stats`);
-      const d = res?.data?.data || res?.data;
-      if (d) return sbResponse({ data: { followers_count: d.followers_count || 0, following_count: d.following_count || 0, is_following: d.is_following || false } });
-    } catch {}
-    const currentUserId = await getSupabaseUserId();
-    const [followersRes, followingRes, isFollowRes] = await Promise.all([
-      supabase.from('follows').select('id', { count: 'exact', head: true }).eq('following_id', userId),
-      supabase.from('follows').select('id', { count: 'exact', head: true }).eq('follower_id', userId),
-      currentUserId
-        ? supabase.from('follows').select('id').eq('follower_id', currentUserId).eq('following_id', userId).maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
+    const res = await http.get(`/users/${encodeURIComponent(userId)}/stats`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.message || 'Failed to load user stats', status: res?.status });
+    }
+    const d = res?.data?.data || res?.data;
     return sbResponse({
       data: {
-        followers_count: followersRes.count ?? 0,
-        following_count: followingRes.count ?? 0,
-        is_following: !!isFollowRes.data,
+        followers_count: d?.followers_count || 0,
+        following_count: d?.following_count || 0,
+        is_following: d?.is_following || false,
       },
     });
   },
   getFollowingFeed: async (page = 1) => {
-    try {
-      const res = await http.get('/feed/following', { params: { page } as any });
-      const data = res?.data?.data || [];
-      return sbResponse({ data: normalizeAds(data) });
-    } catch {
-      const currentUserId = await getSupabaseUserId();
-      if (!currentUserId) return sbResponse({ data: [] });
-      const { data: following } = await supabase
-        .from('follows')
-        .select('following_id')
-        .eq('follower_id', currentUserId);
-      if (!following || following.length === 0) return sbResponse({ data: [] });
-      const ids = following.map((f: any) => f.following_id);
-      const { data: listings } = await supabase
-        .from('listings')
-        .select('*, listing_images(*)')
-        .in('user_id', ids)
-        .eq('status', 'active')
-        .order('created_at', { ascending: false })
-        .range((page - 1) * 20, page * 20 - 1);
-      return sbResponse({ data: normalizeAds(listings || []) });
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/feed/following', { params: { page } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.message || 'Failed to load following feed', status: res?.status });
     }
+    return sbResponse({ data: normalizeAds(res?.data?.data || []), meta: res?.data?.meta || null });
   },
   getSuggestedSellers: async () => {
-    try {
-      const res = await http.get('/sellers/suggested');
-      return sbResponse({ data: res?.data?.data || [] });
-    } catch { return sbResponse({ data: [] }); }
+    const res = await http.get('/sellers/suggested');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.message || 'Failed to load suggested sellers', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [] });
   },
 };
 
@@ -1250,42 +672,54 @@ export const followApi = {
 // ==============================
 export const reviewsApi = {
   getUserReviews: async (userId: number) => {
-    const { data, error } = await supabase.from('reviews').select('*, reviewer:profiles!reviews_reviewer_id_fkey(*)').eq('target_user_id', String(userId)).order('created_at', { ascending: false }).limit(50);
-    if (error) return sbError(error);
-    return sbResponse({ data: (data || []).map((r: any) => ({ ...r, user: r.reviewer })) });
+    const res = await http.get(`/reviews/user/${encodeURIComponent(String(userId))}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load reviews', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
   },
-  create: async (data: { user_id: number; rating: number; comment: string; ad_id?: number }) => {
-    const userId = await ensureUserId();
+  create: async (data: { user_id?: number; rating: number; comment: string; ad_id?: number }) => {
+    const userId = getUserId();
     if (!userId) return sbError({ message: 'Not authenticated' });
-    const { error } = await supabase.from('reviews').insert({
-      reviewer_id: userId,
-      buyer_id: userId,
-      target_user_id: String(data.user_id),
-      listing_id: data.ad_id ? String(data.ad_id) : null,
+    const res = await http.post('/reviews', {
+      ...(data.ad_id ? { ad_id: data.ad_id } : { user_id: data.user_id || userId }),
       rating: data.rating,
       comment: data.comment,
     });
-    return error ? sbError(error) : sbResponse({ data: { message: 'Review created' } });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to create review', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.review || { message: 'Review created' } });
   },
   getMyReviews: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: [] });
-    const { data, error } = await supabase.from('reviews').select('*').eq('reviewer_id', userId).limit(50);
-    return error ? sbError(error) : sbResponse({ data: data || [] });
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/reviews/my-reviews');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load your reviews', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
   },
   getAdReviews: async (adId: number) => {
-    const { data, error } = await supabase.from('reviews').select('*, reviewer:profiles!reviews_reviewer_id_fkey(*)').eq('listing_id', String(adId)).limit(50);
-    return error ? sbError(error) : sbResponse({ data: (data || []).map((r: any) => ({ ...r, user: r.reviewer })) });
+    const res = await http.get(`/ads/${encodeURIComponent(String(adId))}/reviews`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load ad reviews', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
   },
   getAdReviewSummary: async (adId: number) => {
-    const { data } = await supabase.from('reviews').select('rating').eq('listing_id', String(adId));
-    const ratings = (data || []).map((r: any) => r.rating);
-    const avg = ratings.length ? ratings.reduce((a: number, b: number) => a + b, 0) / ratings.length : 0;
-    return sbResponse({ data: { average: avg, count: ratings.length, distribution: {} } });
+    const res = await http.get(`/ads/${encodeURIComponent(String(adId))}/reviews/summary`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load review summary', status: res?.status });
+    }
+    const d = res?.data || {};
+    return sbResponse({ data: { average: d.average_rating ?? d.average ?? 0, count: d.total_reviews ?? d.count ?? 0, distribution: d.distribution || {} } });
   },
   getAdLatestReviews: async (adId: number) => {
-    const { data, error } = await supabase.from('reviews').select('*, reviewer:profiles!reviews_reviewer_id_fkey(*)').eq('listing_id', String(adId)).order('created_at', { ascending: false }).limit(5);
-    return error ? sbError(error) : sbResponse({ data: (data || []).map((r: any) => ({ ...r, user: r.reviewer })) });
+    const res = await http.get(`/ads/${encodeURIComponent(String(adId))}/reviews/latest`, { params: { limit: 5 } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load latest reviews', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [] });
   },
 };
 
@@ -1293,75 +727,93 @@ export const reviewsApi = {
 //  SELLER REVIEWS API
 // ==============================
 export const sellerReviewsApi = {
-  getReviews: async (sellerId: number, _params?: any) => {
-    try {
-      const res = await http.get(`/sellers/${sellerId}/reviews`);
-      if (res?.status >= 200 && res?.status < 300 && Array.isArray(res?.data?.data)) {
-        return sbResponse({
-          data: res.data.data,
-          meta: res.data.meta || {
-            total: res.data.total || 0,
-            current_page: res.data.current_page || 1,
-            last_page: res.data.last_page || 1,
-          },
-        });
-      }
-    } catch {}
-    return reviewsApi.getUserReviews(sellerId);
+  getReviews: async (sellerId: number, params?: any) => {
+    const res = await http.get(`/sellers/${encodeURIComponent(String(sellerId))}/reviews`, { params: params as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load seller reviews', status: res?.status });
+    }
+    return sbResponse({
+      data: res?.data?.data || [],
+      meta: res?.data?.meta || {
+        total: res.data.total || 0,
+        current_page: res.data.current_page || 1,
+        last_page: res.data.last_page || 1,
+      },
+    });
   },
   getLatestReviews: async (sellerId: number) => {
-    const { data, error } = await supabase.from('reviews').select('*, reviewer:profiles!reviews_reviewer_id_fkey(*)').eq('target_user_id', String(sellerId)).order('created_at', { ascending: false }).limit(5);
-    return error ? sbError(error) : sbResponse({ data: (data || []).map((r: any) => ({ ...r, user: r.reviewer })) });
+    const res = await http.get(`/sellers/${encodeURIComponent(String(sellerId))}/reviews/latest`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load latest reviews', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [] });
   },
   getRatingSummary: async (sellerId: number) => {
-    const { data } = await supabase.from('reviews').select('rating').eq('target_user_id', String(sellerId));
-    const ratings = (data || []).map((r: any) => r.rating);
-    const avg = ratings.length ? ratings.reduce((a: number, b: number) => a + b, 0) / ratings.length : 0;
-    return sbResponse({ data: { average: avg, count: ratings.length, distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } } });
+    const res = await http.get(`/sellers/${encodeURIComponent(String(sellerId))}/rating`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load rating summary', status: res?.status });
+    }
+    return sbResponse({ data: res?.data || {} });
   },
   getSellerProfile: async (sellerId: number) => {
-    try {
-      const res = await http.get(`/sellers/${sellerId}/profile`);
-      if (res?.status >= 200 && res?.status < 300 && res?.data?.seller) {
-        return sbResponse({ data: res.data });
-      }
-    } catch {}
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', String(sellerId)).single();
-    return error ? sbError(error) : sbResponse({ data });
+    const res = await http.get(`/sellers/${encodeURIComponent(String(sellerId))}/profile`);
+    if (res?.status < 200 || res?.status >= 300 || !res?.data?.seller) {
+      return sbError({ message: res?.data?.error || 'Seller not found', status: res?.status });
+    }
+    return sbResponse({ data: res.data });
   },
   canReview: async (sellerId: number) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: { can_review: false } });
-    const { data } = await supabase.from('reviews').select('id').eq('reviewer_id', userId).eq('target_user_id', String(sellerId)).maybeSingle();
-    return sbResponse({ data: { can_review: !data } });
+    if (!getUserId()) return sbResponse({ data: { can_review: false, allowed: false } });
+    const res = await http.get(`/sellers/${encodeURIComponent(String(sellerId))}/can-review`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to check review eligibility', status: res?.status });
+    }
+    return sbResponse({ data: { ...(res.data || {}), can_review: Boolean(res?.data?.allowed) } });
   },
   getMyReview: async (sellerId: number) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: null });
-    const { data, error } = await supabase.from('reviews').select('*').eq('reviewer_id', userId).eq('target_user_id', String(sellerId)).maybeSingle();
-    return error ? sbError(error) : sbResponse({ data });
+    if (!getUserId()) return sbResponse({ data: null });
+    const res = await http.get(`/sellers/${encodeURIComponent(String(sellerId))}/my-review`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load your review', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.review ?? null });
   },
   submitReview: async (sellerId: number, data: { rating: number; comment?: string; ad_id?: number }) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    const { error } = await supabase.from('reviews').insert({
-      reviewer_id: userId, buyer_id: userId,
-      target_user_id: String(sellerId),
-      listing_id: data.ad_id ? String(data.ad_id) : null,
-      rating: data.rating, comment: data.comment || null,
-    });
-    return error ? sbError(error) : sbResponse({ data: { message: 'Review submitted' } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.post(`/sellers/${encodeURIComponent(String(sellerId))}/reviews`, data);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to submit review', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.review || { message: 'Review submitted' } });
   },
   updateReview: async (reviewId: number, data: { rating: number; comment?: string }) => {
-    const { error } = await supabase.from('reviews').update({ rating: data.rating, comment: data.comment }).eq('id', String(reviewId));
-    return error ? sbError(error) : sbResponse({ data: { message: 'Review updated' } });
+    const res = await http.put(`/seller-reviews/${encodeURIComponent(String(reviewId))}`, data);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to update review', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.review || { message: 'Review updated' } });
   },
   deleteReview: async (reviewId: number) => {
-    const { error } = await supabase.from('reviews').delete().eq('id', String(reviewId));
-    return error ? sbError(error) : sbResponse({ data: { message: 'Review deleted' } });
+    const res = await http.delete(`/seller-reviews/${encodeURIComponent(String(reviewId))}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to delete review', status: res?.status });
+    }
+    return sbResponse({ data: res?.data || { message: 'Review deleted' } });
   },
-  markHelpful: async (_reviewId: number) => sbResponse({ data: { message: 'Marked helpful' } }),
-  reportReview: async (_reviewId: number, _reason: string) => sbResponse({ data: { message: 'Reported' } }),
+  markHelpful: async (reviewId: number) => {
+    const res = await http.post(`/seller-reviews/${encodeURIComponent(String(reviewId))}/helpful`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to mark review helpful', status: res?.status });
+    }
+    return sbResponse({ data: res?.data || { message: 'Marked helpful' } });
+  },
+  reportReview: async (reviewId: number, reason: string) => {
+    const res = await http.post(`/seller-reviews/${encodeURIComponent(String(reviewId))}/report`, { reason });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to report review', status: res?.status });
+    }
+    return sbResponse({ data: res?.data || { message: 'Reported' } });
+  },
 };
 
 // ==============================
@@ -1369,28 +821,20 @@ export const sellerReviewsApi = {
 // ==============================
 export const reportsApi = {
   create: async (data: { ad_id: number; reason: string; description: string }) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.post('/reports', data);
-      if (res?.data) return sbResponse({ data: res?.data?.data || { message: 'Report submitted' } });
-    } catch {}
-    const { error } = await supabase.from('reports').insert({
-      reporter_id: userId, listing_id: String(data.ad_id),
-      reason: data.reason, description: data.description,
-    });
-    return error ? sbError(error) : sbResponse({ data: { message: 'Report submitted' } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.post('/reports', data);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to submit report', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.report || res?.data || { message: 'Report submitted' } });
   },
   getMyReports: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: [] });
-    try {
-      const res = await http.get('/reports/my-reports');
-      const data = res?.data?.data || res?.data || [];
-      if (Array.isArray(data) && data.length > 0) return sbResponse({ data });
-    } catch {}
-    const { data, error } = await supabase.from('reports').select('*').eq('reporter_id', userId);
-    return error ? sbError(error) : sbResponse({ data: data || [] });
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/reports/my-reports');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load reports', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
   },
 };
 
@@ -1405,97 +849,67 @@ export const notificationsApi = {
     message: string;
     data?: Record<string, unknown>;
   }) => {
-    try {
-      const res = await http.post('/notifications', notification);
-      if (res?.data?.success) return sbResponse({ data: res.data.data });
-    } catch {}
-    const { data, error } = await supabase.from('notifications').insert({
-      user_id: notification.user_id,
-      type: notification.type,
-      title: notification.title,
-      message: notification.message,
-      data: notification.data || null,
-      is_read: false,
-    }).select().single();
-    return error ? sbError(error) : sbResponse({ data });
+    const res = await http.post('/notifications', notification);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to create notification', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data });
   },
   getAll: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: [] });
-    try {
-      const res = await http.get('/notifications');
-      const data = res?.data?.data || res?.data || [];
-      if (Array.isArray(data) && data.length > 0) return sbResponse({ data });
-    } catch {}
-    const { data, error } = await supabase.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50);
-    return error ? sbError(error) : sbResponse({ data: data || [] });
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/notifications');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load notifications', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
   },
-  markAsRead: async (id: number) => {
-    try {
-      const res = await http.post(`/notifications/${id}/read`);
-      if (res?.data) return sbResponse({ data: { message: 'Marked as read' } });
-    } catch {}
-    const { error } = await supabase.from('notifications').update({ is_read: true, read_at: new Date().toISOString() }).eq('id', String(id));
-    return error ? sbError(error) : sbResponse({ data: { message: 'Marked as read' } });
-  },
+  markAsRead: async (id: number) => notificationsApi.markRead(String(id)),
   getUnread: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: [] });
-    try {
-      const res = await http.get('/notifications/unread');
-      const data = res?.data?.data || res?.data || [];
-      if (Array.isArray(data)) return sbResponse({ data });
-    } catch {}
-    const { data, error } = await supabase.from('notifications').select('*').eq('user_id', userId).eq('is_read', false).order('created_at', { ascending: false }).limit(50);
-    return error ? sbError(error) : sbResponse({ data: data || [] });
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/notifications/unread');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load unread notifications', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [] });
   },
   markAllAsRead: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.post('/notifications/mark-all-read');
-      if (res?.data) return sbResponse({ data: { message: 'All marked as read' } });
-    } catch {}
-    const { error } = await supabase.from('notifications').update({ is_read: true, read_at: new Date().toISOString() }).eq('user_id', userId).is('is_read', false);
-    return error ? sbError(error) : sbResponse({ data: { message: 'All marked as read' } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.post('/notifications/mark-all-read');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to mark notifications as read', status: res?.status });
+    }
+    return sbResponse({ data: res?.data || { message: 'All marked as read' } });
   },
   markAllRead: async () => notificationsApi.markAllAsRead(),
   markRead: async (id: string) => {
-    try {
-      const res = await http.post(`/notifications/${id}/read`);
-      if (res?.data) return sbResponse({ data: { message: 'Marked as read' } });
-    } catch {}
-    const { error } = await supabase.from('notifications').update({ is_read: true, read_at: new Date().toISOString() }).eq('id', id);
-    return error ? sbError(error) : sbResponse({ data: { message: 'Marked as read' } });
+    const res = await http.post(`/notifications/${encodeURIComponent(id)}/read`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to mark notification as read', status: res?.status });
+    }
+    return sbResponse({ data: res?.data || { message: 'Marked as read' } });
   },
   deleteAll: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.post('/notifications/delete-all');
-      if (res?.data) return sbResponse({ data: { message: 'All deleted' } });
-    } catch {}
-    const { error } = await supabase.from('notifications').delete().eq('user_id', userId);
-    return error ? sbError(error) : sbResponse({ data: { message: 'All deleted' } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.post('/notifications/delete-all');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to delete notifications', status: res?.status });
+    }
+    return sbResponse({ data: res?.data || { message: 'All deleted' } });
   },
   remove: async (id: string) => {
-    try {
-      const res = await http.delete(`/notifications/${id}`);
-      if (res?.data) return sbResponse({ data: { message: 'Deleted' } });
-    } catch {}
-    const { error } = await supabase.from('notifications').delete().eq('id', id);
-    return error ? sbError(error) : sbResponse({ data: { message: 'Deleted' } });
+    const res = await http.delete(`/notifications/${encodeURIComponent(id)}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to delete notification', status: res?.status });
+    }
+    return sbResponse({ data: res?.data || { message: 'Deleted' } });
   },
   getUnreadCount: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: { count: 0 } });
-    try {
-      const res = await http.get('/notifications/unread-count');
-      const count = res?.data?.data?.count ?? res?.data?.count;
-      if (count !== undefined) return sbResponse({ data: { count } });
-    } catch {}
-    const { count, error } = await supabase.from('notifications').select('*', { count: 'exact', head: true }).eq('user_id', userId).eq('is_read', false);
-    return error ? sbError(error) : sbResponse({ data: { count: count || 0 } });
+    if (!getUserId()) return sbResponse({ data: { count: 0 } });
+    const res = await http.get('/notifications/unread-count');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load unread count', status: res?.status });
+    }
+    return sbResponse({ data: { count: res?.data?.count ?? res?.data?.data?.count ?? 0 } });
   },
 };
 
@@ -1503,14 +917,15 @@ export const notificationsApi = {
 //  BANNERS API
 // ==============================
 export const bannersApi = {
-  getAll: async (_position?: string) => sbResponse({ data: [] }),
-  getActive: async (position?: string) => {
-    try {
-      const params = position ? { position } : undefined;
-      const res = await http.get('/banners/active', { params: params as any });
-      return sbResponse({ data: res?.data?.data || [] });
-    } catch { return sbResponse({ data: [] }); }
+  getAll: async (position?: string) => {
+    const params = position ? { position } : undefined;
+    const res = await http.get('/banners/active', { params: params as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load banners', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [] });
   },
+  getActive: async (position?: string) => bannersApi.getAll(position),
 };
 
 // ==============================
@@ -1518,60 +933,41 @@ export const bannersApi = {
 // ==============================
 export const dashboardApi = {
   getStats: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: { total_ads: 0, active_ads: 0, total_views: 0, total_favorites: 0 } });
-    try {
-      const { data: listings } = await supabase.from('listings').select('id, status, views_count').eq('user_id', userId);
-      const { count: favorites } = await supabase.from('listing_favorites').select('*', { count: 'exact', head: true }).eq('user_id', userId);
-      const total_ads = listings?.length || 0;
-      const active_ads = listings?.filter(l => l.status === 'active').length || 0;
-      const total_views = listings?.reduce((sum, l) => sum + (l.views_count || 0), 0) || 0;
-      return sbResponse({ data: { total_ads, active_ads, total_views, total_favorites: favorites || 0 } });
-    } catch {
-      try {
-        const res = await http.get('/my-ads');
-        const ads = (res?.data?.data || res?.data || []);
-        const total_ads = ads.length;
-        const active_ads = ads.filter((a: any) => a.status === 'active').length;
-        const total_views = ads.reduce((s: number, a: any) => s + (a.views || 0), 0);
-        return sbResponse({ data: { total_ads, active_ads, total_views, total_favorites: 0 } });
-      } catch {
-        return sbResponse({ data: { total_ads: 0, active_ads: 0, total_views: 0, total_favorites: 0 } });
-      }
+    if (!getUserId()) return sbResponse({ data: { total_ads: 0, active_ads: 0, total_views: 0, total_favorites: 0 } });
+    const [adsRes, favoritesRes] = await Promise.all([
+      http.get('/my-ads', { params: { limit: 50 } as any }),
+      http.get('/favorites'),
+    ]);
+    if (adsRes?.status < 200 || adsRes?.status >= 300) {
+      return sbError({ message: adsRes?.data?.error || 'Failed to load dashboard stats', status: adsRes?.status });
     }
+    const ads = (adsRes?.data?.data || adsRes?.data || []) as any[];
+    const favorites = favoritesRes?.data?.data || favoritesRes?.data || [];
+    return sbResponse({
+      data: {
+        total_ads: ads.length,
+        active_ads: ads.filter((a: any) => a.status === 'active').length,
+        total_views: ads.reduce((sum: number, a: any) => sum + (a.views || a.views_count || 0), 0),
+        total_favorites: Array.isArray(favorites) ? favorites.length : 0,
+      },
+    });
   },
   getRecentAds: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: [] });
-    try {
-      const res = await http.get('/my-ads');
-      const ads = normalizeAds((res?.data?.data || res?.data || []).slice(0, 5));
-      if (ads.length > 0) return sbResponse({ data: ads });
-    } catch {}
-    try {
-      const { data } = await supabase.from('listings').select('*, listing_images(*)').eq('user_id', userId).order('created_at', { ascending: false }).limit(5);
-      return sbResponse({ data: (data || []).map(l => fromSupabaseListing(l, l.listing_images || [])) });
-    } catch {
-      return sbResponse({ data: [] });
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/my-ads', { params: { limit: 5 } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load recent ads', status: res?.status });
     }
+    return sbResponse({ data: normalizeAds((res?.data?.data || res?.data || []).slice(0, 5)) });
   },
   getAnalytics: async (period?: string) => {
-    try {
-      const res = await http.get('/analytics/overview', { params: { period } as any });
-      return sbResponse({ data: res?.data?.data || res?.data || { views: [], clicks: [] } });
-    } catch {
-      return sbResponse({ data: { views: [], clicks: [] } });
+    const res = await http.get('/analytics/overview', { params: { period } as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load analytics', status: res?.status });
     }
+    return sbResponse({ data: res?.data?.data || res?.data || { views: [], clicks: [] } });
   },
 };
-
-function fromSupabaseListing(listing: any, images: any[] = []): any {
-  if (!listing) return listing;
-  return normalizeAd({
-    ...listing,
-    listing_images: images,
-  });
-}
 
 // ==============================
 //  SEARCH API
@@ -1615,25 +1011,20 @@ export const searchApi = {
 // ==============================
 export const notificationsPreferencesApi = {
   get: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: {} });
-    try {
-      const res = await http.get('/notification-preferences');
-      const data = res?.data?.data || res?.data;
-      if (data) return sbResponse({ data });
-    } catch {}
-    const { data } = await supabase.from('profiles').select('notification_preferences').eq('id', userId).single();
-    return sbResponse({ data: (data as any)?.notification_preferences || {} });
+    if (!getUserId()) return sbResponse({ data: {} });
+    const res = await http.get('/notification-preferences');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load notification preferences', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || {} });
   },
   update: async (prefs: any) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.put('/notification-preferences', prefs);
-      if (res?.data) return sbResponse({ data: prefs });
-    } catch {}
-    const { error } = await supabase.from('profiles').update({ notification_preferences: prefs } as any).eq('id', userId);
-    return error ? sbError(error) : sbResponse({ data: prefs });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.put('/notification-preferences', prefs);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to update notification preferences', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || prefs });
   },
 };
 
@@ -1642,20 +1033,12 @@ export const notificationsPreferencesApi = {
 // ==============================
 export const promotionsApi = {
   getPlans: async () => {
-    try {
-      const res = await http.get('/ads/boost-plans');
-      const plans = res?.data?.data || res?.data || [];
-      if (Array.isArray(plans) && plans.length > 0) {
-        return sbResponse({ data: plans.map((p: any) => ({
-          id: p.id, name: p.name, type: p.type, price: p.price,
-          duration_days: p.duration_days, priority_score: p.priority_score,
-          badge_label: p.badge_label, badge_icon: p.badge_icon,
-          color_scheme: p.color_scheme, features: p.features,
-        })) });
-      }
-    } catch {}
-    const { data, error } = await supabase.from('boost_plans').select('*').eq('is_active', true).order('sort_order');
-    return error ? sbError(error) : sbResponse({ data: (data || []).map((p: any) => ({
+    const res = await http.get('/ads/boost-plans');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load boost plans', status: res?.status });
+    }
+    const plans = res?.data?.data || res?.data || [];
+    return sbResponse({ data: (Array.isArray(plans) ? plans : []).map((p: any) => ({
       id: p.id, name: p.name, type: p.type, price: p.price,
       duration_days: p.duration_days, priority_score: p.priority_score,
       badge_label: p.badge_label, badge_icon: p.badge_icon,
@@ -1663,52 +1046,41 @@ export const promotionsApi = {
     })) });
   },
   buy: async (data: { ad_id: number; plan_id: number; payment_method: string }) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.post(`/ads/${data.ad_id}/boost`, data);
-      if (res?.data) return sbResponse({ data: res?.data?.data || { message: 'Promotion purchased' } });
-    } catch {}
-    const { data: plan } = await supabase.from('boost_plans').select('*').eq('id', String(data.plan_id)).single();
-    if (!plan) return sbError({ message: 'Plan not found' });
-    const { error } = await supabase.from('boosted_listings').insert({
-      listing_id: String(data.ad_id), user_id: userId, plan_id: String(data.plan_id),
-      boost_type: plan.type, start_date: new Date().toISOString(),
-      end_date: new Date(Date.now() + plan.duration_days * 86400000).toISOString(),
-      payment_amount: plan.price,
-      payment_status: data.payment_method === 'wallet' ? 'completed' : 'pending',
-      status: data.payment_method === 'wallet' ? 'active' : 'pending',
-    });
-    return error ? sbError(error) : sbResponse({ data: { message: 'Promotion purchased' } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.post(`/ads/${data.ad_id}/boost`, data);
+    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to purchase promotion', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Promotion purchased' } });
   },
   verifyPayment: async (reference: string) => {
-    try {
-      const res = await http.post('/payments/verify', { reference });
-      return sbResponse({ data: res?.data?.data || { message: 'Payment verified' } });
-    } catch { return sbResponse({ data: { message: 'Payment verified' } }); }
+    const res = await http.post('/payments/verify', { reference });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to verify payment', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Payment verified' } });
   },
   getMyPromotions: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: [] });
-    try {
-      const res = await http.get('/my-boosts');
-      const data = res?.data?.data || res?.data || [];
-      if (Array.isArray(data) && data.length > 0) return sbResponse({ data });
-    } catch {}
-    const { data, error } = await supabase.from('boosted_listings').select('*, boost_plans(*)').eq('user_id', userId).limit(50);
-    return error ? sbError(error) : sbResponse({ data: data || [] });
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/my-boosts');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load promotions', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || [] });
   },
   getAdPromotions: async (adId: number) => {
-    try {
-      const res = await http.get(`/ads/${adId}/boost-status`);
-      return sbResponse({ data: res?.data?.data || [] });
-    } catch { return sbResponse({ data: [] }); }
+    const res = await http.get(`/ads/${adId}/boost-status`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load ad boost status', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [] });
   },
   cancel: async (promotionId: number) => {
-    try {
-      const res = await http.post(`/boosts/${promotionId}/deactivate`);
-      return sbResponse({ data: res?.data?.data || { message: 'Cancelled' } });
-    } catch { return sbResponse({ data: { message: 'Cancelled' } }); }
+    const res = await http.post(`/boosts/${promotionId}/deactivate`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to cancel promotion', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Cancelled' } });
   },
 };
 
@@ -1717,54 +1089,52 @@ export const promotionsApi = {
 // ==============================
 export const walletApi = {
   getBalance: async () => {
-    try {
-      const res = await http.get('/wallet/balance');
-      if (res?.data?.data?.balance !== undefined) return sbResponse({ data: res.data.data });
-      if (res?.data?.balance !== undefined) return sbResponse({ data: res.data });
-    } catch {}
-    return sbResponse({ data: { balance: 0, currency: 'NGN' } });
+    const res = await http.get('/wallet/balance');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load wallet balance', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { balance: 0, currency: 'NGN' } });
   },
   getTransactions: async () => {
-    try {
-      const res = await http.get('/wallet/transactions');
-      const txns = res?.data?.data || res?.data || [];
-      if (Array.isArray(txns) && txns.length > 0) return sbResponse({ data: txns });
-    } catch {}
-    return sbResponse({ data: [] });
+    const res = await http.get('/wallet/transactions');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load wallet transactions', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || [], meta: res?.data?.meta || null });
   },
   fundWallet: async (amount: number, method: string) => {
-    try {
-      const res = await http.post('/wallet/fund', { amount, method });
-      return sbResponse({ data: res?.data?.data || { message: 'Funding initiated', reference: `REF-${Date.now()}` } });
-    } catch (err: any) {
-      console.error('[Wallet] fundWallet failed:', err?.response?.data || err?.message || err);
-      throw err;
+    const res = await http.post('/wallet/fund', { amount, method });
+    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
+      const message = res?.data?.error || res?.data?.message || 'Failed to initiate funding';
+      throw new Error(message);
     }
+    return sbResponse({ data: res?.data?.data || res?.data });
   },
   verifyPayment: async (reference: string) => {
-    try {
-      const res = await http.post('/wallet/verify', { reference });
-      return sbResponse({ data: res?.data?.data || { message: 'Payment verified' } });
-    } catch (err: any) {
-      console.error('[Wallet] verifyPayment failed:', err?.response?.data || err?.message || err);
-      throw err;
+    const res = await http.post('/wallet/verify', { reference });
+    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
+      const message = res?.data?.error || res?.data?.message || 'Failed to verify payment';
+      throw new Error(message);
     }
+    return sbResponse({ data: res?.data?.data || res?.data });
   },
   checkBalance: async (amount: number) => {
-    try {
-      const res = await http.post('/wallet/check-balance', { amount });
-      const sufficient = res?.data?.data?.sufficient ?? res?.data?.sufficient ?? true;
-      return sbResponse({ data: { sufficient } });
-    } catch { return sbResponse({ data: { sufficient: true } }); }
+    const res = await http.post('/wallet/check-balance', { amount });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to check balance', status: res?.status });
+    }
+    const sufficient = res?.data?.data?.sufficient ?? res?.data?.sufficient;
+    return sbResponse({ data: { sufficient: Boolean(sufficient) } });
   },
   uploadBankProof: async (reference: string, proof: File) => {
-    try {
-      const formData = new FormData();
-      formData.append('reference', reference);
-      formData.append('proof', proof);
-      const res = await http.post('/wallet/bank-transfer-proof', formData);
-      return sbResponse({ data: res?.data?.data || { message: 'Proof uploaded' } });
-    } catch { return sbResponse({ data: { message: 'Proof uploaded' } }); }
+    const formData = new FormData();
+    formData.append('reference', reference);
+    formData.append('proof', proof);
+    const res = await http.post('/wallet/bank-transfer-proof', formData);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to upload proof', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data });
   },
 };
 
@@ -1844,89 +1214,96 @@ export const imageUploadApi = {
 // ==============================
 export const growthApi = {
   getBoostPrices: async () => {
-    try {
-      const res = await http.get('/ads/boost-prices');
-      return sbResponse({ data: res?.data?.data || [] });
-    } catch { return sbResponse({ data: [] }); }
+    const res = await http.get('/ads/boost-prices');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load boost prices', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [] });
   },
   myBoosts: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbResponse({ data: [] });
-    try {
-      const res = await http.get('/my-boosts');
-      const data = res?.data?.data || res?.data || [];
-      if (Array.isArray(data)) return sbResponse({ data });
-    } catch {}
-    const { data, error } = await supabase.from('boosted_listings').select('*, boost_plans(*)').eq('user_id', userId).limit(50);
-    return error ? sbError(error) : sbResponse({ data: data || [] });
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/my-boosts');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load boosts', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || [] });
   },
   boostAd: async (adId: string | number, data: any) => {
-    try {
-      const res = await http.post(`/ads/${adId}/boost`, data);
-      return sbResponse({ data: res?.data?.data || { message: 'Boosted' } });
-    } catch { return sbResponse({ data: { message: 'Boosted' } }); }
+    const res = await http.post(`/ads/${adId}/boost`, data);
+    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to boost ad', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data });
   },
   postSubmissionBoost: async (adId: string | number, data: any) => {
-    try {
-      const res = await http.post(`/ads/${adId}/post-submission-boost`, data);
-      return sbResponse({ data: res?.data?.data || { message: 'Boosted' } });
-    } catch { return sbResponse({ data: { message: 'Boosted' } }); }
+    const res = await http.post(`/ads/${adId}/post-submission-boost`, data);
+    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to boost ad', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data });
   },
   getBoostStatus: async (adId: string | number) => {
-    try {
-      const res = await http.get(`/ads/${adId}/boost-status`);
-      return sbResponse({ data: res?.data?.data || { is_boosted: false } });
-    } catch { return sbResponse({ data: { is_boosted: false } }); }
+    const res = await http.get(`/ads/${adId}/boost-status`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load boost status', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || { is_boosted: false } });
   },
   saveAd: async (adId: number) => {
-    try {
-      const res = await http.post(`/ads/${adId}/save`);
-      if (res?.data) return sbResponse({ data: { message: 'Saved' } });
-    } catch {}
-    return favoritesApi.add(adId);
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.post(`/ads/${adId}/save`);
+    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
+      return sbError({ message: res?.data?.error || 'Failed to save ad', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Saved' } });
   },
   unsaveAd: async (adId: number) => {
-    try {
-      const res = await http.delete(`/ads/${adId}/unsave`);
-      if (res?.data) return sbResponse({ data: { message: 'Unsaved' } });
-    } catch {}
-    return favoritesApi.remove(adId);
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.delete(`/ads/${adId}/unsave`);
+    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
+      return sbError({ message: res?.data?.error || 'Failed to unsave ad', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Unsaved' } });
   },
   checkSavedStatus: async (adId: number) => {
-    try {
-      const res = await http.get(`/ads/${adId}/saved-check`);
-      const is_favorited = res?.data?.data?.is_favorited ?? res?.data?.is_favorited ?? false;
-      if (is_favorited !== undefined) return sbResponse({ data: { is_favorited } });
-    } catch {}
-    return favoritesApi.check(adId);
+    if (!getUserId()) return sbResponse({ data: { is_favorited: false, is_saved: false } });
+    const res = await http.get(`/ads/${adId}/saved-check`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to check saved status', status: res?.status });
+    }
+    const is_saved = Boolean(res?.data?.data?.is_saved ?? res?.data?.is_saved);
+    return sbResponse({ data: { is_saved, is_favorited: Boolean(res?.data?.data?.is_favorited ?? is_saved) } });
   },
   getSavedAds: async (_params?: any) => {
-    try {
-      const res = await http.get('/user/saved-ads');
-      const data = res?.data?.data || res?.data || [];
-      if (Array.isArray(data)) return sbResponse({ data: normalizeAds(data) });
-    } catch {}
-    return favoritesApi.getAll();
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/user/saved-ads');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load saved ads', status: res?.status });
+    }
+    return sbResponse({ data: normalizeAds(res?.data?.data || res?.data || []) });
   },
   getRecentlyViewed: async (_params?: any) => {
-    try {
-      const res = await http.get('/user/recently-viewed');
-      const data = res?.data?.data || res?.data || [];
-      if (Array.isArray(data)) return sbResponse({ data: normalizeAds(data) });
-    } catch { return sbResponse({ data: [] }); }
+    if (!getUserId()) return sbResponse({ data: [] });
+    const res = await http.get('/user/recently-viewed');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load recently viewed', status: res?.status });
+    }
+    return sbResponse({ data: normalizeAds(res?.data?.data || res?.data || []) });
   },
   getShareLink: async (adId: number) => {
-    try {
-      const res = await http.get(`/ads/${adId}/share-link`);
-      return sbResponse({ data: res?.data?.data || { url: '' } });
-    } catch { return sbResponse({ data: { url: '' } }); }
+    const res = await http.get(`/ads/${adId}/share-link`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load share link', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || { url: '' } });
   },
   clearRecentlyViewed: async () => {
-    try {
-      const res = await http.delete('/user/recently-viewed');
-      if (res?.data) return sbResponse({ data: { message: 'Cleared' } });
-    } catch {}
-    return sbResponse({ data: { message: 'Cleared' } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.delete('/user/recently-viewed');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to clear recently viewed', status: res?.status });
+    }
+    return sbResponse({ data: res?.data || { message: 'Cleared' } });
   },
 };
 
@@ -1935,23 +1312,26 @@ export const growthApi = {
 // ==============================
 export const paymentApi = {
   verifyPayment: async (reference: string) => {
-    try {
-      const res = await http.post('/payments/verify', { reference });
-      return sbResponse({ data: res?.data?.data || { message: 'Verified' } });
-    } catch { return sbResponse({ data: { message: 'Verified' } }); }
+    const res = await http.post('/payments/verify', { reference });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to verify payment', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Verified' } });
   },
   getPaystackPublicKey: async () => sbResponse({ data: { public_key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || '' } }),
   getPendingPayments: async () => {
-    try {
-      const res = await http.get('/payments/pending');
-      return sbResponse({ data: res?.data?.data || [] });
-    } catch { return sbResponse({ data: [] }); }
+    const res = await http.get('/payments/pending');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load pending payments', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || [] });
   },
   cancelPayment: async (id: number) => {
-    try {
-      const res = await http.post(`/payments/${id}/cancel`);
-      return sbResponse({ data: res?.data?.data || { message: 'Cancelled' } });
-    } catch { return sbResponse({ data: { message: 'Cancelled' } }); }
+    const res = await http.post(`/payments/${id}/cancel`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to cancel payment', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Cancelled' } });
   },
 };
 
@@ -1991,82 +1371,65 @@ export const adminBankTransfersApi = {
 // ==============================
 export const storeApi = {
   getMyStore: async () => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.get('/my-store');
-      const data = res?.data?.data || res?.data;
-      if (data) return sbResponse({ data });
-    } catch {}
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
-    return error ? sbError(error) : sbResponse({ data: { ...data, name: data?.full_name || data?.username } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.get('/my-store');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load store', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data });
   },
   getBySlug: async (slug: string) => {
-    try {
-      const res = await http.get(`/stores/${slug}`);
-      return sbResponse({ data: res?.data?.data || res?.data || null });
-    } catch { return sbResponse({ data: null }); }
+    const res = await http.get(`/stores/${encodeURIComponent(slug)}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Store not found', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || null });
   },
   getByUser: async (userId: number) => {
-    try {
-      const res = await http.get(`/stores/by-user/${userId}`);
-      const data = res?.data?.data || res?.data;
-      if (data) return sbResponse({ data });
-    } catch {}
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', String(userId)).single();
-    return error ? sbError(error) : sbResponse({ data });
+    const res = await http.get(`/stores/by-user/${encodeURIComponent(String(userId))}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Store not found', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data });
   },
   create: async (formData: FormData) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const res = await http.post('/stores', formData);
-      if (res?.data) return sbResponse({ data: res?.data?.data || { message: 'Created' } });
-    } catch {}
-    const updates: any = {};
-    for (const [k, v] of Array.from(formData.entries())) updates[k] = v;
-    const { data, error } = await supabase.from('profiles').update(updates).eq('id', userId).select().single();
-    return error ? sbError(error) : sbResponse({ data });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const res = await http.post('/stores', formData);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to create store', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Created' } });
   },
   update: async (formData: FormData) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      formData.append('_method', 'PUT');
-      const res = await http.post('/stores/update', formData);
-      if (res?.data) return sbResponse({ data: res?.data?.data || { message: 'Updated' } });
-    } catch {}
-    return storeApi.create(formData);
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    formData.append('_method', 'PUT');
+    const res = await http.post('/stores/update', formData);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to update store', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Updated' } });
   },
   uploadLogo: async (file: File) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const formData = new FormData();
-      formData.append('logo', file);
-      const res = await http.post('/stores/upload-logo', formData);
-      const url = res?.data?.data?.url || res?.data?.url;
-      if (url) return sbResponse({ data: { url } });
-    } catch {}
-    const path = `stores/${userId}/logo_${Date.now()}`;
-    await supabase.storage.from('store-assets').upload(path, file);
-    const { data: { publicUrl } } = supabase.storage.from('store-assets').getPublicUrl(path);
-    return sbResponse({ data: { url: publicUrl } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const formData = new FormData();
+    formData.append('logo', file);
+    const res = await http.post('/stores/upload-logo', formData);
+    const url = res?.data?.data?.url || res?.data?.url;
+    if (res?.status < 200 || res?.status >= 300 || !url) {
+      return sbError({ message: res?.data?.error || 'Failed to upload store logo', status: res?.status });
+    }
+    return sbResponse({ data: { url } });
   },
   uploadBanner: async (file: File) => {
-    const userId = await ensureUserId();
-    if (!userId) return sbError({ message: 'Not authenticated' });
-    try {
-      const formData = new FormData();
-      formData.append('banner', file);
-      const res = await http.post('/stores/upload-banner', formData);
-      const url = res?.data?.data?.url || res?.data?.url;
-      if (url) return sbResponse({ data: { url } });
-    } catch {}
-    const path = `stores/${userId}/banner_${Date.now()}`;
-    await supabase.storage.from('store-assets').upload(path, file);
-    const { data: { publicUrl } } = supabase.storage.from('store-assets').getPublicUrl(path);
-    return sbResponse({ data: { url: publicUrl } });
+    if (!getUserId()) return sbError({ message: 'Not authenticated' });
+    const formData = new FormData();
+    formData.append('banner', file);
+    const res = await http.post('/stores/upload-banner', formData);
+    const url = res?.data?.data?.url || res?.data?.url;
+    if (res?.status < 200 || res?.status >= 300 || !url) {
+      return sbError({ message: res?.data?.error || 'Failed to upload store banner', status: res?.status });
+    }
+    return sbResponse({ data: { url } });
   },
   follow: async (storeId: number) => {
     const res = await http.post(`/stores/${storeId}/follow`);
@@ -2119,28 +1482,32 @@ export const storeApi = {
 // ==============================
 export const emailVerificationApi = {
   send: async (email: string) => {
-    try {
-      const res = await http.post('/email-verification/send', { email });
-      return sbResponse({ data: res?.data?.data || { message: 'Email sent' } });
-    } catch { return sbResponse({ data: { message: 'Email sent' } }); }
+    const res = await http.post('/email-verification/send', { email });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to send verification email', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Email sent' } });
   },
   verify: async (token: string) => {
-    try {
-      const res = await http.post('/email-verification/verify', { token });
-      return sbResponse({ data: res?.data?.data || { message: 'Verified' } });
-    } catch { return sbResponse({ data: { message: 'Verified' } }); }
+    const res = await http.post('/email-verification/verify', { token });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to verify email', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Verified' } });
   },
   resend: async () => {
-    try {
-      const res = await http.post('/email-verification/resend');
-      return sbResponse({ data: res?.data?.data || { message: 'Resent' } });
-    } catch { return sbResponse({ data: { message: 'Resent' } }); }
+    const res = await http.post('/email-verification/resend');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to resend verification email', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Resent' } });
   },
   status: async () => {
-    try {
-      const res = await http.get('/email-verification/status');
-      return sbResponse({ data: res?.data?.data || { verified: true } });
-    } catch { return sbResponse({ data: { verified: true } }); }
+    const res = await http.get('/email-verification/status');
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to load email verification status', status: res?.status });
+    }
+    return sbResponse({ data: res?.data?.data || res?.data || { verified: false } });
   },
 };
 
@@ -2263,40 +1630,23 @@ export const adminStoreApi = {
 // ==============================
 const STEALTH_PREFIX = '/secure-control-9ja';
 
-function getAdminToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const stored = localStorage.getItem('admin-auth-storage');
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      return parsed?.state?.token || null;
-    }
-  } catch {}
-  const token = localStorage.getItem('admin_token');
-  if (token) return token;
-  return null;
-}
-
-function getAdminHeaders(): Record<string, string> {
-  const token = getAdminToken();
-  const headers: Record<string, string> = { 'Accept': 'application/json' };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  return headers;
-}
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
-
 async function adminFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const url = `${API_BASE}${path}`;
-  const res = await fetch(url, {
-    ...options,
-    headers: { ...getAdminHeaders(), ...(options.headers || {}) },
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Admin API ${res.status}: ${body}`);
+  const method = ((options.method || 'GET').toUpperCase()) as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  let body: any;
+  if (options.body instanceof FormData) {
+    body = options.body;
+  } else if (typeof options.body === 'string') {
+    try { body = JSON.parse(options.body); } catch { body = options.body; }
   }
-  return res.json();
+  const res = await http.request<T>(method, path, body, {
+    admin: true,
+    headers: (options.headers as Record<string, string>) || undefined,
+  });
+  if (res.status < 200 || res.status >= 300) {
+    const detail = typeof res.data === 'string' ? res.data : JSON.stringify(res.data || '');
+    throw new Error(`Admin API ${res.status}: ${res.statusText}${detail ? ' ' + detail : ''}`);
+  }
+  return res.data;
 }
 
 async function adminPost(path: string, body?: any): Promise<any> {
@@ -2420,16 +1770,15 @@ export const adminApi = {
   },
 
   getAds: async (params?: any) => {
-    try {
-      const res = await http.get(`${STEALTH_PREFIX}/ads`, { params: params as any });
-      const responseData = res?.data || { data: [], meta: null };
-      return sbResponse({
-        data: normalizeAds(responseData.data || []),
-        meta: responseData.meta || buildMeta(0, params?.page || 1, params?.per_page || 20),
-      });
-    } catch (e: any) {
-      return sbError(e);
+    const res = await http.get(`/${STEALTH_PREFIX}/ads`, { params: params as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load ads', status: res?.status });
     }
+    const responseData = res?.data || { data: [], meta: null };
+    return sbResponse({
+      data: normalizeAds(responseData.data || []),
+      meta: responseData.meta || buildMeta(0, params?.page || 1, params?.per_page || 20),
+    });
   },
   getPublicAds: async (params?: any) => {
     try {
@@ -2713,73 +2062,26 @@ export const adminApi = {
   },
 
   getSettings: async () => {
-    let lastError: any;
-    try {
-      const res = await fetch('/api/admin/settings');
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.data) return sbResponse({ data: json.data });
-      }
-      lastError = new Error(`HTTP ${res.status}`);
-    } catch (e) { lastError = e; }
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/settings`);
-      if (res?.data) return sbResponse({ data: res.data });
-      lastError = new Error('Backend returned no data');
-    } catch (e: any) { lastError = e; }
-    console.error('[Settings API] All getSettings attempts failed:', lastError);
-    return sbResponse({ data: { auto_approval_enabled: false, approval_duration_minutes: 2, max_images_per_ad: 10, ad_expiration_days: 30 } });
+      return sbResponse({ data: res?.data || res || {} });
+    } catch (e: any) { return sbError(e); }
   },
   updateSettings: async (data: any) => {
-    let lastError: any;
-    try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.data) return sbResponse({ data: json.data });
-      }
-      lastError = new Error(`HTTP ${res.status}`);
-    } catch (e) { lastError = e; }
-    try {
-      const res: any = await adminPut(`/${STEALTH_PREFIX}/settings`, data);
-      if (res?.data) return sbResponse({ data: res.data });
-      lastError = new Error('Backend returned no data');
-    } catch (e: any) { lastError = e; }
-    throw lastError || new Error('Failed to update settings');
+    const res: any = await adminPut(`/${STEALTH_PREFIX}/settings`, data);
+    return sbResponse({ data: res?.data || res || { message: 'Updated' } });
   },
 
   getWatermarkSettings: async () => {
     try {
-      const res = await fetch('/api/admin/watermark');
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.data) return sbResponse(json.data);
-      }
-    } catch {}
-    try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/watermark`);
-      return sbResponse(res?.data?.data || res?.data || {});
+      return sbResponse(res?.data?.data || res?.data || res || {});
     } catch (e: any) { return sbError(e); }
   },
   updateWatermarkSettings: async (data: any) => {
     try {
-      const res = await fetch('/api/admin/watermark', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        return sbResponse(json?.data || { message: 'Updated' });
-      }
-    } catch {}
-    try {
       const res: any = await adminPut(`/${STEALTH_PREFIX}/watermark`, data);
-      return sbResponse(res?.data?.data || res?.data || { message: 'Updated' });
+      return sbResponse(res?.data?.data || res?.data || res || { message: 'Updated' });
     } catch (e: any) { return sbError(e); }
   },
   regenerateWatermarks: async () => {
@@ -2792,15 +2094,6 @@ export const adminApi = {
   },
 
   uploadWatermarkLogo: async (file: File) => {
-    try {
-      const formData = new FormData();
-      formData.append('logo', file);
-      const res = await fetch('/api/admin/watermark', { method: 'POST', body: formData });
-      if (res.ok) {
-        const json = await res.json();
-        return sbResponse({ data: json?.data || {} });
-      }
-    } catch {}
     try {
       const formData = new FormData();
       formData.append('logo', file);
@@ -2901,7 +2194,7 @@ export const adminApi = {
   getReviewSummary: async (adId: number) => reviewsApi.getAdReviewSummary(adId),
   getLatestReviews: async (adId: number) => reviewsApi.getAdLatestReviews(adId),
   getReviews: async (adId: number, _params?: any) => reviewsApi.getAdReviews(adId),
-  createReview: async (adId: number, data: any) => reviewsApi.create({ ...data, user_id: 0, ad_id: adId }),
+  createReview: async (adId: number, data: any) => reviewsApi.create({ ...data, ad_id: adId }),
   updateReview: async (id: number, data: any) => sellerReviewsApi.updateReview(id, data),
   deleteReview: async (id: number) => sellerReviewsApi.deleteReview(id),
   markReviewHelpful: async (id: number) => sellerReviewsApi.markHelpful(id),
@@ -2913,7 +2206,7 @@ export const adminApi = {
 // ==============================
 
 export function getApiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+  return process.env.NEXT_PUBLIC_API_URL || '';
 }
 
 class HttpClient {

@@ -17,7 +17,7 @@ function VerifyPageContent() {
   const fromLogin = searchParams.get('from_login') === 'true';
   
   const [email, setEmail] = useState(emailFromParams);
-  const [otpDigits, setOtpDigits] = useState(['', '', '', '']);
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [isLoading, setIsLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [timer, setTimer] = useState<number | null>(null);
@@ -50,15 +50,15 @@ function VerifyPageContent() {
 
   const handleOtpChange = (index: number, value: string) => {
     if (value.length > 1) {
-      const digits = value.replace(/\D/g, '').slice(0, 4).split('');
+      const digits = value.replace(/\D/g, '').slice(0, 6).split('');
       const newDigits = [...otpDigits];
       digits.forEach((digit, i) => {
-        if (index + i < 4) {
+        if (index + i < 6) {
           newDigits[index + i] = digit;
         }
       });
       setOtpDigits(newDigits);
-      const nextIndex = Math.min(index + digits.length, 3);
+      const nextIndex = Math.min(index + digits.length, 5);
       const input = document.getElementById(`otp-${nextIndex}`);
       if (input) input.focus();
       return;
@@ -70,7 +70,7 @@ function VerifyPageContent() {
     newDigits[index] = value;
     setOtpDigits(newDigits);
 
-    if (value && index < 3) {
+    if (value && index < 5) {
       const nextInput = document.getElementById(`otp-${index + 1}`);
       if (nextInput) nextInput.focus();
     }
@@ -112,7 +112,7 @@ function VerifyPageContent() {
 
       if (!response.ok) {
         setError(data.message || 'Verification failed');
-        setOtpDigits(['', '', '', '']);
+        setOtpDigits(['', '', '', '', '', '']);
         const firstInput = document.getElementById('otp-0');
         if (firstInput) firstInput.focus();
         return;
@@ -263,7 +263,7 @@ function VerifyPageContent() {
             </div>
             <h1 className="text-2xl font-bold text-dark mb-2">Verify Your Email</h1>
             <p className="text-gray-500">
-              Enter the 4-digit code sent to<br />
+              Enter the 6-digit code sent to<br />
               <span className="font-medium text-dark">{email || 'your email'}</span>
             </p>
           </div>
@@ -294,7 +294,7 @@ function VerifyPageContent() {
 
           <button
             onClick={handleVerify}
-            disabled={isLoading || otpDigits.join('').length !== 4}
+            disabled={isLoading || otpDigits.join('').length !== 6}
             className="w-full py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {isLoading ? (

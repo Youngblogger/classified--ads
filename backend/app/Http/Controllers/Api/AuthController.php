@@ -441,17 +441,19 @@ class AuthController extends Controller
                         'email' => $email,
                         'password' => Hash::make(bin2hex(random_bytes(16))),
                         'google_avatar' => $googleAvatar,
-                        'google_id' => $googleId,
                         'email_verified_at' => now(),
+                        'verified' => true,
                     ]);
                 } else {
-                    // Update Google avatar if changed
                     $updateData = [];
                     if ($googleAvatar && $user->google_avatar !== $googleAvatar) {
                         $updateData['google_avatar'] = $googleAvatar;
                     }
-                    if ($googleId && !$user->google_id) {
-                        $updateData['google_id'] = $googleId;
+                    if (!$user->email_verified_at) {
+                        $updateData['email_verified_at'] = now();
+                    }
+                    if (!$user->verified) {
+                        $updateData['verified'] = true;
                     }
                     if (!empty($updateData)) {
                         $user->update($updateData);
@@ -459,18 +461,10 @@ class AuthController extends Controller
                 }
 
                 $token = $user->createToken('google_token')->plainTextToken;
+                $user->refresh();
 
                 return response()->json([
-                    'user' => [
-                        'id' => $user->id,
-                        'name' => $user->name,
-                        'email' => $user->email,
-                        'phone' => $user->phone,
-                        'google_avatar' => $user->google_avatar,
-                        'avatar' => $user->avatar,
-                        'full_avatar_url' => $user->full_avatar_url,
-                        'verified' => $user->verified,
-                    ],
+                    'user' => $user,
                     'token' => $token,
                 ]);
 
@@ -530,7 +524,10 @@ class AuthController extends Controller
             ]);
 
             $tokenData = json_decode($response->getBody()->getContents(), true);
-            $accessToken = $tokenData['access_token'];
+            $accessToken = $tokenData['access_token'] ?? null;
+            if (!$accessToken) {
+                return response()->json(['message' => 'Failed to obtain Google access token'], 401);
+            }
 
             // Get user info from Google
             $userResponse = $client->get('https://www.googleapis.com/oauth2/v2/userinfo', [
@@ -540,36 +537,45 @@ class AuthController extends Controller
             ]);
 
             $googleUser = json_decode($userResponse->getBody()->getContents(), true);
+            $email = $googleUser['email'] ?? null;
+            if (!$email) {
+                return response()->json(['message' => 'Google account email is required'], 422);
+            }
 
             // Find or create user
-            $user = User::where('email', $googleUser['email'])->first();
+            $user = User::where('email', $email)->first();
             $googleAvatar = $googleUser['picture'] ?? null;
 
             if (!$user) {
                 $user = User::create([
                     'name' => $googleUser['name'] ?? 'Google User',
-                    'email' => $googleUser['email'],
+                    'email' => $email,
                     'password' => Hash::make(bin2hex(random_bytes(16))),
                     'google_avatar' => $googleAvatar,
+                    'email_verified_at' => now(),
+                    'verified' => true,
                 ]);
             } else {
-                // Update Google avatar if changed
+                $updateData = [];
                 if ($googleAvatar && $user->google_avatar !== $googleAvatar) {
-                    $user->update(['google_avatar' => $googleAvatar]);
+                    $updateData['google_avatar'] = $googleAvatar;
+                }
+                if (!$user->email_verified_at) {
+                    $updateData['email_verified_at'] = now();
+                }
+                if (!$user->verified) {
+                    $updateData['verified'] = true;
+                }
+                if (!empty($updateData)) {
+                    $user->update($updateData);
                 }
             }
 
             $token = $user->createToken('google_token')->plainTextToken;
+            $user->refresh();
 
             return response()->json([
-                'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'google_avatar' => $user->google_avatar,
-                    'avatar' => $user->avatar,
-                    'avatar_url' => $user->avatar,
-                ],
+                'user' => $user,
                 'token' => $token,
             ]);
 

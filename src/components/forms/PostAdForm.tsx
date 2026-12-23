@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { Upload, X, Image as ImageIcon, MapPin, Tag, FileText, Check, ChevronRight, ChevronLeft, GripVertical, Loader2, Phone, ArrowLeft, ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { adsApi } from '@/lib/api';
-import { supabase } from '@/lib/supabase';
 import { mutate } from 'swr';
 import { useQueryClient } from '@tanstack/react-query';
 import { adKeys } from '@/lib/query-keys';
@@ -625,16 +624,13 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
     if (isSubmitting) return;
     if (!canSubmit) { toast.error('Please fill in all required fields and wait for image uploads'); return; }
 
-    // Step 1 — Verify Supabase session before any processing
+    // Step 1 - Verify Laravel-authenticated local session before any processing
     if (!requireAuth('/post-ad')) return;
-    const { data: { user: sessionUser } } = await supabase.auth.getUser();
-    if (!sessionUser?.id) {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user?.id) {
-        toast.error('Please login to post an ad.');
-        requireAuth('/post-ad');
-        return;
-      }
+    const localUserId = useAuthStore.getState().user?.id;
+    if (!localUserId) {
+      toast.error('Please login to post an ad.');
+      requireAuth('/post-ad');
+      return;
     }
 
     // Step 2 — Validate all files are actual File/Blob objects

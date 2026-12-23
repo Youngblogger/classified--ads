@@ -59,31 +59,32 @@ export default function RegisterModal() {
       }
       const displayName = email ? email.split('@')[0] : 'User';
       const result = await authApi.registerLaravel(displayName, email || '', password, pendingPhone || undefined);
-      const regData = result?.data?.data;
+      const regData: any = result?.data?.data;
 
-      if (regData?.user && regData?.session) {
+      if (regData?.requires_verification) {
+        const pendingEmail = regData?.email || email;
+        setPendingPhone(pendingEmail);
+        setShowOtpModal(true);
+        toast.success(regData?.message || 'Verification code sent to your email.');
+        return;
+      }
+
+      if (regData?.user && (regData?.session || regData?.token)) {
+        const token = regData?.session?.access_token || regData?.token;
         useAuthStore.getState().login(
           {
-            id: regData.user.id,
-            email: regData.user.email,
-            name: regData.user.user_metadata?.full_name || regData.user.email?.split('@')[0] || 'User',
-            avatar_url: regData.user.user_metadata?.avatar_url || null,
+            ...(regData.user as any),
+            name: regData.user.name || regData.user.email?.split('@')[0] || 'User',
           } as any,
-          regData.session.access_token,
+          token,
         );
-        if (regData.autoLogin) {
-          toast.success('Account found — logging you in...');
-        } else {
-          toast.success('Account created successfully!');
-        }
+        toast.success(regData?.message || 'Account created successfully!');
         closeAllModals();
         resetForm();
-      } else if (regData?.user && !regData?.session) {
-        toast.success(regData.autoLogin ? 'Account found — logging you in...' : 'Account created! Check your email to verify.');
+      } else if (regData?.user && !regData?.session && !regData?.token) {
+        toast.success('Account created! Please verify your email.');
         closeAllModals();
         resetForm();
-      } else if (regData?.autoLogin === false && (regData as any)?.message) {
-        setError((regData as any).message);
       } else {
         throw new Error('Registration failed. Please try again.');
       }
@@ -95,8 +96,11 @@ export default function RegisterModal() {
     }
   };
 
-  const handleOtpVerified = (_data?: { token: string; user: any }) => {
-    toast.success('Account created successfully!');
+  const handleOtpVerified = (data?: { token: string; user: any }) => {
+    if (data?.token && data?.user) {
+      useAuthStore.getState().login(data.user as any, data.token);
+    }
+    toast.success('Account verified successfully!');
     setShowOtpModal(false);
     closeAllModals();
     resetForm();

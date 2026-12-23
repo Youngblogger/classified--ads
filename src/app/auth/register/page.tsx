@@ -112,7 +112,7 @@ export default function RegisterPage() {
     email: '',
     otp: '',
   });
-  const [otpDigits, setOtpDigits] = useState(['', '', '', '']);
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [timer, setTimer] = useState<number | null>(null);
   const otpInputRefs = useState<HTMLInputElement[]>([]);
@@ -244,7 +244,7 @@ export default function RegisterPage() {
         while (digits.length < 4) digits.push('');
         setOtpDigits(digits);
       } else {
-        setOtpDigits(['', '', '', '']);
+        setOtpDigits(['', '', '', '', '', '']);
       }
       
       setStep('verify');
@@ -285,12 +285,12 @@ export default function RegisterPage() {
       const digits = value.replace(/\D/g, '').slice(0, 4).split('');
       const newDigits = [...otpDigits];
       digits.forEach((digit, i) => {
-        if (index + i < 4) {
+        if (index + i < 6) {
           newDigits[index + i] = digit;
         }
       });
       setOtpDigits(newDigits);
-      const nextIndex = Math.min(index + digits.length, 3);
+      const nextIndex = Math.min(index + digits.length, 5);
       const input = document.getElementById(`otp-${nextIndex}`);
       if (input) input.focus();
       return;
@@ -320,8 +320,8 @@ export default function RegisterPage() {
   
   const handleVerify = async () => {
     const otp = otpDigits.join('');
-    if (otp.length !== 4) {
-      toast.error('Please enter all 4 digits');
+    if (otp.length !== 6) {
+      toast.error('Please enter all 6 digits');
       return;
     }
     
@@ -346,7 +346,7 @@ export default function RegisterPage() {
         toast.error(data.message || 'Verification failed');
         
         // Clear OTP on error
-        setOtpDigits(['', '', '', '']);
+        setOtpDigits(['', '', '', '', '', '']);
         const firstInput = document.getElementById('otp-0');
         if (firstInput) firstInput.focus();
         return;
@@ -615,7 +615,7 @@ export default function RegisterPage() {
                 </div>
                 <h1 className="text-2xl font-bold text-dark mb-2">Verify Your Email</h1>
                 <p className="text-gray-500">
-                  We&apos;ve sent a 4-digit code to<br />
+                  We&apos;ve sent a 6-digit code to<br />
                   <span className="font-medium text-dark">{otpData.email}</span>
                 </p>
               </div>
@@ -639,7 +639,7 @@ export default function RegisterPage() {
 
               <button
                 onClick={handleVerify}
-                disabled={isLoading || otpDigits.join('').length !== 4}
+                disabled={isLoading || otpDigits.join('').length !== 6}
                 className="w-full py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
               >
                 {isLoading ? 'Verifying...' : 'Verify Email'}

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@/lib/store';
 import { http } from '@/lib/http-client';
-import { supabase } from '@/lib/supabase';
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '190991791068-p65o95kslmp106ohlbdafsdthg702tn3.apps.googleusercontent.com';
 
@@ -87,21 +86,14 @@ export default function GoogleOneTap() {
 
       const handleCredential = async (response: { credential: string }) => {
         try {
-          await supabase.auth.signInWithIdToken({
-            provider: 'google',
-            token: response.credential,
-          });
-
           const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
           const res = await http.post(`${apiUrl}/auth/google`, { credential: response.credential });
 
-          if (res.status !== 200) throw new Error(res.data?.message || 'Google login failed');
+          if (res.status !== 200 || !res.data?.token || !res.data?.user) {
+            throw new Error((res.data as any)?.message || 'Google login failed');
+          }
 
-          // Populate supabase_user_id so listing creation etc. can use it
-          // instead of the Laravel integer ID stored in res.data.user.id
-          const supabaseUserId = (await supabase.auth.getUser().then(r => r.data?.user?.id).catch(() => null));
-          const user = { ...res.data.user, supabase_user_id: supabaseUserId || undefined };
-          login(user, res.data.token);
+          login(res.data.user, res.data.token);
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : 'Google login failed';
           console.error('Google One Tap error:', msg);
