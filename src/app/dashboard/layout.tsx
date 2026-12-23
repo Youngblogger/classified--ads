@@ -5,7 +5,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore, useUIStore } from '@/lib/store';
-import { supabase } from '@/lib/supabase';
 import { useAuthContext } from '@/components/providers/AuthProvider';
 import { saveRedirectPath } from '@/lib/require-auth';
 import ResponsiveHeader from '@/components/home/ResponsiveHeader';
@@ -155,8 +154,6 @@ export default function DashboardLayout({
       });
     } catch (error) {
     }
-    
-    await supabase.auth.signOut();
     logout();
     useAuthStore.persist.clearStorage();
     
@@ -177,6 +174,15 @@ export default function DashboardLayout({
           <div className="w-8 h-8 border-2 border-primary-600 border-t-transparent rounded-full animate-spin" />
           <p className="text-sm text-gray-500">Loading your account...</p>
         </div>
+      </div>
+    );
+  }
+
+  const isAuthenticated = authState === 'authenticated' || (!!authUser && !!token);
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <p className="text-sm text-gray-500">Please sign in to access your dashboard.</p>
       </div>
     );
   }

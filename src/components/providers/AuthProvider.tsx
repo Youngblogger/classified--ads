@@ -113,7 +113,11 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
           finishInit('guest');
         }
       } catch {
-        if (mountedRef.current && !cancelled) finishInit('guest');
+        if (mountedRef.current && !cancelled) {
+          clearLaravelAuthStorage();
+          useAuthStore.setState({ user: null, token: null, isAuthenticated: false, isLoading: false });
+          finishInit('guest');
+        }
       }
     }
 

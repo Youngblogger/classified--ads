@@ -41,26 +41,10 @@ export const useAuthStore = create<AuthStore>()(
       logout: () => {
         if (typeof window !== 'undefined') {
           document.cookie = 'token=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;SameSite=Lax';
-          document.cookie = 'ilist-supabase-auth-token=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;SameSite=Lax';
-          document.cookie = 'sb:token=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;SameSite=Lax';
-          document.cookie = 'sb-refresh-token=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;SameSite=Lax';
-          
+
           localStorage.removeItem('user-auth-storage');
           localStorage.removeItem('authToken');
-          localStorage.removeItem('ilist-supabase-auth');
-          localStorage.removeItem('ilist-supabase-auth-token');
-          localStorage.removeItem('authToken');
-          localStorage.removeItem('ilist-supabase-auth-code-verifier');
-          localStorage.removeItem('supabase.auth.token');
-          // Clear any supabase-related storage keys
-          for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (key && (key.startsWith('sb-') || key.includes('supabase'))) {
-              localStorage.removeItem(key);
-              i--;
-            }
-          }
-          
+
           sessionStorage.clear();
           sessionStorage.setItem('just_logged_out', 'true');
         }
@@ -117,9 +101,8 @@ export const useAuthStore = create<AuthStore>()(
           if (changed) useAuthStore.setState({ user });
         }
 
-        // Token is no longer persisted. Auth is determined by Supabase session.
-        // If the persisted state says authenticated, trust it tentatively and
-        // let AuthProvider validate with Supabase.
+        // Token is stored in localStorage as authToken. Trust the persisted
+        // auth flag tentatively and let AuthProvider validate against Laravel.
         useAuthStore.getState().setHasHydrated(true);
       },
     }
@@ -210,7 +193,7 @@ export const useGlobalStore = create<GlobalStore>()(
   )
 );
 
-// Guard to prevent SIGNED_OUT events from resetting auth during signup/login flows.
+// Guard to prevent auth reset events during signup/login flows.
 // Set to true before calling signUp/signIn and restore after the flow completes.
 let _ignoreSignOut = false;
 export function setIgnoreSignOut(val: boolean) {

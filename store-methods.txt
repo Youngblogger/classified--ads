@@ -1,0 +1,567 @@
+﻿
+> backend\app\Http\Controllers\Api\StoreController.php:52:    public function show($slug)
+  backend\app\Http\Controllers\Api\StoreController.php:53:    {
+  backend\app\Http\Controllers\Api\StoreController.php:54:        $store = Store::where('slug', $slug)->firstOrFail();
+  backend\app\Http\Controllers\Api\StoreController.php:55:
+  backend\app\Http\Controllers\Api\StoreController.php:56:        $ads = Ad::where('store_id', $store->id)
+  backend\app\Http\Controllers\Api\StoreController.php:57:            ->where('status', 'active')
+  backend\app\Http\Controllers\Api\StoreController.php:58:            
+->with(['user:id,name,avatar,google_avatar,facebook_avatar,verified', 'images', 'category', 'location'])
+  backend\app\Http\Controllers\Api\StoreController.php:59:            ->orderBy('created_at', 'desc')
+  backend\app\Http\Controllers\Api\StoreController.php:60:            ->paginate(12);
+  backend\app\Http\Controllers\Api\StoreController.php:61:
+  backend\app\Http\Controllers\Api\StoreController.php:62:        return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:63:            'store' => $store->load(['user', 'location']),
+  backend\app\Http\Controllers\Api\StoreController.php:64:            'ads' => $ads
+  backend\app\Http\Controllers\Api\StoreController.php:65:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:66:    }
+  backend\app\Http\Controllers\Api\StoreController.php:67:
+> backend\app\Http\Controllers\Api\StoreController.php:68:    public function showById($id)
+  backend\app\Http\Controllers\Api\StoreController.php:69:    {
+  backend\app\Http\Controllers\Api\StoreController.php:70:        $store = Store::with(['user', 
+'location'])->findOrFail($id);
+  backend\app\Http\Controllers\Api\StoreController.php:71:
+  backend\app\Http\Controllers\Api\StoreController.php:72:        return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:73:            'success' => true,
+  backend\app\Http\Controllers\Api\StoreController.php:74:            'store' => $store,
+  backend\app\Http\Controllers\Api\StoreController.php:75:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:76:    }
+  backend\app\Http\Controllers\Api\StoreController.php:77:
+> backend\app\Http\Controllers\Api\StoreController.php:78:    public function store(Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:79:    {
+  backend\app\Http\Controllers\Api\StoreController.php:80:        $user = $request->user();
+  backend\app\Http\Controllers\Api\StoreController.php:81:
+  backend\app\Http\Controllers\Api\StoreController.php:82:        if (!$user) {
+  backend\app\Http\Controllers\Api\StoreController.php:83:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:84:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:85:                'message' => 'Unauthenticated. Please login.'
+  backend\app\Http\Controllers\Api\StoreController.php:86:            ], 401);
+  backend\app\Http\Controllers\Api\StoreController.php:87:        }
+  backend\app\Http\Controllers\Api\StoreController.php:88:
+  backend\app\Http\Controllers\Api\StoreController.php:89:        $validator = 
+\Illuminate\Support\Facades\Validator::make($request->all(), [
+  backend\app\Http\Controllers\Api\StoreController.php:90:            'name' => 
+'required|string|max:255|unique:stores,name',
+  backend\app\Http\Controllers\Api\StoreController.php:91:            'description' => 'nullable|string',
+  backend\app\Http\Controllers\Api\StoreController.php:92:            'phone' => 'nullable|string|max:20',
+  backend\app\Http\Controllers\Api\StoreController.php:93:            'email' => 'nullable|email|max:255',
+  backend\app\Http\Controllers\Api\StoreController.php:94:            'address' => 'nullable|string|max:500',
+  backend\app\Http\Controllers\Api\StoreController.php:95:            'website' => 'nullable|url|max:255',
+  backend\app\Http\Controllers\Api\StoreController.php:96:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:97:
+  backend\app\Http\Controllers\Api\StoreController.php:98:        if ($validator->fails()) {
+  backend\app\Http\Controllers\Api\StoreController.php:99:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:100:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:101:                'message' => 'Validation failed',
+  backend\app\Http\Controllers\Api\StoreController.php:102:                'errors' => $validator->errors()
+  backend\app\Http\Controllers\Api\StoreController.php:103:            ], 422);
+  backend\app\Http\Controllers\Api\StoreController.php:104:        }
+  backend\app\Http\Controllers\Api\StoreController.php:105:
+  backend\app\Http\Controllers\Api\StoreController.php:106:        $slug = Str::slug($request->name) . '-' . 
+Str::random(5);
+  backend\app\Http\Controllers\Api\StoreController.php:107:
+  backend\app\Http\Controllers\Api\StoreController.php:108:        $store = Store::create([
+  backend\app\Http\Controllers\Api\StoreController.php:109:            'user_id' => $user->id,
+  backend\app\Http\Controllers\Api\StoreController.php:110:            'name' => $request->name,
+  backend\app\Http\Controllers\Api\StoreController.php:111:            'slug' => $slug,
+  backend\app\Http\Controllers\Api\StoreController.php:112:            'description' => $request->description,
+  backend\app\Http\Controllers\Api\StoreController.php:113:            'phone' => $request->phone,
+  backend\app\Http\Controllers\Api\StoreController.php:114:            'email' => $request->email,
+  backend\app\Http\Controllers\Api\StoreController.php:115:            'address' => $request->address,
+  backend\app\Http\Controllers\Api\StoreController.php:116:            'website' => $request->website,
+  backend\app\Http\Controllers\Api\StoreController.php:117:            'status' => 'active',
+  backend\app\Http\Controllers\Api\StoreController.php:118:        ]);
+> backend\app\Http\Controllers\Api\StoreController.php:134:    public function update(Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:135:    {
+  backend\app\Http\Controllers\Api\StoreController.php:136:        $user = $request->user();
+  backend\app\Http\Controllers\Api\StoreController.php:137:
+  backend\app\Http\Controllers\Api\StoreController.php:138:        if (!$user) {
+  backend\app\Http\Controllers\Api\StoreController.php:139:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:140:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:141:                'message' => 'Unauthenticated. Please 
+login.'
+  backend\app\Http\Controllers\Api\StoreController.php:142:            ], 401);
+  backend\app\Http\Controllers\Api\StoreController.php:143:        }
+  backend\app\Http\Controllers\Api\StoreController.php:144:
+  backend\app\Http\Controllers\Api\StoreController.php:145:        $store = Store::where('user_id', 
+$user->id)->first();
+  backend\app\Http\Controllers\Api\StoreController.php:146:
+  backend\app\Http\Controllers\Api\StoreController.php:147:        if (!$store) {
+  backend\app\Http\Controllers\Api\StoreController.php:148:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:149:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:150:                'message' => 'You do not have a store yet.'
+  backend\app\Http\Controllers\Api\StoreController.php:151:            ], 404);
+  backend\app\Http\Controllers\Api\StoreController.php:152:        }
+  backend\app\Http\Controllers\Api\StoreController.php:153:
+  backend\app\Http\Controllers\Api\StoreController.php:154:        $validator = 
+\Illuminate\Support\Facades\Validator::make($request->all(), [
+  backend\app\Http\Controllers\Api\StoreController.php:155:            'name' => 
+'required|string|max:255|unique:stores,name,' . $store->id,
+  backend\app\Http\Controllers\Api\StoreController.php:156:            'description' => 'nullable|string',
+  backend\app\Http\Controllers\Api\StoreController.php:157:            'phone' => 'nullable|string|max:20',
+  backend\app\Http\Controllers\Api\StoreController.php:158:            'email' => 'nullable|email|max:255',
+  backend\app\Http\Controllers\Api\StoreController.php:159:            'address' => 'nullable|string|max:500',
+  backend\app\Http\Controllers\Api\StoreController.php:160:            'website' => 'nullable|url|max:255',
+  backend\app\Http\Controllers\Api\StoreController.php:161:            'social_links' => 'nullable|array',
+  backend\app\Http\Controllers\Api\StoreController.php:162:            'settings' => 'nullable|array',
+  backend\app\Http\Controllers\Api\StoreController.php:163:            'logo' => 
+'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+  backend\app\Http\Controllers\Api\StoreController.php:164:            'banner' => 
+'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+  backend\app\Http\Controllers\Api\StoreController.php:165:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:166:
+  backend\app\Http\Controllers\Api\StoreController.php:167:        if ($validator->fails()) {
+  backend\app\Http\Controllers\Api\StoreController.php:168:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:169:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:170:                'message' => 'Validation failed',
+  backend\app\Http\Controllers\Api\StoreController.php:171:                'errors' => $validator->errors()
+  backend\app\Http\Controllers\Api\StoreController.php:172:            ], 422);
+  backend\app\Http\Controllers\Api\StoreController.php:173:        }
+  backend\app\Http\Controllers\Api\StoreController.php:174:
+> backend\app\Http\Controllers\Api\StoreController.php:211:    public function uploadLogo(Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:212:    {
+  backend\app\Http\Controllers\Api\StoreController.php:213:        $user = $request->user();
+  backend\app\Http\Controllers\Api\StoreController.php:214:
+  backend\app\Http\Controllers\Api\StoreController.php:215:        if (!$user) {
+  backend\app\Http\Controllers\Api\StoreController.php:216:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:217:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:218:                'message' => 'Unauthenticated. Please 
+login.'
+  backend\app\Http\Controllers\Api\StoreController.php:219:            ], 401);
+  backend\app\Http\Controllers\Api\StoreController.php:220:        }
+  backend\app\Http\Controllers\Api\StoreController.php:221:
+  backend\app\Http\Controllers\Api\StoreController.php:222:        $store = Store::where('user_id', 
+$user->id)->first();
+  backend\app\Http\Controllers\Api\StoreController.php:223:
+  backend\app\Http\Controllers\Api\StoreController.php:224:        if (!$store) {
+  backend\app\Http\Controllers\Api\StoreController.php:225:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:226:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:227:                'message' => 'You do not have a store yet.'
+  backend\app\Http\Controllers\Api\StoreController.php:228:            ], 404);
+  backend\app\Http\Controllers\Api\StoreController.php:229:        }
+  backend\app\Http\Controllers\Api\StoreController.php:230:
+  backend\app\Http\Controllers\Api\StoreController.php:231:        $validator = 
+\Illuminate\Support\Facades\Validator::make($request->all(), [
+  backend\app\Http\Controllers\Api\StoreController.php:232:            'logo' => 
+'required|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+  backend\app\Http\Controllers\Api\StoreController.php:233:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:234:
+  backend\app\Http\Controllers\Api\StoreController.php:235:        if ($validator->fails()) {
+  backend\app\Http\Controllers\Api\StoreController.php:236:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:237:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:238:                'message' => 'Validation failed',
+  backend\app\Http\Controllers\Api\StoreController.php:239:                'errors' => $validator->errors()
+  backend\app\Http\Controllers\Api\StoreController.php:240:            ], 422);
+  backend\app\Http\Controllers\Api\StoreController.php:241:        }
+  backend\app\Http\Controllers\Api\StoreController.php:242:
+  backend\app\Http\Controllers\Api\StoreController.php:243:        if ($store->logo) {
+  backend\app\Http\Controllers\Api\StoreController.php:244:            Storage::disk('public')->delete($store->logo);
+  backend\app\Http\Controllers\Api\StoreController.php:245:        }
+  backend\app\Http\Controllers\Api\StoreController.php:246:
+  backend\app\Http\Controllers\Api\StoreController.php:247:        $path = 
+$request->file('logo')->store('stores/logos', 'public');
+  backend\app\Http\Controllers\Api\StoreController.php:248:        $store->update(['logo' => $path]);
+  backend\app\Http\Controllers\Api\StoreController.php:249:
+  backend\app\Http\Controllers\Api\StoreController.php:250:        return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:251:            'success' => true,
+> backend\app\Http\Controllers\Api\StoreController.php:257:    public function uploadBanner(Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:258:    {
+  backend\app\Http\Controllers\Api\StoreController.php:259:        $user = $request->user();
+  backend\app\Http\Controllers\Api\StoreController.php:260:
+  backend\app\Http\Controllers\Api\StoreController.php:261:        if (!$user) {
+  backend\app\Http\Controllers\Api\StoreController.php:262:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:263:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:264:                'message' => 'Unauthenticated. Please 
+login.'
+  backend\app\Http\Controllers\Api\StoreController.php:265:            ], 401);
+  backend\app\Http\Controllers\Api\StoreController.php:266:        }
+  backend\app\Http\Controllers\Api\StoreController.php:267:
+  backend\app\Http\Controllers\Api\StoreController.php:268:        $store = Store::where('user_id', 
+$user->id)->first();
+  backend\app\Http\Controllers\Api\StoreController.php:269:
+  backend\app\Http\Controllers\Api\StoreController.php:270:        if (!$store) {
+  backend\app\Http\Controllers\Api\StoreController.php:271:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:272:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:273:                'message' => 'You do not have a store yet.'
+  backend\app\Http\Controllers\Api\StoreController.php:274:            ], 404);
+  backend\app\Http\Controllers\Api\StoreController.php:275:        }
+  backend\app\Http\Controllers\Api\StoreController.php:276:
+  backend\app\Http\Controllers\Api\StoreController.php:277:        $validator = 
+\Illuminate\Support\Facades\Validator::make($request->all(), [
+  backend\app\Http\Controllers\Api\StoreController.php:278:            'banner' => 
+'required|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+  backend\app\Http\Controllers\Api\StoreController.php:279:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:280:
+  backend\app\Http\Controllers\Api\StoreController.php:281:        if ($validator->fails()) {
+  backend\app\Http\Controllers\Api\StoreController.php:282:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:283:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:284:                'message' => 'Validation failed',
+  backend\app\Http\Controllers\Api\StoreController.php:285:                'errors' => $validator->errors()
+  backend\app\Http\Controllers\Api\StoreController.php:286:            ], 422);
+  backend\app\Http\Controllers\Api\StoreController.php:287:        }
+  backend\app\Http\Controllers\Api\StoreController.php:288:
+  backend\app\Http\Controllers\Api\StoreController.php:289:        if ($store->banner) {
+  backend\app\Http\Controllers\Api\StoreController.php:290:            Storage::disk('public')->delete($store->banner);
+  backend\app\Http\Controllers\Api\StoreController.php:291:        }
+  backend\app\Http\Controllers\Api\StoreController.php:292:
+  backend\app\Http\Controllers\Api\StoreController.php:293:        $path = 
+$request->file('banner')->store('stores/banners', 'public');
+  backend\app\Http\Controllers\Api\StoreController.php:294:        $store->update(['banner' => $path]);
+  backend\app\Http\Controllers\Api\StoreController.php:295:
+  backend\app\Http\Controllers\Api\StoreController.php:296:        return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:297:            'success' => true,
+> backend\app\Http\Controllers\Api\StoreController.php:303:    public function follow($storeId, Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:304:    {
+  backend\app\Http\Controllers\Api\StoreController.php:305:        $user = $request->user();
+  backend\app\Http\Controllers\Api\StoreController.php:306:
+  backend\app\Http\Controllers\Api\StoreController.php:307:        if (!$user) {
+  backend\app\Http\Controllers\Api\StoreController.php:308:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:309:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:310:                'message' => 'Unauthenticated. Please 
+login.'
+  backend\app\Http\Controllers\Api\StoreController.php:311:            ], 401);
+  backend\app\Http\Controllers\Api\StoreController.php:312:        }
+  backend\app\Http\Controllers\Api\StoreController.php:313:
+  backend\app\Http\Controllers\Api\StoreController.php:314:        $store = Store::findOrFail($storeId);
+  backend\app\Http\Controllers\Api\StoreController.php:315:
+  backend\app\Http\Controllers\Api\StoreController.php:316:        if ($store->user_id === $user->id) {
+  backend\app\Http\Controllers\Api\StoreController.php:317:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:318:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:319:                'message' => 'You cannot follow your own 
+store'
+  backend\app\Http\Controllers\Api\StoreController.php:320:            ], 400);
+  backend\app\Http\Controllers\Api\StoreController.php:321:        }
+  backend\app\Http\Controllers\Api\StoreController.php:322:
+  backend\app\Http\Controllers\Api\StoreController.php:323:        $existingFollow = StoreFollower::where('store_id', 
+$storeId)
+  backend\app\Http\Controllers\Api\StoreController.php:324:            ->where('user_id', $user->id)
+  backend\app\Http\Controllers\Api\StoreController.php:325:            ->first();
+  backend\app\Http\Controllers\Api\StoreController.php:326:
+  backend\app\Http\Controllers\Api\StoreController.php:327:        if ($existingFollow) {
+  backend\app\Http\Controllers\Api\StoreController.php:328:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:329:                'success' => true,
+  backend\app\Http\Controllers\Api\StoreController.php:330:                'is_following' => true,
+  backend\app\Http\Controllers\Api\StoreController.php:331:                'followers_count' => 
+StoreFollower::getFollowersCount($storeId),
+  backend\app\Http\Controllers\Api\StoreController.php:332:                'message' => 'Already following this store'
+  backend\app\Http\Controllers\Api\StoreController.php:333:            ]);
+  backend\app\Http\Controllers\Api\StoreController.php:334:        }
+  backend\app\Http\Controllers\Api\StoreController.php:335:
+  backend\app\Http\Controllers\Api\StoreController.php:336:        StoreFollower::create([
+  backend\app\Http\Controllers\Api\StoreController.php:337:            'store_id' => $storeId,
+  backend\app\Http\Controllers\Api\StoreController.php:338:            'user_id' => $user->id,
+  backend\app\Http\Controllers\Api\StoreController.php:339:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:340:
+  backend\app\Http\Controllers\Api\StoreController.php:341:        Log::info('Store followed', [
+  backend\app\Http\Controllers\Api\StoreController.php:342:            'user_id' => $user->id,
+  backend\app\Http\Controllers\Api\StoreController.php:343:            'store_id' => $storeId,
+> backend\app\Http\Controllers\Api\StoreController.php:354:    public function unfollow($storeId, Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:355:    {
+  backend\app\Http\Controllers\Api\StoreController.php:356:        $user = $request->user();
+  backend\app\Http\Controllers\Api\StoreController.php:357:
+  backend\app\Http\Controllers\Api\StoreController.php:358:        if (!$user) {
+  backend\app\Http\Controllers\Api\StoreController.php:359:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:360:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:361:                'message' => 'Unauthenticated. Please 
+login.'
+  backend\app\Http\Controllers\Api\StoreController.php:362:            ], 401);
+  backend\app\Http\Controllers\Api\StoreController.php:363:        }
+  backend\app\Http\Controllers\Api\StoreController.php:364:
+  backend\app\Http\Controllers\Api\StoreController.php:365:        $store = Store::findOrFail($storeId);
+  backend\app\Http\Controllers\Api\StoreController.php:366:
+  backend\app\Http\Controllers\Api\StoreController.php:367:        $follow = StoreFollower::where('store_id', $storeId)
+  backend\app\Http\Controllers\Api\StoreController.php:368:            ->where('user_id', $user->id)
+  backend\app\Http\Controllers\Api\StoreController.php:369:            ->first();
+  backend\app\Http\Controllers\Api\StoreController.php:370:
+  backend\app\Http\Controllers\Api\StoreController.php:371:        if (!$follow) {
+  backend\app\Http\Controllers\Api\StoreController.php:372:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:373:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:374:                'message' => 'You are not following this 
+store'
+  backend\app\Http\Controllers\Api\StoreController.php:375:            ], 400);
+  backend\app\Http\Controllers\Api\StoreController.php:376:        }
+  backend\app\Http\Controllers\Api\StoreController.php:377:
+  backend\app\Http\Controllers\Api\StoreController.php:378:        $follow->delete();
+  backend\app\Http\Controllers\Api\StoreController.php:379:
+  backend\app\Http\Controllers\Api\StoreController.php:380:        return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:381:            'success' => true,
+  backend\app\Http\Controllers\Api\StoreController.php:382:            'is_following' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:383:            'followers_count' => 
+StoreFollower::getFollowersCount($storeId),
+  backend\app\Http\Controllers\Api\StoreController.php:384:            'message' => 'Store unfollowed successfully'
+  backend\app\Http\Controllers\Api\StoreController.php:385:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:386:    }
+  backend\app\Http\Controllers\Api\StoreController.php:387:
+> backend\app\Http\Controllers\Api\StoreController.php:388:    public function checkFollow($storeId, Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:389:    {
+  backend\app\Http\Controllers\Api\StoreController.php:390:        $user = $request->user();
+  backend\app\Http\Controllers\Api\StoreController.php:391:
+  backend\app\Http\Controllers\Api\StoreController.php:392:        if (!$user) {
+  backend\app\Http\Controllers\Api\StoreController.php:393:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:394:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:395:                'message' => 'Unauthenticated. Please 
+login.'
+  backend\app\Http\Controllers\Api\StoreController.php:396:            ], 401);
+  backend\app\Http\Controllers\Api\StoreController.php:397:        }
+  backend\app\Http\Controllers\Api\StoreController.php:398:
+  backend\app\Http\Controllers\Api\StoreController.php:399:        $store = Store::findOrFail($storeId);
+  backend\app\Http\Controllers\Api\StoreController.php:400:
+  backend\app\Http\Controllers\Api\StoreController.php:401:        $isFollowing = StoreFollower::isFollowing($storeId, 
+$user->id);
+  backend\app\Http\Controllers\Api\StoreController.php:402:
+  backend\app\Http\Controllers\Api\StoreController.php:403:        return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:404:            'is_following' => $isFollowing,
+  backend\app\Http\Controllers\Api\StoreController.php:405:            'followers_count' => 
+StoreFollower::getFollowersCount($storeId),
+  backend\app\Http\Controllers\Api\StoreController.php:406:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:407:    }
+  backend\app\Http\Controllers\Api\StoreController.php:408:
+> backend\app\Http\Controllers\Api\StoreController.php:409:    public function followers($storeId, Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:410:    {
+  backend\app\Http\Controllers\Api\StoreController.php:411:        $store = Store::findOrFail($storeId);
+  backend\app\Http\Controllers\Api\StoreController.php:412:
+  backend\app\Http\Controllers\Api\StoreController.php:413:        $followers = StoreFollower::where('store_id', 
+$storeId)
+  backend\app\Http\Controllers\Api\StoreController.php:414:            
+->with('user:id,name,avatar,google_avatar,facebook_avatar,verified')
+  backend\app\Http\Controllers\Api\StoreController.php:415:            ->orderBy('created_at', 'desc')
+  backend\app\Http\Controllers\Api\StoreController.php:416:            ->paginate(20);
+  backend\app\Http\Controllers\Api\StoreController.php:417:
+  backend\app\Http\Controllers\Api\StoreController.php:418:        return response()->json($followers);
+  backend\app\Http\Controllers\Api\StoreController.php:419:    }
+  backend\app\Http\Controllers\Api\StoreController.php:420:
+> backend\app\Http\Controllers\Api\StoreController.php:421:    public function analytics(Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:422:    {
+  backend\app\Http\Controllers\Api\StoreController.php:423:        $user = $request->user();
+  backend\app\Http\Controllers\Api\StoreController.php:424:
+  backend\app\Http\Controllers\Api\StoreController.php:425:        if (!$user) {
+  backend\app\Http\Controllers\Api\StoreController.php:426:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:427:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:428:                'message' => 'Unauthenticated. Please 
+login.'
+  backend\app\Http\Controllers\Api\StoreController.php:429:            ], 401);
+  backend\app\Http\Controllers\Api\StoreController.php:430:        }
+  backend\app\Http\Controllers\Api\StoreController.php:431:
+  backend\app\Http\Controllers\Api\StoreController.php:432:        $store = Store::where('user_id', 
+$user->id)->first();
+  backend\app\Http\Controllers\Api\StoreController.php:433:
+  backend\app\Http\Controllers\Api\StoreController.php:434:        if (!$store) {
+  backend\app\Http\Controllers\Api\StoreController.php:435:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:436:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:437:                'message' => 'You do not have a store yet.'
+  backend\app\Http\Controllers\Api\StoreController.php:438:            ], 404);
+  backend\app\Http\Controllers\Api\StoreController.php:439:        }
+  backend\app\Http\Controllers\Api\StoreController.php:440:
+  backend\app\Http\Controllers\Api\StoreController.php:441:        $period = $request->get('period', '30d');
+  backend\app\Http\Controllers\Api\StoreController.php:442:
+  backend\app\Http\Controllers\Api\StoreController.php:443:        $days = match ($period) {
+  backend\app\Http\Controllers\Api\StoreController.php:444:            '7d' => 7,
+  backend\app\Http\Controllers\Api\StoreController.php:445:            '90d' => 90,
+  backend\app\Http\Controllers\Api\StoreController.php:446:            default => 30,
+  backend\app\Http\Controllers\Api\StoreController.php:447:        };
+  backend\app\Http\Controllers\Api\StoreController.php:448:
+  backend\app\Http\Controllers\Api\StoreController.php:449:        $startDate = now()->subDays($days)->toDateString();
+  backend\app\Http\Controllers\Api\StoreController.php:450:        $endDate = now()->toDateString();
+  backend\app\Http\Controllers\Api\StoreController.php:451:
+  backend\app\Http\Controllers\Api\StoreController.php:452:        $dailyStats = 
+StoreAnalytic::getPeriodStats($store->id, $startDate, $endDate);
+  backend\app\Http\Controllers\Api\StoreController.php:453:
+  backend\app\Http\Controllers\Api\StoreController.php:454:        $summary = [
+  backend\app\Http\Controllers\Api\StoreController.php:455:            'total_views' => $dailyStats->sum('views'),
+  backend\app\Http\Controllers\Api\StoreController.php:456:            'total_unique_visitors' => 
+$dailyStats->sum('unique_visitors'),
+  backend\app\Http\Controllers\Api\StoreController.php:457:            'total_contact_clicks' => 
+$dailyStats->sum('contact_clicks'),
+  backend\app\Http\Controllers\Api\StoreController.php:458:            'total_whatsapp_clicks' => 
+$dailyStats->sum('whatsapp_clicks'),
+  backend\app\Http\Controllers\Api\StoreController.php:459:            'total_phone_clicks' => 
+$dailyStats->sum('phone_clicks'),
+  backend\app\Http\Controllers\Api\StoreController.php:460:            'current_followers' => 
+StoreFollower::getFollowersCount($store->id),
+  backend\app\Http\Controllers\Api\StoreController.php:461:            'current_active_ads' => 
+$store->active_ads_count,
+> backend\app\Http\Controllers\Api\StoreController.php:472:    public function dashboardAnalytics(Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:473:    {
+  backend\app\Http\Controllers\Api\StoreController.php:474:        $user = $request->user();
+  backend\app\Http\Controllers\Api\StoreController.php:475:
+  backend\app\Http\Controllers\Api\StoreController.php:476:        if (!$user) {
+  backend\app\Http\Controllers\Api\StoreController.php:477:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:478:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:479:                'message' => 'Unauthenticated. Please 
+login.'
+  backend\app\Http\Controllers\Api\StoreController.php:480:            ], 401);
+  backend\app\Http\Controllers\Api\StoreController.php:481:        }
+  backend\app\Http\Controllers\Api\StoreController.php:482:
+  backend\app\Http\Controllers\Api\StoreController.php:483:        $store = Store::where('user_id', 
+$user->id)->first();
+  backend\app\Http\Controllers\Api\StoreController.php:484:
+  backend\app\Http\Controllers\Api\StoreController.php:485:        if (!$store) {
+  backend\app\Http\Controllers\Api\StoreController.php:486:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:487:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:488:                'message' => 'You do not have a store yet.'
+  backend\app\Http\Controllers\Api\StoreController.php:489:            ], 404);
+  backend\app\Http\Controllers\Api\StoreController.php:490:        }
+  backend\app\Http\Controllers\Api\StoreController.php:491:
+  backend\app\Http\Controllers\Api\StoreController.php:492:        $startDate = now()->subDays(7)->toDateString();
+  backend\app\Http\Controllers\Api\StoreController.php:493:        $endDate = now()->toDateString();
+  backend\app\Http\Controllers\Api\StoreController.php:494:
+  backend\app\Http\Controllers\Api\StoreController.php:495:        $thisWeekStats = 
+StoreAnalytic::getPeriodStats($store->id, $startDate, $endDate);
+  backend\app\Http\Controllers\Api\StoreController.php:496:
+  backend\app\Http\Controllers\Api\StoreController.php:497:        return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:498:            'success' => true,
+  backend\app\Http\Controllers\Api\StoreController.php:499:            'total_views' => 
+StoreAnalytic::where('store_id', $store->id)->sum('views'),
+  backend\app\Http\Controllers\Api\StoreController.php:500:            'total_followers' => 
+StoreFollower::getFollowersCount($store->id),
+  backend\app\Http\Controllers\Api\StoreController.php:501:            'total_ads' => Ad::where('store_id', 
+$store->id)->where('status', 'active')->count(),
+  backend\app\Http\Controllers\Api\StoreController.php:502:            'this_week_views' => 
+$thisWeekStats->sum('views'),
+  backend\app\Http\Controllers\Api\StoreController.php:503:            'this_week_followers' => 
+$thisWeekStats->sum('followers_count'),
+  backend\app\Http\Controllers\Api\StoreController.php:504:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:505:    }
+  backend\app\Http\Controllers\Api\StoreController.php:506:
+> backend\app\Http\Controllers\Api\StoreController.php:507:    public function getByUser($userId)
+  backend\app\Http\Controllers\Api\StoreController.php:508:    {
+  backend\app\Http\Controllers\Api\StoreController.php:509:        $store = Store::with(['user', 'location'])
+  backend\app\Http\Controllers\Api\StoreController.php:510:            ->where('user_id', $userId)
+  backend\app\Http\Controllers\Api\StoreController.php:511:            ->first();
+  backend\app\Http\Controllers\Api\StoreController.php:512:
+  backend\app\Http\Controllers\Api\StoreController.php:513:        if (!$store) {
+  backend\app\Http\Controllers\Api\StoreController.php:514:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:515:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:516:                'message' => 'Store not found'
+  backend\app\Http\Controllers\Api\StoreController.php:517:            ], 404);
+  backend\app\Http\Controllers\Api\StoreController.php:518:        }
+  backend\app\Http\Controllers\Api\StoreController.php:519:
+  backend\app\Http\Controllers\Api\StoreController.php:520:        return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:521:            'success' => true,
+  backend\app\Http\Controllers\Api\StoreController.php:522:            'store' => $store,
+  backend\app\Http\Controllers\Api\StoreController.php:523:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:524:    }
+  backend\app\Http\Controllers\Api\StoreController.php:525:
+> backend\app\Http\Controllers\Api\StoreController.php:526:    public function checkSlug(Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:527:    {
+  backend\app\Http\Controllers\Api\StoreController.php:528:        $slug = $request->get('slug');
+  backend\app\Http\Controllers\Api\StoreController.php:529:
+  backend\app\Http\Controllers\Api\StoreController.php:530:        if (!$slug) {
+  backend\app\Http\Controllers\Api\StoreController.php:531:            return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:532:                'success' => false,
+  backend\app\Http\Controllers\Api\StoreController.php:533:                'message' => 'Slug parameter is required'
+  backend\app\Http\Controllers\Api\StoreController.php:534:            ], 422);
+  backend\app\Http\Controllers\Api\StoreController.php:535:        }
+  backend\app\Http\Controllers\Api\StoreController.php:536:
+  backend\app\Http\Controllers\Api\StoreController.php:537:        $exists = Store::where('slug', $slug)->exists();
+  backend\app\Http\Controllers\Api\StoreController.php:538:
+  backend\app\Http\Controllers\Api\StoreController.php:539:        return response()->json([
+  backend\app\Http\Controllers\Api\StoreController.php:540:            'available' => !$exists,
+  backend\app\Http\Controllers\Api\StoreController.php:541:            'slug' => $slug,
+  backend\app\Http\Controllers\Api\StoreController.php:542:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:543:    }
+  backend\app\Http\Controllers\Api\StoreController.php:544:
+  backend\app\Http\Controllers\Api\StoreController.php:545:    // Admin Methods
+> backend\app\Http\Controllers\Api\StoreController.php:546:    public function adminIndex(Request $request)
+  backend\app\Http\Controllers\Api\StoreController.php:547:    {
+  backend\app\Http\Controllers\Api\StoreController.php:548:        $query = Store::with(['user', 'location']);
+  backend\app\Http\Controllers\Api\StoreController.php:549:
+  backend\app\Http\Controllers\Api\StoreController.php:550:        if ($request->status) {
+  backend\app\Http\Controllers\Api\StoreController.php:551:            $query->where('status', $request->status);
+  backend\app\Http\Controllers\Api\StoreController.php:552:        }
+  backend\app\Http\Controllers\Api\StoreController.php:553:
+  backend\app\Http\Controllers\Api\StoreController.php:554:        if ($request->search) {
+  backend\app\Http\Controllers\Api\StoreController.php:555:            $query->where(function ($q) use ($request) {
+  backend\app\Http\Controllers\Api\StoreController.php:556:                $q->where('name', 'like', 
+"%{$request->search}%")
+  backend\app\Http\Controllers\Api\StoreController.php:557:                    ->orWhere('slug', 'like', 
+"%{$request->search}%");
+  backend\app\Http\Controllers\Api\StoreController.php:558:            });
+  backend\app\Http\Controllers\Api\StoreController.php:559:        }
+  backend\app\Http\Controllers\Api\StoreController.php:560:
+  backend\app\Http\Controllers\Api\StoreController.php:561:        $stores = $query->orderBy('created_at', 'desc')
+  backend\app\Http\Controllers\Api\StoreController.php:562:            ->paginate($request->input('per_page', 20));
+  backend\app\Http\Controllers\Api\StoreController.php:563:
+  backend\app\Http\Controllers\Api\StoreController.php:564:        return response()->json($stores);
+  backend\app\Http\Controllers\Api\StoreController.php:565:    }
+  backend\app\Http\Controllers\Api\StoreController.php:566:
+> backend\app\Http\Controllers\Api\StoreController.php:567:    public function adminVerify(Request $request, $id)
+  backend\app\Http\Controllers\Api\StoreController.php:568:    {
+  backend\app\Http\Controllers\Api\StoreController.php:569:        $store = Store::findOrFail($id);
+  backend\app\Http\Controllers\Api\StoreController.php:570:
+  backend\app\Http\Controllers\Api\StoreController.php:571:        $store->update([
+  backend\app\Http\Controllers\Api\StoreController.php:572:            'is_verified' => true,
+  backend\app\Http\Controllers\Api\StoreController.php:573:            'verification_status' => 'verified',
+  backend\app\Http\Controllers\Api\StoreController.php:574:            'verified_at' => now(),
+  backend\app\Http\Controllers\Api\StoreController.php:575:            'verified_by' => $request->user()->id,
+  backend\app\Http\Controllers\Api\StoreController.php:576:        ]);
+  backend\app\Http\Controllers\Api\StoreController.php:577:
+  backend\app\Http\Controllers\Api\StoreController.php:578:        NotificationService::send(
+  backend\app\Http\Controllers\Api\StoreController.php:579:            $store->user_id,
+  backend\app\Http\Controllers\Api\StoreController.php:580:            'store_verified',
+  backend\app\Http\Controllers\Api\StoreController.php:581:            'Store Verified ✅',
+  backend\app\Http\Controllers\Api\StoreController.php:582:            "Congratulations! Your store '{$store->name}' 
+has been verified.",
+  backend\app\Http\Controllers\Api\StoreController.php:583:            ['store_id' => $store->id, 'store_slug' => 
+$store->slug]
+  backend\app\Http\Controllers\Api\StoreController.php:584:        );
+  backend\app\Http\Controllers\Api\StoreController.php:585:
+  backend\app\Http\Controllers\Api\StoreController.php:586:        return response()->json(['message' => 'Store 
+verified', 'store' => $store]);
+  backend\app\Http\Controllers\Api\StoreController.php:587:    }
+  backend\app\Http\Controllers\Api\StoreController.php:588:
+> backend\app\Http\Controllers\Api\StoreController.php:589:    public function adminSuspend(Request $request, $id)
+  backend\app\Http\Controllers\Api\StoreController.php:590:    {
+  backend\app\Http\Controllers\Api\StoreController.php:591:        $store = Store::findOrFail($id);
+  backend\app\Http\Controllers\Api\StoreController.php:592:        $store->update(['status' => 'suspended']);
+  backend\app\Http\Controllers\Api\StoreController.php:593:
+  backend\app\Http\Controllers\Api\StoreController.php:594:        NotificationService::send(
+  backend\app\Http\Controllers\Api\StoreController.php:595:            $store->user_id,
+  backend\app\Http\Controllers\Api\StoreController.php:596:            'store_suspended',
+  backend\app\Http\Controllers\Api\StoreController.php:597:            'Store Suspended ⚠️',
+  backend\app\Http\Controllers\Api\StoreController.php:598:            "Your store '{$store->name}' has been 
+suspended. Contact support for details.",
+  backend\app\Http\Controllers\Api\StoreController.php:599:            ['store_id' => $store->id]
+  backend\app\Http\Controllers\Api\StoreController.php:600:        );
+  backend\app\Http\Controllers\Api\StoreController.php:601:
+  backend\app\Http\Controllers\Api\StoreController.php:602:        return response()->json(['message' => 'Store 
+suspended', 'store' => $store]);
+  backend\app\Http\Controllers\Api\StoreController.php:603:    }
+  backend\app\Http\Controllers\Api\StoreController.php:604:
+> backend\app\Http\Controllers\Api\StoreController.php:605:    public function adminActivate(Request $request, $id)
+  backend\app\Http\Controllers\Api\StoreController.php:606:    {
+  backend\app\Http\Controllers\Api\StoreController.php:607:        $store = Store::findOrFail($id);
+  backend\app\Http\Controllers\Api\StoreController.php:608:        $store->update(['status' => 'active']);
+  backend\app\Http\Controllers\Api\StoreController.php:609:
+  backend\app\Http\Controllers\Api\StoreController.php:610:        NotificationService::send(
+  backend\app\Http\Controllers\Api\StoreController.php:611:            $store->user_id,
+  backend\app\Http\Controllers\Api\StoreController.php:612:            'store_activated',
+  backend\app\Http\Controllers\Api\StoreController.php:613:            'Store Activated ✅',
+  backend\app\Http\Controllers\Api\StoreController.php:614:            "Your store '{$store->name}' has been 
+reactivated.",
+  backend\app\Http\Controllers\Api\StoreController.php:615:            ['store_id' => $store->id]
+  backend\app\Http\Controllers\Api\StoreController.php:616:        );
+  backend\app\Http\Controllers\Api\StoreController.php:617:
+  backend\app\Http\Controllers\Api\StoreController.php:618:        return response()->json(['message' => 'Store 
+activated', 'store' => $store]);
+  backend\app\Http\Controllers\Api\StoreController.php:619:    }
+  backend\app\Http\Controllers\Api\StoreController.php:620:
+> backend\app\Http\Controllers\Api\StoreController.php:621:    public function adminDelete($id)
+  backend\app\Http\Controllers\Api\StoreController.php:622:    {
+  backend\app\Http\Controllers\Api\StoreController.php:623:        $store = Store::findOrFail($id);
+  backend\app\Http\Controllers\Api\StoreController.php:624:
+  backend\app\Http\Controllers\Api\StoreController.php:625:        if ($store->logo) {
+  backend\app\Http\Controllers\Api\StoreController.php:626:            Storage::disk('public')->delete($store->logo);
+  backend\app\Http\Controllers\Api\StoreController.php:627:        }
+  backend\app\Http\Controllers\Api\StoreController.php:628:        if ($store->banner) {
+  backend\app\Http\Controllers\Api\StoreController.php:629:            Storage::disk('public')->delete($store->banner);
+  backend\app\Http\Controllers\Api\StoreController.php:630:        }
+  backend\app\Http\Controllers\Api\StoreController.php:631:
+  backend\app\Http\Controllers\Api\StoreController.php:632:        $store->delete();
+  backend\app\Http\Controllers\Api\StoreController.php:633:
+  backend\app\Http\Controllers\Api\StoreController.php:634:        return response()->json(['message' => 'Store 
+deleted']);
+  backend\app\Http\Controllers\Api\StoreController.php:635:    }
+  backend\app\Http\Controllers\Api\StoreController.php:636:}
+
+

@@ -1,0 +1,173 @@
+﻿src\app\ad\edit\[id]\page.tsx:71: const res = await adsApi.get(adId);
+src\app\ad\edit\[id]\page.tsx:253: await adsApi.update(adId, formData);
+src\app\ad\[slug]\page.tsx:219: adsApi.incrementViews(ad.id).catch(() => {});
+src\app\ad\[slug]\page.tsx:288: await favoritesApi.remove(ad.id);
+src\app\ad\[slug]\page.tsx:291: await favoritesApi.add(ad.id);
+src\app\admin\ads\approval\page.tsx:102: const res = await adminApi.getAds({ status: 'pending' });
+src\app\admin\ads\approval\page.tsx:115: const res = await adminApi.getSettings();
+src\app\admin\ads\approval\page.tsx:182: const res = await adminApi.updateSettings(approvalSettings);
+src\app\admin\ads\approval\page.tsx:212: await adminApi.approveAd(adId);
+src\app\admin\ads\approval\page.tsx:227: await adminApi.rejectAd(adId);
+src\app\admin\ads\approval\page.tsx:243: await adminApi.deleteAd(adId);
+src\app\admin\ads\approval\page.tsx:273: await adminApi.updateAd(selectedAd.id, {
+src\app\admin\analytics\page.tsx:64: const res = await adminApi.getAnalytics({ period: dateRange });
+src\app\admin\analytics\page.tsx:76: const res = await adminApi.getStatesAnalytics({ sort_by: sortConfig.key, sort_order: sortConfig.order });
+src\app\admin\banners\page.tsx:58: const res = await adminApi.getBanners();
+src\app\admin\banners\page.tsx:109: await adminApi.updateBanner(editingBanner.id, data);
+src\app\admin\banners\page.tsx:112: await adminApi.createBanner(data);
+src\app\admin\banners\page.tsx:151: await adminApi.updateBanner(banner.id, data);
+src\app\admin\banners\page.tsx:164: await adminApi.deleteBanner(id);
+src\app\admin\boosts\page.tsx:52: const res = await adminApi.getBoosts(params);
+src\app\admin\boosts\page.tsx:57: const statsRes = await adminApi.getDashboard();
+src\app\admin\boosts\page.tsx:79: await adminApi.deactivateBoost(id);
+src\app\admin\boosts\page.tsx:91: await adminApi.extendBoost(extendModal.boostId, extendDays);
+src\app\admin\broadcasts\page.tsx:48: const res = await adminApi.getBroadcasts();
+src\app\admin\broadcasts\page.tsx:66: await adminApi.createBroadcast({
+src\app\admin\broadcasts\page.tsx:86: await adminApi.deleteBroadcast(id);
+src\app\admin\categories\page.tsx:82: const res = await adminApi.getCategories();
+src\app\admin\categories\page.tsx:124: await adminApi.updateCategory(editingCategory.id, payload);
+src\app\admin\categories\page.tsx:127: await adminApi.createCategory(payload);
+src\app\admin\categories\page.tsx:162: await adminApi.deleteCategory(id);
+src\app\admin\categories\page.tsx:191: const res = await adminApi.uploadCategoryImage(file);
+src\app\admin\categories\page.tsx:225: await adminApi.reorderCategories(reorderItems);
+src\app\admin\categories\page.tsx:243: await adminApi.reorderCategories(items);
+src\app\admin\category-fields\page.tsx:64: const res = await adminApi.getCategories();
+src\app\admin\category-fields\page.tsx:79: const res = await adminApi.getCategoryFields(params);
+src\app\admin\category-fields\page.tsx:111: await adminApi.updateCategoryField(editingField.id, payload);
+src\app\admin\category-fields\page.tsx:114: await adminApi.createCategoryField(formData.category_id!, payload);
+src\app\admin\category-fields\page.tsx:133: await adminApi.deleteCategoryField(id);
+src\app\admin\fonts\page.tsx:27: const response = await adminApi.getFonts();
+src\app\admin\fonts\page.tsx:74: await adminApi.uploadFont(selectedFile, uploadName.trim());
+src\app\admin\fonts\page.tsx:93: await adminApi.deleteFont(id);
+src\app\admin\fonts\page.tsx:103: await adminApi.setDefaultFont(id);
+src\app\admin\messages\page.tsx:85: const res = await messagesApi.getConversations();
+src\app\admin\messages\page.tsx:105: const res = await adminApi.getDashboard().catch(() => ({ data: null }));
+src\app\admin\messages\page.tsx:123: const res = await messagesApi.getMessages(conversationId);
+src\app\admin\notifications\page.tsx:47: const res = await notificationsApi.getAll();
+src\app\admin\notifications\page.tsx:63: await notificationsApi.markAsRead(id);
+src\app\admin\notifications\page.tsx:74: await notificationsApi.markAllAsRead();
+src\app\admin\payments\page.tsx:86: adminApi.getPayments(params),
+src\app\admin\payments\page.tsx:87: adminApi.getFinancialSummary(),
+src\app\admin\promotions\page.tsx:87: adminApi.getPromotionPlans(),
+src\app\admin\promotions\page.tsx:88: adminApi.getPromotions()
+src\app\admin\promotions\page.tsx:131: await adminApi.updatePromotionPlan(editingPlan.id, data);
+src\app\admin\promotions\page.tsx:134: await adminApi.createPromotionPlan(data);
+src\app\admin\promotions\page.tsx:166: await adminApi.deletePromotionPlan(id);
+src\app\admin\reports\page.tsx:60: const res = await adminApi.getReports(params);
+src\app\admin\reports\page.tsx:77: await adminApi.resolveReport(id);
+src\app\admin\reports\page.tsx:91: await adminApi.dismissReport(id);
+src\app\admin\reports\page.tsx:108: await adminApi.deleteAd(adId);
+src\app\admin\reviews\page.tsx:177: await adminApi.deleteReview(selectedReview.id);
+src\app\admin\subcategories\page.tsx:65: adminApi.getCategories(),
+src\app\admin\subcategories\page.tsx:66: adminApi.getCategories(),
+src\app\admin\subcategories\page.tsx:87: await adminApi.updateCategory(editingSubcategory.id, {
+src\app\admin\subcategories\page.tsx:100: await adminApi.createCategory({
+src\app\admin\subcategories\page.tsx:143: await adminApi.deleteCategory(id);
+src\app\admin\subcategories\page.tsx:433: const res = await adminApi.uploadCategoryImage(file);
+src\app\admin\users\page.tsx:79: const res = await adminApi.getUsers(params);
+src\app\admin\users\page.tsx:148: await adminApi.activateUser(userId);
+src\app\admin\users\page.tsx:161: await adminApi.suspendUser(userId);
+src\app\admin\users\page.tsx:176: await adminApi.banUser(userId, 'Violation of terms');
+src\app\admin\users\page.tsx:192: await adminApi.deleteUser(userId);
+src\app\admin\wallets\page.tsx:64: adminApi.getWallets().catch(() => ({ data: { data: [] } })),
+src\app\admin\wallets\page.tsx:65: adminApi.getAdminWallet().catch(() => ({ data: { wallet: null } })),
+src\app\admin\wallets\page.tsx:83: const res = await adminApi.getWallets({ user_id: walletId.toString() });
+src\app\admin\wallets\page.tsx:108: await adminApi.creditWallet(walletId, Number(amount), description);
+src\app\admin\wallets\page.tsx:122: await adminApi.debitWallet(walletId, Number(amount), description);
+src\app\admin\watermark\page.tsx:36: const result = await adminApi.getWatermarkSettings();
+src\app\admin\watermark\page.tsx:76: const result = await adminApi.updateWatermarkSettings(settings);
+src\app\admin\watermark\page.tsx:112: const result = await adminApi.uploadWatermarkLogo(file);
+src\app\admin\watermark\page.tsx:133: const result = await adminApi.regenerateWatermarks();
+src\app\admin\page.tsx:35: const res = await adminApi.getDashboard();
+src\app\auth\verify-email\page.tsx:27: const res = await emailVerificationApi.verify(token);
+src\app\dashboard\edit-ad\[id]\page.tsx:63: const res = await adsApi.get(adId);
+src\app\dashboard\edit-ad\[id]\page.tsx:274: await adsApi.update(adId, formData);
+src\app\dashboard\favorites\page.tsx:72: const res = await favoritesApi.getAll();
+src\app\dashboard\favorites\page.tsx:93: await favoritesApi.remove(adId);
+src\app\dashboard\messages\page.tsx:209: const res = await messagesApi.getConversations();
+src\app\dashboard\messages\page.tsx:223: const res = await messagesApi.getMessages(conversationId);
+src\app\dashboard\messages\page.tsx:236: await messagesApi.markAsRead(conversationId);
+src\app\dashboard\messages\page.tsx:269: adsApi.getById(selectedConversation.ad_id).then(res => {
+src\app\dashboard\messages\page.tsx:457: const res = await messagesApi.sendVoiceMessage(
+src\app\dashboard\messages\page.tsx:581: await messagesApi.deleteMessage(messageId);
+src\app\dashboard\messages\page.tsx:651: const res = await messagesApi.sendMessage(selectedConversation.id, messageInput.trim());
+src\app\dashboard\messages\page.tsx:715: const res = await messagesApi.sendMessage(selectedConversation.id, `Sent a ${messageType}`, file, messageType);
+src\app\dashboard\my-ads\page.tsx:127: const res = await adsApi.getMyAds(params);
+src\app\dashboard\reviews\page.tsx:45: const res = await reviewsApi.getMyReviews();
+src\app\premium-plans\page.tsx:68: const response = await promotionsApi.getPlans();
+src\app\promote\[adId]\page.tsx:54: const res = isNumeric ? await adsApi.getById(parseInt(adId)) : await adsApi.getBySlug(adId);
+src\app\promote-ad\page.tsx:56: const response = await promotionsApi.getPlans();
+src\app\seller\[userId]\reviews\page.tsx:169: const response = await sellerReviewsApi.getReviews(sellerId, {
+src\app\seller\[userId]\reviews\page.tsx:213: const response = await sellerReviewsApi.getSellerProfile(sellerId);
+src\app\seller\[userId]\page.tsx:47: const profileRes = await sellerReviewsApi.getSellerProfile(Number(sellerId));
+src\app\seller\[userId]\page.tsx:67: const response = await sellerReviewsApi.getReviews(Number(sellerId), { sort: reviewSort });
+src\app\seller\[userId]\page.tsx:83: const response = await followApi.getUserStats(sellerId);
+src\app\seller\[userId]\page.tsx:128: const response = await followApi.toggleFollow(sellerId);
+src\app\store\[slug]\page.tsx:88: const res = await storeApi.getBySlug(slug);
+src\app\store\[slug]\page.tsx:98: const followRes = await storeApi.checkFollow(data.id);
+src\app\store\[slug]\page.tsx:130: await storeApi.unfollow(store.id);
+src\app\store\[slug]\page.tsx:133: await storeApi.follow(store.id);
+src\components\chat\ChatModal.tsx:218: const response = await messagesApi.sendMessageNew(
+src\components\chat\ChatModal.tsx:244: const response = await messagesApi.getMessages(conversationId);
+src\components\chat\ChatModal.tsx:440: const response = await messagesApi.sendMessageNew(
+src\components\chat\ChatModal.tsx:612: const response = await messagesApi.sendMessageNew(
+src\components\chat\ChatModal.tsx:664: const response = await messagesApi.sendMessageNew(
+src\components\forms\PostAdForm.tsx:236: const res = await adsApi.getMyAds({ limit: 1 });
+src\components\forms\PostAdForm.tsx:435: const response = await imageUploadApi.upload(file, (pct) => {
+src\components\forms\PostAdForm.tsx:690: const response = await adsApi.create(formData);
+src\components\forms\PostAdForm.tsx:738: // Thrown Error from adsApi.create() — trust the message
+src\components\home\Header.tsx:539: const res = await messagesApi.getConversations();
+src\components\home\Header.tsx:551: await notificationsApi.markAsRead(notificationId);
+src\components\home\Header.tsx:564: await notificationsApi.markAllAsRead();
+src\components\profile\TwoFactorAuth.tsx:27: const res = await authApi.me();
+src\components\reviews\SellerRatingSummary.tsx:25: const response = await sellerReviewsApi.getRatingSummary(sellerId);
+src\components\reviews\SellerReviewModal.tsx:41: const response = await sellerReviewsApi.canReview(sellerId);
+src\components\reviews\SellerReviewModal.tsx:54: const response = await sellerReviewsApi.getMyReview(sellerId);
+src\components\reviews\SellerReviewModal.tsx:88: await sellerReviewsApi.updateReview(existingReview.id, data);
+src\components\reviews\SellerReviewModal.tsx:90: await sellerReviewsApi.submitReview(sellerId, data);
+src\components\reviews\WriteReviewModal.tsx:45: const eligibility = await sellerReviewsApi.canReview(sellerId);
+src\components\reviews\WriteReviewModal.tsx:53: const review = await sellerReviewsApi.getMyReview(sellerId);
+src\components\reviews\WriteReviewModal.tsx:100: await sellerReviewsApi.updateReview(existingReview.id, { rating, comment });
+src\components\reviews\WriteReviewModal.tsx:102: await sellerReviewsApi.submitReview(sellerId, { rating, comment });
+src\components\ui\BoostAdModal.tsx:174: notificationsApi.create({
+src\components\ui\CategoryPopup.tsx:32: const data = await categoriesApi.getAll();
+src\components\ui\LoginModal.tsx:48: const result = await authApi.login(email, password);
+src\components\ui\RegisterModal.tsx:61: const result = await authApi.registerLaravel(displayName, email || '', password, pendingPhone || undefined);
+src\components\ui\SellerProfileCard.tsx:187: const res = await followApi.getUserStats(sellerId);
+src\components\ui\SellerProfileCard.tsx:229: const res = await followApi.toggleFollow(sellerId);
+src\components\ui\SellerProfileCard.tsx:243: const statsRes = await followApi.getUserStats(sellerId);
+src\hooks\mutations\useAdMutations.ts:39: mutationFn: (adId: number) => adsApi.sold(adId),
+src\hooks\mutations\useAdMutations.ts:70: adsApi.delete(slug).catch(() => {
+src\hooks\mutations\useAdMutations.ts:71: if (id) return adsApi.deleteById(id);
+src\hooks\mutations\useAdMutations.ts:105: mutationFn: (adId: number) => adsApi.pause(adId),
+src\hooks\mutations\useAdMutations.ts:135: mutationFn: (adId: number) => adsApi.reactivate(adId),
+src\hooks\mutations\useAdMutations.ts:165: mutationFn: (adId: number) => adsApi.renew(adId),
+src\hooks\mutations\useAdMutations.ts:195: mutationFn: (formData: FormData) => adsApi.create(formData),
+src\hooks\mutations\useAdMutations.ts:226: adsApi.update(id, formData),
+src\hooks\mutations\useAdMutations.ts:243: mutationFn: (adId: number) => adminApi.approveAd(adId),
+src\hooks\mutations\useAdMutations.ts:273: mutationFn: (adId: number) => adminApi.rejectAd(adId),
+src\hooks\mutations\useAdMutations.ts:303: mutationFn: (adId: number) => adminApi.deleteAd(adId),
+src\hooks\mutations\useAdMutations.ts:333: mutationFn: (adId: number) => adminApi.featureAd(adId),
+src\hooks\mutations\useAdMutations.ts:352: mutationFn: (adId: number) => adminApi.promoteAd(adId),
+src\hooks\mutations\useAdMutations.ts:371: mutationFn: ({ id, data }: { id: number; data: any }) => adminApi.updateAd(id, data),
+src\hooks\mutations\useAdMutations.ts:392: growthApi.boostAd(adId, { boost_type, duration_days }),
+src\hooks\useWallet.ts:13: const res = await walletApi.getBalance();
+src\lib\api.ts:371: getById: async (id: string | number) => adsApi.get(id),
+src\lib\api.ts:1024: return messagesApi.sendMessageNew(Number(listing.user_id), Number(adId), content);
+src\lib\api.ts:1310: return reviewsApi.getUserReviews(sellerId);
+src\lib\api.ts:1462: markAllRead: async () => notificationsApi.markAllAsRead(),
+src\lib\api.ts:1886: return favoritesApi.add(adId);
+src\lib\api.ts:1893: return favoritesApi.remove(adId);
+src\lib\api.ts:1901: return favoritesApi.check(adId);
+src\lib\api.ts:1909: return favoritesApi.getAll();
+src\lib\api.ts:2039: return storeApi.create(formData);
+src\lib\api.ts:2554: return adminApi.resolveReport(id);
+src\lib\api.ts:2901: getReviewSummary: async (adId: number) => reviewsApi.getAdReviewSummary(adId),
+src\lib\api.ts:2902: getLatestReviews: async (adId: number) => reviewsApi.getAdLatestReviews(adId),
+src\lib\api.ts:2903: getReviews: async (adId: number, _params?: any) => reviewsApi.getAdReviews(adId),
+src\lib\api.ts:2904: createReview: async (adId: number, data: any) => reviewsApi.create({ ...data, user_id: 0, ad_id: adId }),
+src\lib\api.ts:2905: updateReview: async (id: number, data: any) => sellerReviewsApi.updateReview(id, data),
+src\lib\api.ts:2906: deleteReview: async (id: number) => sellerReviewsApi.deleteReview(id),
+src\lib\api.ts:2907: markReviewHelpful: async (id: number) => sellerReviewsApi.markHelpful(id),
+src\lib\api.ts:2908: reportReview: async (id: number, reason: string) => sellerReviewsApi.reportReview(id, reason),
+src\lib\store.ts:66: const result = await authApi.me();

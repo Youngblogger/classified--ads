@@ -1,0 +1,1474 @@
+﻿
+> backend\app\Http\Controllers\Api\AdminController.php:69:    public function ads(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:70:    {
+  backend\app\Http\Controllers\Api\AdminController.php:71:        // Auto-approve pending ads based on settings
+  backend\app\Http\Controllers\Api\AdminController.php:72:        $this->autoApprovePendingAds();
+  backend\app\Http\Controllers\Api\AdminController.php:73:        
+  backend\app\Http\Controllers\Api\AdminController.php:74:        $query = Ad::with(['user', 'category', 'location', 
+'images']);
+  backend\app\Http\Controllers\Api\AdminController.php:75:
+  backend\app\Http\Controllers\Api\AdminController.php:76:        if ($request->status && $request->status !== 'all') {
+  backend\app\Http\Controllers\Api\AdminController.php:77:            $query->where('status', $request->status);
+  backend\app\Http\Controllers\Api\AdminController.php:78:        }
+  backend\app\Http\Controllers\Api\AdminController.php:79:
+  backend\app\Http\Controllers\Api\AdminController.php:80:        if ($request->category_id) {
+  backend\app\Http\Controllers\Api\AdminController.php:81:            $query->where('category_id', 
+$request->category_id);
+  backend\app\Http\Controllers\Api\AdminController.php:82:        }
+  backend\app\Http\Controllers\Api\AdminController.php:83:
+  backend\app\Http\Controllers\Api\AdminController.php:84:        if ($request->verification_status && 
+$request->verification_status !== 'all') {
+  backend\app\Http\Controllers\Api\AdminController.php:85:            $query->where('verification_status', 
+$request->verification_status);
+  backend\app\Http\Controllers\Api\AdminController.php:86:        }
+  backend\app\Http\Controllers\Api\AdminController.php:87:
+  backend\app\Http\Controllers\Api\AdminController.php:88:        if ($request->processing_status && 
+$request->processing_status !== 'all') {
+  backend\app\Http\Controllers\Api\AdminController.php:89:            $query->where('processing_status', 
+$request->processing_status);
+  backend\app\Http\Controllers\Api\AdminController.php:90:        }
+  backend\app\Http\Controllers\Api\AdminController.php:91:
+  backend\app\Http\Controllers\Api\AdminController.php:92:        if ($request->search) {
+  backend\app\Http\Controllers\Api\AdminController.php:93:            $query->where(function($q) use ($request) {
+  backend\app\Http\Controllers\Api\AdminController.php:94:                $q->where('title', 'like', '%' . 
+$request->search . '%')
+  backend\app\Http\Controllers\Api\AdminController.php:95:                  ->orWhere('description', 'like', '%' . 
+$request->search . '%');
+  backend\app\Http\Controllers\Api\AdminController.php:96:            });
+  backend\app\Http\Controllers\Api\AdminController.php:97:        }
+  backend\app\Http\Controllers\Api\AdminController.php:98:
+  backend\app\Http\Controllers\Api\AdminController.php:99:        $ads = $query->orderBy('created_at', 
+'desc')->paginate(20);
+  backend\app\Http\Controllers\Api\AdminController.php:100:
+  backend\app\Http\Controllers\Api\AdminController.php:101:        return response()->json($ads);
+  backend\app\Http\Controllers\Api\AdminController.php:102:    }
+  backend\app\Http\Controllers\Api\AdminController.php:103:
+  backend\app\Http\Controllers\Api\AdminController.php:104:    // Auto-approve pending ads based on settings
+  backend\app\Http\Controllers\Api\AdminController.php:105:    protected function autoApprovePendingAds(): void
+  backend\app\Http\Controllers\Api\AdminController.php:106:    {
+  backend\app\Http\Controllers\Api\AdminController.php:107:        try {
+  backend\app\Http\Controllers\Api\AdminController.php:108:            $settings = 
+DB::table('settings')->pluck('value', 'key')->toArray();
+  backend\app\Http\Controllers\Api\AdminController.php:109:            $enabled = 
+filter_var($settings['auto_approval_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+  backend\app\Http\Controllers\Api\AdminController.php:110:            
+  backend\app\Http\Controllers\Api\AdminController.php:111:            if (!$enabled) {
+  backend\app\Http\Controllers\Api\AdminController.php:112:                return;
+  backend\app\Http\Controllers\Api\AdminController.php:113:            }
+  backend\app\Http\Controllers\Api\AdminController.php:114:            
+> backend\app\Http\Controllers\Api\AdminController.php:150:    public function approveAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:151:    {
+  backend\app\Http\Controllers\Api\AdminController.php:152:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:153:        $ad->update(['status' => 'active']);
+  backend\app\Http\Controllers\Api\AdminController.php:154:        
+  backend\app\Http\Controllers\Api\AdminController.php:155:        NotificationService::adApproved($ad);
+  backend\app\Http\Controllers\Api\AdminController.php:156:        NotificationService::notifyFollowersOfNewAd($ad);
+  backend\app\Http\Controllers\Api\AdminController.php:157:        
+  backend\app\Http\Controllers\Api\AdminController.php:158:        return response()->json(['message' => 'Ad 
+approved', 'ad' => $ad]);
+  backend\app\Http\Controllers\Api\AdminController.php:159:    }
+  backend\app\Http\Controllers\Api\AdminController.php:160:
+> backend\app\Http\Controllers\Api\AdminController.php:161:    public function rejectAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:162:    {
+  backend\app\Http\Controllers\Api\AdminController.php:163:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:164:        $rejectionReason = request('reason', 'Your ad does 
+not meet our listing guidelines.');
+  backend\app\Http\Controllers\Api\AdminController.php:165:        $ad->update([
+  backend\app\Http\Controllers\Api\AdminController.php:166:            'status' => 'rejected',
+  backend\app\Http\Controllers\Api\AdminController.php:167:            'rejection_reason' => $rejectionReason,
+  backend\app\Http\Controllers\Api\AdminController.php:168:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:169:        
+  backend\app\Http\Controllers\Api\AdminController.php:170:        NotificationService::adRejected($ad, 
+$rejectionReason);
+  backend\app\Http\Controllers\Api\AdminController.php:171:        
+  backend\app\Http\Controllers\Api\AdminController.php:172:        return response()->json(['message' => 'Ad 
+rejected', 'ad' => $ad]);
+  backend\app\Http\Controllers\Api\AdminController.php:173:    }
+  backend\app\Http\Controllers\Api\AdminController.php:174:
+> backend\app\Http\Controllers\Api\AdminController.php:175:    public function verifyAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:176:    {
+  backend\app\Http\Controllers\Api\AdminController.php:177:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:178:        
+  backend\app\Http\Controllers\Api\AdminController.php:179:        // Toggle verification status
+  backend\app\Http\Controllers\Api\AdminController.php:180:        $newStatus = !$ad->is_verified;
+  backend\app\Http\Controllers\Api\AdminController.php:181:        $ad->update([
+  backend\app\Http\Controllers\Api\AdminController.php:182:            'verification_status' => $newStatus ? 
+'verified' : 'pending',
+  backend\app\Http\Controllers\Api\AdminController.php:183:            'is_verified' => $newStatus,
+  backend\app\Http\Controllers\Api\AdminController.php:184:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:185:        
+  backend\app\Http\Controllers\Api\AdminController.php:186:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:187:            'message' => $newStatus ? 'Ad verified' : 
+'Verification removed', 
+  backend\app\Http\Controllers\Api\AdminController.php:188:            'ad' => $ad,
+  backend\app\Http\Controllers\Api\AdminController.php:189:            'is_verified' => $newStatus
+  backend\app\Http\Controllers\Api\AdminController.php:190:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:191:    }
+  backend\app\Http\Controllers\Api\AdminController.php:192:
+  backend\app\Http\Controllers\Api\AdminController.php:193:    public function reprocessAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:194:    {
+  backend\app\Http\Controllers\Api\AdminController.php:195:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:196:        $ad->update([
+  backend\app\Http\Controllers\Api\AdminController.php:197:            'processing_status' => 'pending',
+  backend\app\Http\Controllers\Api\AdminController.php:198:            'verification_status' => 'pending',
+  backend\app\Http\Controllers\Api\AdminController.php:199:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:200:        
+  backend\app\Http\Controllers\Api\AdminController.php:201:        \App\Jobs\ProcessAdJob::dispatch($ad->id);
+  backend\app\Http\Controllers\Api\AdminController.php:202:        
+  backend\app\Http\Controllers\Api\AdminController.php:203:        return response()->json(['message' => 'Ad queued 
+for reprocessing', 'ad' => $ad]);
+  backend\app\Http\Controllers\Api\AdminController.php:204:    }
+  backend\app\Http\Controllers\Api\AdminController.php:205:
+> backend\app\Http\Controllers\Api\AdminController.php:206:    public function deleteAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:207:    {
+  backend\app\Http\Controllers\Api\AdminController.php:208:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:209:        $ad->delete();
+  backend\app\Http\Controllers\Api\AdminController.php:210:        return response()->json(['success' => true, 
+'message' => 'Ad deleted']);
+  backend\app\Http\Controllers\Api\AdminController.php:211:    }
+  backend\app\Http\Controllers\Api\AdminController.php:212:
+  backend\app\Http\Controllers\Api\AdminController.php:213:    public function deactivateAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:214:    {
+  backend\app\Http\Controllers\Api\AdminController.php:215:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:216:        $ad->update(['status' => 'paused']);
+  backend\app\Http\Controllers\Api\AdminController.php:217:        CacheService::invalidateAdCache($ad->id, 
+$ad->category?->slug);
+  backend\app\Http\Controllers\Api\AdminController.php:218:        return response()->json(['success' => true, 
+'message' => 'Ad deactivated', 'status' => 'paused']);
+  backend\app\Http\Controllers\Api\AdminController.php:219:    }
+  backend\app\Http\Controllers\Api\AdminController.php:220:
+  backend\app\Http\Controllers\Api\AdminController.php:221:    public function suspendAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:222:    {
+  backend\app\Http\Controllers\Api\AdminController.php:223:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:224:        $ad->update(['status' => 'suspended']);
+  backend\app\Http\Controllers\Api\AdminController.php:225:        CacheService::invalidateAdCache($ad->id, 
+$ad->category?->slug);
+  backend\app\Http\Controllers\Api\AdminController.php:226:        return response()->json(['success' => true, 
+'message' => 'Ad suspended', 'status' => 'suspended']);
+  backend\app\Http\Controllers\Api\AdminController.php:227:    }
+  backend\app\Http\Controllers\Api\AdminController.php:228:
+  backend\app\Http\Controllers\Api\AdminController.php:229:    public function removeAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:230:    {
+  backend\app\Http\Controllers\Api\AdminController.php:231:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:232:        $ad->update(['status' => 'suspended']);
+  backend\app\Http\Controllers\Api\AdminController.php:233:        CacheService::invalidateAdCache($ad->id, 
+$ad->category?->slug);
+  backend\app\Http\Controllers\Api\AdminController.php:234:        return response()->json(['success' => true, 
+'message' => 'Ad removed from listings', 'status' => 'suspended']);
+  backend\app\Http\Controllers\Api\AdminController.php:235:    }
+  backend\app\Http\Controllers\Api\AdminController.php:236:
+  backend\app\Http\Controllers\Api\AdminController.php:237:    public function getAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:238:    {
+  backend\app\Http\Controllers\Api\AdminController.php:239:        $ad = Ad::with(['user', 'category', 'subcategory', 
+'location', 'images'])->findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:240:        return response()->json(['data' => $ad]);
+  backend\app\Http\Controllers\Api\AdminController.php:241:    }
+  backend\app\Http\Controllers\Api\AdminController.php:242:
+> backend\app\Http\Controllers\Api\AdminController.php:243:    public function updateAd(Request $request, $id)
+  backend\app\Http\Controllers\Api\AdminController.php:244:    {
+  backend\app\Http\Controllers\Api\AdminController.php:245:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:246:        
+  backend\app\Http\Controllers\Api\AdminController.php:247:        $validated = $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:248:            'title' => 'sometimes|string|max:255',
+  backend\app\Http\Controllers\Api\AdminController.php:249:            'description' => 'sometimes|string',
+  backend\app\Http\Controllers\Api\AdminController.php:250:            'price' => 'sometimes|numeric',
+  backend\app\Http\Controllers\Api\AdminController.php:251:            'category_id' => 
+'sometimes|exists:categories,id',
+  backend\app\Http\Controllers\Api\AdminController.php:252:            'location_id' => 
+'sometimes|exists:locations,id',
+  backend\app\Http\Controllers\Api\AdminController.php:253:            'state' => 'sometimes|string|max:100',
+  backend\app\Http\Controllers\Api\AdminController.php:254:            'lga' => 'sometimes|string|max:100',
+  backend\app\Http\Controllers\Api\AdminController.php:255:            'attributes' => 'sometimes|array',
+  backend\app\Http\Controllers\Api\AdminController.php:256:            'edited_by_admin' => 'sometimes|boolean',
+  backend\app\Http\Controllers\Api\AdminController.php:257:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:258:
+  backend\app\Http\Controllers\Api\AdminController.php:259:        $validated['edited_by_admin'] = true;
+  backend\app\Http\Controllers\Api\AdminController.php:260:        
+  backend\app\Http\Controllers\Api\AdminController.php:261:        // Handle attributes - convert to JSON if array
+  backend\app\Http\Controllers\Api\AdminController.php:262:        if (isset($validated['attributes']) && 
+is_array($validated['attributes'])) {
+  backend\app\Http\Controllers\Api\AdminController.php:263:            $validated['attributes'] = 
+json_encode($validated['attributes']);
+  backend\app\Http\Controllers\Api\AdminController.php:264:        } elseif (isset($request['attributes']) && 
+is_array($request['attributes'])) {
+  backend\app\Http\Controllers\Api\AdminController.php:265:            $validated['attributes'] = 
+json_encode($request['attributes']);
+  backend\app\Http\Controllers\Api\AdminController.php:266:        }
+  backend\app\Http\Controllers\Api\AdminController.php:267:        
+  backend\app\Http\Controllers\Api\AdminController.php:268:        // If location_id is provided, use it
+  backend\app\Http\Controllers\Api\AdminController.php:269:        // Otherwise, try to find location by state/lga
+  backend\app\Http\Controllers\Api\AdminController.php:270:        if (!isset($validated['location_id']) && 
+isset($validated['state'])) {
+  backend\app\Http\Controllers\Api\AdminController.php:271:            $stateLoc = Location::where('name', 
+$validated['state'])->first();
+  backend\app\Http\Controllers\Api\AdminController.php:272:            if ($stateLoc) {
+  backend\app\Http\Controllers\Api\AdminController.php:273:                if (!empty($validated['lga'])) {
+  backend\app\Http\Controllers\Api\AdminController.php:274:                    $lgaLoc = Location::where('parent_id', 
+$stateLoc->id)
+  backend\app\Http\Controllers\Api\AdminController.php:275:                        ->where('name', $validated['lga'])
+  backend\app\Http\Controllers\Api\AdminController.php:276:                        ->first();
+  backend\app\Http\Controllers\Api\AdminController.php:277:                    if ($lgaLoc) {
+  backend\app\Http\Controllers\Api\AdminController.php:278:                        $validated['location_id'] = 
+$lgaLoc->id;
+  backend\app\Http\Controllers\Api\AdminController.php:279:                    }
+  backend\app\Http\Controllers\Api\AdminController.php:280:                }
+  backend\app\Http\Controllers\Api\AdminController.php:281:                // If no LGA found, use state as location
+  backend\app\Http\Controllers\Api\AdminController.php:282:                if (!isset($validated['location_id'])) {
+  backend\app\Http\Controllers\Api\AdminController.php:283:                    $validated['location_id'] = 
+$stateLoc->id;
+  backend\app\Http\Controllers\Api\AdminController.php:284:                }
+  backend\app\Http\Controllers\Api\AdminController.php:285:            }
+  backend\app\Http\Controllers\Api\AdminController.php:286:        }
+  backend\app\Http\Controllers\Api\AdminController.php:287:        
+  backend\app\Http\Controllers\Api\AdminController.php:288:        $ad->update($validated);
+> backend\app\Http\Controllers\Api\AdminController.php:343:    public function uploadImages(Request $request, $id)
+  backend\app\Http\Controllers\Api\AdminController.php:344:    {
+  backend\app\Http\Controllers\Api\AdminController.php:345:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:346:
+  backend\app\Http\Controllers\Api\AdminController.php:347:        $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:348:            'images' => 'required|array',
+  backend\app\Http\Controllers\Api\AdminController.php:349:            'images.*' => 
+'image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+  backend\app\Http\Controllers\Api\AdminController.php:350:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:351:
+  backend\app\Http\Controllers\Api\AdminController.php:352:        $storage = app(ImageStorageService::class);
+  backend\app\Http\Controllers\Api\AdminController.php:353:        $uploadedImages = [];
+  backend\app\Http\Controllers\Api\AdminController.php:354:
+  backend\app\Http\Controllers\Api\AdminController.php:355:        foreach ($request->file('images') as $imageFile) {
+  backend\app\Http\Controllers\Api\AdminController.php:356:            $result = $storage->upload($imageFile, [
+  backend\app\Http\Controllers\Api\AdminController.php:357:                'folder' => 'ads',
+  backend\app\Http\Controllers\Api\AdminController.php:358:                'tags' => ['ad', 'ad_' . $ad->id],
+  backend\app\Http\Controllers\Api\AdminController.php:359:                'check_rate_limit' => false,
+  backend\app\Http\Controllers\Api\AdminController.php:360:            ]);
+  backend\app\Http\Controllers\Api\AdminController.php:361:
+  backend\app\Http\Controllers\Api\AdminController.php:362:            $adImage = $ad->images()->create([
+  backend\app\Http\Controllers\Api\AdminController.php:363:                'url' => $result['url'],
+  backend\app\Http\Controllers\Api\AdminController.php:364:                'original_url' => $result['original_url'],
+  backend\app\Http\Controllers\Api\AdminController.php:365:                'thumbnail_url' => $result['thumbnail_url'],
+  backend\app\Http\Controllers\Api\AdminController.php:366:                'medium_url' => $result['medium_url'],
+  backend\app\Http\Controllers\Api\AdminController.php:367:                'public_id' => $result['public_id'],
+  backend\app\Http\Controllers\Api\AdminController.php:368:                'width' => $result['width'],
+  backend\app\Http\Controllers\Api\AdminController.php:369:                'height' => $result['height'],
+  backend\app\Http\Controllers\Api\AdminController.php:370:                'file_size' => $result['file_size'],
+  backend\app\Http\Controllers\Api\AdminController.php:371:                'is_primary' => $ad->images()->count() === 
+0,
+  backend\app\Http\Controllers\Api\AdminController.php:372:            ]);
+  backend\app\Http\Controllers\Api\AdminController.php:373:
+  backend\app\Http\Controllers\Api\AdminController.php:374:            $uploadedImages[] = $adImage;
+  backend\app\Http\Controllers\Api\AdminController.php:375:        }
+  backend\app\Http\Controllers\Api\AdminController.php:376:
+  backend\app\Http\Controllers\Api\AdminController.php:377:        $ad->load('images');
+  backend\app\Http\Controllers\Api\AdminController.php:378:
+  backend\app\Http\Controllers\Api\AdminController.php:379:        $images = $ad->images->map(function ($img) {
+  backend\app\Http\Controllers\Api\AdminController.php:380:            return [
+  backend\app\Http\Controllers\Api\AdminController.php:381:                'id' => $img->id,
+  backend\app\Http\Controllers\Api\AdminController.php:382:                'url' => $img->url,
+  backend\app\Http\Controllers\Api\AdminController.php:383:                'display_url' => $img->display_url,
+  backend\app\Http\Controllers\Api\AdminController.php:384:                'thumbnail_url' => $img->thumbnail_url,
+  backend\app\Http\Controllers\Api\AdminController.php:385:                'full_url' => $img->full_url,
+  backend\app\Http\Controllers\Api\AdminController.php:386:                'full_thumbnail_url' => 
+$img->full_thumbnail_url,
+  backend\app\Http\Controllers\Api\AdminController.php:387:                'is_primary' => $img->is_primary,
+  backend\app\Http\Controllers\Api\AdminController.php:388:            ];
+> backend\app\Http\Controllers\Api\AdminController.php:398:    public function deleteImage($id, $imageId)
+  backend\app\Http\Controllers\Api\AdminController.php:399:    {
+  backend\app\Http\Controllers\Api\AdminController.php:400:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:401:        $image = $ad->images()->findOrFail($imageId);
+  backend\app\Http\Controllers\Api\AdminController.php:402:
+  backend\app\Http\Controllers\Api\AdminController.php:403:        if ($image->public_id) {
+  backend\app\Http\Controllers\Api\AdminController.php:404:            
+app(ImageStorageService::class)->delete($image->public_id);
+  backend\app\Http\Controllers\Api\AdminController.php:405:        }
+  backend\app\Http\Controllers\Api\AdminController.php:406:
+  backend\app\Http\Controllers\Api\AdminController.php:407:        $image->delete();
+  backend\app\Http\Controllers\Api\AdminController.php:408:
+  backend\app\Http\Controllers\Api\AdminController.php:409:        if ($image->is_primary) {
+  backend\app\Http\Controllers\Api\AdminController.php:410:            $firstImage = $ad->images()->first();
+  backend\app\Http\Controllers\Api\AdminController.php:411:            if ($firstImage) {
+  backend\app\Http\Controllers\Api\AdminController.php:412:                $firstImage->update(['is_primary' => true]);
+  backend\app\Http\Controllers\Api\AdminController.php:413:            }
+  backend\app\Http\Controllers\Api\AdminController.php:414:        }
+  backend\app\Http\Controllers\Api\AdminController.php:415:
+  backend\app\Http\Controllers\Api\AdminController.php:416:        $ad->load('images');
+  backend\app\Http\Controllers\Api\AdminController.php:417:
+  backend\app\Http\Controllers\Api\AdminController.php:418:        $images = $ad->images->map(function ($img) {
+  backend\app\Http\Controllers\Api\AdminController.php:419:            return [
+  backend\app\Http\Controllers\Api\AdminController.php:420:                'id' => $img->id,
+  backend\app\Http\Controllers\Api\AdminController.php:421:                'url' => $img->url,
+  backend\app\Http\Controllers\Api\AdminController.php:422:                'display_url' => $img->display_url,
+  backend\app\Http\Controllers\Api\AdminController.php:423:                'thumbnail_url' => $img->thumbnail_url,
+  backend\app\Http\Controllers\Api\AdminController.php:424:                'full_url' => $img->full_url,
+  backend\app\Http\Controllers\Api\AdminController.php:425:                'full_thumbnail_url' => 
+$img->full_thumbnail_url,
+  backend\app\Http\Controllers\Api\AdminController.php:426:                'is_primary' => $img->is_primary,
+  backend\app\Http\Controllers\Api\AdminController.php:427:            ];
+  backend\app\Http\Controllers\Api\AdminController.php:428:        });
+  backend\app\Http\Controllers\Api\AdminController.php:429:
+  backend\app\Http\Controllers\Api\AdminController.php:430:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:431:            'success' => true,
+  backend\app\Http\Controllers\Api\AdminController.php:432:            'message' => 'Image deleted',
+  backend\app\Http\Controllers\Api\AdminController.php:433:            'images' => $images
+  backend\app\Http\Controllers\Api\AdminController.php:434:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:435:    }
+  backend\app\Http\Controllers\Api\AdminController.php:436:
+> backend\app\Http\Controllers\Api\AdminController.php:437:    public function updateImageOrder(Request $request, $id)
+  backend\app\Http\Controllers\Api\AdminController.php:438:    {
+  backend\app\Http\Controllers\Api\AdminController.php:439:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:440:        
+  backend\app\Http\Controllers\Api\AdminController.php:441:        $validated = $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:442:            'image_ids' => 'required|array',
+  backend\app\Http\Controllers\Api\AdminController.php:443:            'image_ids.*' => 'integer|exists:ad_images,id'
+  backend\app\Http\Controllers\Api\AdminController.php:444:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:445:        
+  backend\app\Http\Controllers\Api\AdminController.php:446:        // Update order - first image becomes primary
+  backend\app\Http\Controllers\Api\AdminController.php:447:        $firstImage = true;
+  backend\app\Http\Controllers\Api\AdminController.php:448:        foreach ($validated['image_ids'] as $imageId) {
+  backend\app\Http\Controllers\Api\AdminController.php:449:            $ad->images()->where('id', $imageId)->update([
+  backend\app\Http\Controllers\Api\AdminController.php:450:                'is_primary' => $firstImage,
+  backend\app\Http\Controllers\Api\AdminController.php:451:                'sort_order' => $firstImage ? 0 : 
+array_search($imageId, $validated['image_ids']) + 1
+  backend\app\Http\Controllers\Api\AdminController.php:452:            ]);
+  backend\app\Http\Controllers\Api\AdminController.php:453:            $firstImage = false;
+  backend\app\Http\Controllers\Api\AdminController.php:454:        }
+  backend\app\Http\Controllers\Api\AdminController.php:455:        
+  backend\app\Http\Controllers\Api\AdminController.php:456:        $ad->load('images');
+  backend\app\Http\Controllers\Api\AdminController.php:457:        
+  backend\app\Http\Controllers\Api\AdminController.php:458:        // Return full URLs
+  backend\app\Http\Controllers\Api\AdminController.php:459:        $images = $ad->images->map(function ($img) {
+  backend\app\Http\Controllers\Api\AdminController.php:460:            return [
+  backend\app\Http\Controllers\Api\AdminController.php:461:                'id' => $img->id,
+  backend\app\Http\Controllers\Api\AdminController.php:462:                'url' => $img->url,
+  backend\app\Http\Controllers\Api\AdminController.php:463:                'display_url' => $img->display_url,
+  backend\app\Http\Controllers\Api\AdminController.php:464:                'thumbnail_url' => $img->thumbnail_url,
+  backend\app\Http\Controllers\Api\AdminController.php:465:                'full_url' => $img->full_url,
+  backend\app\Http\Controllers\Api\AdminController.php:466:                'full_thumbnail_url' => 
+$img->full_thumbnail_url,
+  backend\app\Http\Controllers\Api\AdminController.php:467:                'is_primary' => $img->is_primary,
+  backend\app\Http\Controllers\Api\AdminController.php:468:            ];
+  backend\app\Http\Controllers\Api\AdminController.php:469:        });
+  backend\app\Http\Controllers\Api\AdminController.php:470:        
+  backend\app\Http\Controllers\Api\AdminController.php:471:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:472:            'success' => true,
+  backend\app\Http\Controllers\Api\AdminController.php:473:            'message' => 'Image order updated',
+  backend\app\Http\Controllers\Api\AdminController.php:474:            'images' => $images
+  backend\app\Http\Controllers\Api\AdminController.php:475:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:476:    }
+  backend\app\Http\Controllers\Api\AdminController.php:477:
+> backend\app\Http\Controllers\Api\AdminController.php:478:    public function featureAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:479:    {
+  backend\app\Http\Controllers\Api\AdminController.php:480:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:481:        $ad->update(['is_featured' => !$ad->is_featured]);
+  backend\app\Http\Controllers\Api\AdminController.php:482:        
+  backend\app\Http\Controllers\Api\AdminController.php:483:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:484:            'message' => $ad->is_featured ? 'Ad featured' : 
+'Ad unfeatured',
+  backend\app\Http\Controllers\Api\AdminController.php:485:            'ad' => $ad,
+  backend\app\Http\Controllers\Api\AdminController.php:486:            'is_featured' => $ad->is_featured
+  backend\app\Http\Controllers\Api\AdminController.php:487:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:488:    }
+  backend\app\Http\Controllers\Api\AdminController.php:489:
+> backend\app\Http\Controllers\Api\AdminController.php:490:    public function promoteAd($id)
+  backend\app\Http\Controllers\Api\AdminController.php:491:    {
+  backend\app\Http\Controllers\Api\AdminController.php:492:        $ad = Ad::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:493:        // Toggle promoted status (you might want to add a 
+separate column for this)
+  backend\app\Http\Controllers\Api\AdminController.php:494:        $ad->update(['is_featured' => true]);
+  backend\app\Http\Controllers\Api\AdminController.php:495:        
+  backend\app\Http\Controllers\Api\AdminController.php:496:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:497:            'message' => 'Ad promoted',
+  backend\app\Http\Controllers\Api\AdminController.php:498:            'ad' => $ad
+  backend\app\Http\Controllers\Api\AdminController.php:499:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:500:    }
+  backend\app\Http\Controllers\Api\AdminController.php:501:
+> backend\app\Http\Controllers\Api\AdminController.php:502:    public function bulkDeleteAds(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:503:    {
+  backend\app\Http\Controllers\Api\AdminController.php:504:        $validated = $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:505:            'ids' => 'required|array',
+  backend\app\Http\Controllers\Api\AdminController.php:506:            'ids.*' => 'integer|exists:ads,id'
+  backend\app\Http\Controllers\Api\AdminController.php:507:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:508:
+  backend\app\Http\Controllers\Api\AdminController.php:509:        Ad::whereIn('id', $validated['ids'])->delete();
+  backend\app\Http\Controllers\Api\AdminController.php:510:
+  backend\app\Http\Controllers\Api\AdminController.php:511:        return response()->json(['message' => 'Ads deleted 
+successfully', 'count' => count($validated['ids'])]);
+  backend\app\Http\Controllers\Api\AdminController.php:512:    }
+  backend\app\Http\Controllers\Api\AdminController.php:513:
+  backend\app\Http\Controllers\Api\AdminController.php:514:    // Users Management
+> backend\app\Http\Controllers\Api\AdminController.php:515:    public function users(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:516:    {
+  backend\app\Http\Controllers\Api\AdminController.php:517:        $query = User::query();
+  backend\app\Http\Controllers\Api\AdminController.php:518:
+  backend\app\Http\Controllers\Api\AdminController.php:519:        if ($request->search) {
+  backend\app\Http\Controllers\Api\AdminController.php:520:            $query->where(function($q) use ($request) {
+  backend\app\Http\Controllers\Api\AdminController.php:521:                $q->where('name', 'like', '%' . 
+$request->search . '%')
+  backend\app\Http\Controllers\Api\AdminController.php:522:                  ->orWhere('email', 'like', '%' . 
+$request->search . '%');
+  backend\app\Http\Controllers\Api\AdminController.php:523:            });
+  backend\app\Http\Controllers\Api\AdminController.php:524:        }
+  backend\app\Http\Controllers\Api\AdminController.php:525:
+  backend\app\Http\Controllers\Api\AdminController.php:526:        if ($request->role) {
+  backend\app\Http\Controllers\Api\AdminController.php:527:            $query->where('role', $request->role);
+  backend\app\Http\Controllers\Api\AdminController.php:528:        }
+  backend\app\Http\Controllers\Api\AdminController.php:529:
+  backend\app\Http\Controllers\Api\AdminController.php:530:        $users = $query->orderBy('created_at', 
+'desc')->paginate(20);
+  backend\app\Http\Controllers\Api\AdminController.php:531:
+  backend\app\Http\Controllers\Api\AdminController.php:532:        return response()->json($users);
+  backend\app\Http\Controllers\Api\AdminController.php:533:    }
+  backend\app\Http\Controllers\Api\AdminController.php:534:
+  backend\app\Http\Controllers\Api\AdminController.php:535:    public function updateUser(Request $request, $id)
+  backend\app\Http\Controllers\Api\AdminController.php:536:    {
+  backend\app\Http\Controllers\Api\AdminController.php:537:        $user = User::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:538:        $wasVerified = $user->verified;
+  backend\app\Http\Controllers\Api\AdminController.php:539:        
+  backend\app\Http\Controllers\Api\AdminController.php:540:        $validated = $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:541:            'name' => 'sometimes|string|max:255',
+  backend\app\Http\Controllers\Api\AdminController.php:542:            'email' => 
+'sometimes|email|max:255|unique:users,email,' . $id,
+  backend\app\Http\Controllers\Api\AdminController.php:543:            'role' => 'sometimes|in:user,admin,moderator',
+  backend\app\Http\Controllers\Api\AdminController.php:544:            'status' => 
+'sometimes|in:active,suspended,banned',
+  backend\app\Http\Controllers\Api\AdminController.php:545:            'verified' => 'sometimes|boolean',
+  backend\app\Http\Controllers\Api\AdminController.php:546:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:547:
+  backend\app\Http\Controllers\Api\AdminController.php:548:        $user->update($validated);
+  backend\app\Http\Controllers\Api\AdminController.php:549:        
+  backend\app\Http\Controllers\Api\AdminController.php:550:        if (isset($validated['verified']) && 
+$validated['verified'] && !$wasVerified) {
+  backend\app\Http\Controllers\Api\AdminController.php:551:            NotificationService::accountVerified($user);
+  backend\app\Http\Controllers\Api\AdminController.php:552:        }
+  backend\app\Http\Controllers\Api\AdminController.php:553:        
+  backend\app\Http\Controllers\Api\AdminController.php:554:        return response()->json($user);
+  backend\app\Http\Controllers\Api\AdminController.php:555:    }
+  backend\app\Http\Controllers\Api\AdminController.php:556:
+> backend\app\Http\Controllers\Api\AdminController.php:557:    public function deleteUser($id)
+  backend\app\Http\Controllers\Api\AdminController.php:558:    {
+  backend\app\Http\Controllers\Api\AdminController.php:559:        $user = User::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:560:        $user->delete();
+  backend\app\Http\Controllers\Api\AdminController.php:561:        return response()->json(['message' => 'User 
+deleted']);
+  backend\app\Http\Controllers\Api\AdminController.php:562:    }
+  backend\app\Http\Controllers\Api\AdminController.php:563:
+> backend\app\Http\Controllers\Api\AdminController.php:564:    public function suspendUser($id)
+  backend\app\Http\Controllers\Api\AdminController.php:565:    {
+  backend\app\Http\Controllers\Api\AdminController.php:566:        $user = User::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:567:        $user->update([
+  backend\app\Http\Controllers\Api\AdminController.php:568:            'status' => 'suspended',
+  backend\app\Http\Controllers\Api\AdminController.php:569:            'suspended_at' => now(),
+  backend\app\Http\Controllers\Api\AdminController.php:570:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:571:        
+  backend\app\Http\Controllers\Api\AdminController.php:572:        NotificationService::accountSuspended($user);
+  backend\app\Http\Controllers\Api\AdminController.php:573:        
+  backend\app\Http\Controllers\Api\AdminController.php:574:        return response()->json(['message' => 'User 
+suspended', 'user' => $user]);
+  backend\app\Http\Controllers\Api\AdminController.php:575:    }
+  backend\app\Http\Controllers\Api\AdminController.php:576:
+> backend\app\Http\Controllers\Api\AdminController.php:577:    public function banUser(Request $request, $id)
+  backend\app\Http\Controllers\Api\AdminController.php:578:    {
+  backend\app\Http\Controllers\Api\AdminController.php:579:        $user = User::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:580:        $reason = $request->reason ?? 'Violation of terms';
+  backend\app\Http\Controllers\Api\AdminController.php:581:        $user->update([
+  backend\app\Http\Controllers\Api\AdminController.php:582:            'status' => 'banned',
+  backend\app\Http\Controllers\Api\AdminController.php:583:            'banned_at' => now(),
+  backend\app\Http\Controllers\Api\AdminController.php:584:            'ban_reason' => $reason,
+  backend\app\Http\Controllers\Api\AdminController.php:585:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:586:        
+  backend\app\Http\Controllers\Api\AdminController.php:587:        NotificationService::accountBanned($user, $reason);
+  backend\app\Http\Controllers\Api\AdminController.php:588:        
+  backend\app\Http\Controllers\Api\AdminController.php:589:        return response()->json(['message' => 'User 
+banned', 'user' => $user]);
+  backend\app\Http\Controllers\Api\AdminController.php:590:    }
+  backend\app\Http\Controllers\Api\AdminController.php:591:
+> backend\app\Http\Controllers\Api\AdminController.php:592:    public function activateUser($id)
+  backend\app\Http\Controllers\Api\AdminController.php:593:    {
+  backend\app\Http\Controllers\Api\AdminController.php:594:        $user = User::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:595:        $wasStatus = $user->status;
+  backend\app\Http\Controllers\Api\AdminController.php:596:        $user->update([
+  backend\app\Http\Controllers\Api\AdminController.php:597:            'status' => 'active',
+  backend\app\Http\Controllers\Api\AdminController.php:598:            'suspended_at' => null,
+  backend\app\Http\Controllers\Api\AdminController.php:599:            'banned_at' => null,
+  backend\app\Http\Controllers\Api\AdminController.php:600:            'ban_reason' => null,
+  backend\app\Http\Controllers\Api\AdminController.php:601:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:602:        
+  backend\app\Http\Controllers\Api\AdminController.php:603:        if ($wasStatus === 'suspended' || $wasStatus === 
+'banned') {
+  backend\app\Http\Controllers\Api\AdminController.php:604:            NotificationService::accountUnsuspended($user);
+  backend\app\Http\Controllers\Api\AdminController.php:605:        }
+  backend\app\Http\Controllers\Api\AdminController.php:606:        
+  backend\app\Http\Controllers\Api\AdminController.php:607:        return response()->json(['message' => 'User 
+activated', 'user' => $user]);
+  backend\app\Http\Controllers\Api\AdminController.php:608:    }
+  backend\app\Http\Controllers\Api\AdminController.php:609:
+  backend\app\Http\Controllers\Api\AdminController.php:610:    // Categories Management
+> backend\app\Http\Controllers\Api\AdminController.php:611:    public function categories(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:612:    {
+  backend\app\Http\Controllers\Api\AdminController.php:613:        $all = Category::with(['children' => function ($q) {
+  backend\app\Http\Controllers\Api\AdminController.php:614:            $q->with(['children' => function ($qq) {
+  backend\app\Http\Controllers\Api\AdminController.php:615:                $qq->orderBy('sort_order')->orderBy('name');
+  backend\app\Http\Controllers\Api\AdminController.php:616:            }])->orderBy('sort_order')->orderBy('name');
+  backend\app\Http\Controllers\Api\AdminController.php:617:        }])->orderBy('sort_order')->orderBy('name')->get();
+  backend\app\Http\Controllers\Api\AdminController.php:618:
+  backend\app\Http\Controllers\Api\AdminController.php:619:        $parents = $all->whereNull('parent_id')->values();
+  backend\app\Http\Controllers\Api\AdminController.php:620:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:621:            'tree' => $parents,
+  backend\app\Http\Controllers\Api\AdminController.php:622:            'all' => $all,
+  backend\app\Http\Controllers\Api\AdminController.php:623:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:624:    }
+  backend\app\Http\Controllers\Api\AdminController.php:625:
+> backend\app\Http\Controllers\Api\AdminController.php:626:    public function reorderCategories(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:627:    {
+  backend\app\Http\Controllers\Api\AdminController.php:628:        $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:629:            'items' => 'required|array',
+  backend\app\Http\Controllers\Api\AdminController.php:630:            'items.*.id' => 'required|exists:categories,id',
+  backend\app\Http\Controllers\Api\AdminController.php:631:            'items.*.sort_order' => 
+'required|integer|min:0',
+  backend\app\Http\Controllers\Api\AdminController.php:632:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:633:
+  backend\app\Http\Controllers\Api\AdminController.php:634:        foreach ($request->items as $item) {
+  backend\app\Http\Controllers\Api\AdminController.php:635:            Category::where('id', 
+$item['id'])->update(['sort_order' => $item['sort_order']]);
+  backend\app\Http\Controllers\Api\AdminController.php:636:        }
+  backend\app\Http\Controllers\Api\AdminController.php:637:
+  backend\app\Http\Controllers\Api\AdminController.php:638:        Cache::forget('categories_mega_menu');
+  backend\app\Http\Controllers\Api\AdminController.php:639:        return response()->json(['message' => 'Categories 
+reordered']);
+  backend\app\Http\Controllers\Api\AdminController.php:640:    }
+  backend\app\Http\Controllers\Api\AdminController.php:641:
+  backend\app\Http\Controllers\Api\AdminController.php:642:    public function createCategory(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:643:    {
+  backend\app\Http\Controllers\Api\AdminController.php:644:        $validated = $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:645:            'name' => 'required|string|max:255',
+  backend\app\Http\Controllers\Api\AdminController.php:646:            'slug' => 
+'required|string|max:255|unique:categories',
+  backend\app\Http\Controllers\Api\AdminController.php:647:            'icon' => 'nullable|string',
+  backend\app\Http\Controllers\Api\AdminController.php:648:            'image' => 'nullable|string',
+  backend\app\Http\Controllers\Api\AdminController.php:649:            'description' => 'nullable|string',
+  backend\app\Http\Controllers\Api\AdminController.php:650:            'parent_id' => 'nullable|exists:categories,id',
+  backend\app\Http\Controllers\Api\AdminController.php:651:            'is_active' => 'sometimes|boolean',
+  backend\app\Http\Controllers\Api\AdminController.php:652:            'is_featured' => 'sometimes|boolean',
+  backend\app\Http\Controllers\Api\AdminController.php:653:            'is_trending' => 'sometimes|boolean',
+  backend\app\Http\Controllers\Api\AdminController.php:654:            'category_badge' => 'nullable|string|max:50',
+  backend\app\Http\Controllers\Api\AdminController.php:655:            'sort_order' => 'sometimes|integer',
+  backend\app\Http\Controllers\Api\AdminController.php:656:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:657:
+  backend\app\Http\Controllers\Api\AdminController.php:658:        $category = Category::create($validated);
+  backend\app\Http\Controllers\Api\AdminController.php:659:        return response()->json($category, 201);
+  backend\app\Http\Controllers\Api\AdminController.php:660:    }
+  backend\app\Http\Controllers\Api\AdminController.php:661:
+  backend\app\Http\Controllers\Api\AdminController.php:662:    public function updateCategory(Request $request, $id)
+  backend\app\Http\Controllers\Api\AdminController.php:663:    {
+  backend\app\Http\Controllers\Api\AdminController.php:664:        $category = Category::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:665:        
+  backend\app\Http\Controllers\Api\AdminController.php:666:        $validated = $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:667:            'name' => 'sometimes|string|max:255',
+  backend\app\Http\Controllers\Api\AdminController.php:668:            'slug' => 
+'sometimes|string|max:255|unique:categories,slug,' . $id,
+  backend\app\Http\Controllers\Api\AdminController.php:669:            'icon' => 'nullable|string',
+  backend\app\Http\Controllers\Api\AdminController.php:670:            'image' => 'nullable|string',
+  backend\app\Http\Controllers\Api\AdminController.php:671:            'description' => 'nullable|string',
+> backend\app\Http\Controllers\Api\AdminController.php:683:    public function deleteCategory($id)
+  backend\app\Http\Controllers\Api\AdminController.php:684:    {
+  backend\app\Http\Controllers\Api\AdminController.php:685:        $category = Category::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:686:        $category->delete();
+  backend\app\Http\Controllers\Api\AdminController.php:687:        return response()->json(['message' => 'Category 
+deleted']);
+  backend\app\Http\Controllers\Api\AdminController.php:688:    }
+  backend\app\Http\Controllers\Api\AdminController.php:689:
+> backend\app\Http\Controllers\Api\AdminController.php:690:    public function uploadCategoryImage(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:691:    {
+  backend\app\Http\Controllers\Api\AdminController.php:692:        $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:693:            'image' => 
+'required|file|mimes:jpeg,png,jpg,webp,svg|max:2048',
+  backend\app\Http\Controllers\Api\AdminController.php:694:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:695:
+  backend\app\Http\Controllers\Api\AdminController.php:696:        $file = $request->file('image');
+  backend\app\Http\Controllers\Api\AdminController.php:697:        $filename = time() . '_' . 
+Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
+  backend\app\Http\Controllers\Api\AdminController.php:698:        $path = $file->storeAs('categories', $filename, 
+'public');
+  backend\app\Http\Controllers\Api\AdminController.php:699:
+  backend\app\Http\Controllers\Api\AdminController.php:700:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:701:            'url' => Storage::url($path),
+  backend\app\Http\Controllers\Api\AdminController.php:702:            'path' => $path,
+  backend\app\Http\Controllers\Api\AdminController.php:703:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:704:    }
+  backend\app\Http\Controllers\Api\AdminController.php:705:
+  backend\app\Http\Controllers\Api\AdminController.php:706:    // Locations Management
+  backend\app\Http\Controllers\Api\AdminController.php:707:    public function locations(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:708:    {
+  backend\app\Http\Controllers\Api\AdminController.php:709:        $locations = Location::where('is_active', true)
+  backend\app\Http\Controllers\Api\AdminController.php:710:            ->whereNull('parent_id')
+  backend\app\Http\Controllers\Api\AdminController.php:711:            ->with(['children' => function ($query) {
+  backend\app\Http\Controllers\Api\AdminController.php:712:                $query->where('is_active', 
+true)->orderBy('name');
+  backend\app\Http\Controllers\Api\AdminController.php:713:            }])
+  backend\app\Http\Controllers\Api\AdminController.php:714:            ->orderBy('name')
+  backend\app\Http\Controllers\Api\AdminController.php:715:            ->get()
+  backend\app\Http\Controllers\Api\AdminController.php:716:            ->map(function ($state) {
+  backend\app\Http\Controllers\Api\AdminController.php:717:                return [
+  backend\app\Http\Controllers\Api\AdminController.php:718:                    'id' => $state->id,
+  backend\app\Http\Controllers\Api\AdminController.php:719:                    'name' => $state->name,
+  backend\app\Http\Controllers\Api\AdminController.php:720:                    'slug' => $state->slug,
+  backend\app\Http\Controllers\Api\AdminController.php:721:                    'lgas' => 
+$state->children->map(function ($lga) {
+  backend\app\Http\Controllers\Api\AdminController.php:722:                        return [
+  backend\app\Http\Controllers\Api\AdminController.php:723:                            'id' => $lga->id,
+  backend\app\Http\Controllers\Api\AdminController.php:724:                            'name' => $lga->name
+  backend\app\Http\Controllers\Api\AdminController.php:725:                        ];
+  backend\app\Http\Controllers\Api\AdminController.php:726:                    })
+  backend\app\Http\Controllers\Api\AdminController.php:727:                ];
+  backend\app\Http\Controllers\Api\AdminController.php:728:            });
+  backend\app\Http\Controllers\Api\AdminController.php:729:        
+  backend\app\Http\Controllers\Api\AdminController.php:730:        return response()->json(['data' => $locations]);
+  backend\app\Http\Controllers\Api\AdminController.php:731:    }
+  backend\app\Http\Controllers\Api\AdminController.php:732:
+  backend\app\Http\Controllers\Api\AdminController.php:733:    public function createLocation(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:734:    {
+  backend\app\Http\Controllers\Api\AdminController.php:735:        $validated = $request->validate([
+> backend\app\Http\Controllers\Api\AdminController.php:767:    public function reports(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:768:    {
+  backend\app\Http\Controllers\Api\AdminController.php:769:        $reports = DB::table('reports')
+  backend\app\Http\Controllers\Api\AdminController.php:770:            ->join('users', 'reports.user_id', '=', 
+'users.id')
+  backend\app\Http\Controllers\Api\AdminController.php:771:            ->join('ads', 'reports.ad_id', '=', 'ads.id')
+  backend\app\Http\Controllers\Api\AdminController.php:772:            ->select('reports.*', 'users.name as 
+reporter_name', 'ads.title as ad_title')
+  backend\app\Http\Controllers\Api\AdminController.php:773:            ->orderBy('reports.created_at', 'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:774:            ->paginate(20);
+  backend\app\Http\Controllers\Api\AdminController.php:775:
+  backend\app\Http\Controllers\Api\AdminController.php:776:        return response()->json($reports);
+  backend\app\Http\Controllers\Api\AdminController.php:777:    }
+  backend\app\Http\Controllers\Api\AdminController.php:778:
+> backend\app\Http\Controllers\Api\AdminController.php:779:    public function resolveReport($id)
+  backend\app\Http\Controllers\Api\AdminController.php:780:    {
+  backend\app\Http\Controllers\Api\AdminController.php:781:        DB::table('reports')->where('id', 
+$id)->update(['status' => 'resolved']);
+  backend\app\Http\Controllers\Api\AdminController.php:782:        return response()->json(['message' => 'Report 
+resolved']);
+  backend\app\Http\Controllers\Api\AdminController.php:783:    }
+  backend\app\Http\Controllers\Api\AdminController.php:784:
+  backend\app\Http\Controllers\Api\AdminController.php:785:    // Analytics
+> backend\app\Http\Controllers\Api\AdminController.php:786:    public function analytics(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:787:    {
+  backend\app\Http\Controllers\Api\AdminController.php:788:        $days = match($request->period) {
+  backend\app\Http\Controllers\Api\AdminController.php:789:            '7days' => 7,
+  backend\app\Http\Controllers\Api\AdminController.php:790:            '30days' => 30,
+  backend\app\Http\Controllers\Api\AdminController.php:791:            '90days' => 90,
+  backend\app\Http\Controllers\Api\AdminController.php:792:            'year' => 365,
+  backend\app\Http\Controllers\Api\AdminController.php:793:            default => 7,
+  backend\app\Http\Controllers\Api\AdminController.php:794:        };
+  backend\app\Http\Controllers\Api\AdminController.php:795:        
+  backend\app\Http\Controllers\Api\AdminController.php:796:        $adsByDay = Ad::select(DB::raw('DATE(created_at) as 
+date'), DB::raw('COUNT(*) as count'))
+  backend\app\Http\Controllers\Api\AdminController.php:797:            ->where('created_at', '>=', 
+now()->subDays($days))
+  backend\app\Http\Controllers\Api\AdminController.php:798:            ->groupBy('date')
+  backend\app\Http\Controllers\Api\AdminController.php:799:            ->orderBy('date')
+  backend\app\Http\Controllers\Api\AdminController.php:800:            ->get();
+  backend\app\Http\Controllers\Api\AdminController.php:801:
+  backend\app\Http\Controllers\Api\AdminController.php:802:        $usersByDay = 
+User::select(DB::raw('DATE(created_at) as date'), DB::raw('COUNT(*) as count'))
+  backend\app\Http\Controllers\Api\AdminController.php:803:            ->where('created_at', '>=', 
+now()->subDays($days))
+  backend\app\Http\Controllers\Api\AdminController.php:804:            ->groupBy('date')
+  backend\app\Http\Controllers\Api\AdminController.php:805:            ->orderBy('date')
+  backend\app\Http\Controllers\Api\AdminController.php:806:            ->get();
+  backend\app\Http\Controllers\Api\AdminController.php:807:
+  backend\app\Http\Controllers\Api\AdminController.php:808:        $categoryStats = Category::withCount('ads')
+  backend\app\Http\Controllers\Api\AdminController.php:809:            ->orderBy('ads_count', 'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:810:            ->limit(10)
+  backend\app\Http\Controllers\Api\AdminController.php:811:            ->get();
+  backend\app\Http\Controllers\Api\AdminController.php:812:
+  backend\app\Http\Controllers\Api\AdminController.php:813:        // Transform data for frontend charts
+  backend\app\Http\Controllers\Api\AdminController.php:814:        $userGrowth = $usersByDay->map(function($item) {
+  backend\app\Http\Controllers\Api\AdminController.php:815:            return [
+  backend\app\Http\Controllers\Api\AdminController.php:816:                'name' => 
+Carbon::parse($item->date)->format('M d'),
+  backend\app\Http\Controllers\Api\AdminController.php:817:                'users' => (int) $item->count
+  backend\app\Http\Controllers\Api\AdminController.php:818:            ];
+  backend\app\Http\Controllers\Api\AdminController.php:819:        })->toArray();
+  backend\app\Http\Controllers\Api\AdminController.php:820:
+  backend\app\Http\Controllers\Api\AdminController.php:821:        $adsPosted = $adsByDay->map(function($item) {
+  backend\app\Http\Controllers\Api\AdminController.php:822:            return [
+  backend\app\Http\Controllers\Api\AdminController.php:823:                'name' => 
+Carbon::parse($item->date)->format('M d'),
+  backend\app\Http\Controllers\Api\AdminController.php:824:                'ads' => (int) $item->count
+  backend\app\Http\Controllers\Api\AdminController.php:825:            ];
+  backend\app\Http\Controllers\Api\AdminController.php:826:        })->toArray();
+  backend\app\Http\Controllers\Api\AdminController.php:827:
+  backend\app\Http\Controllers\Api\AdminController.php:828:        $categoryColorsArr = ['#0ea5e9', '#8b5cf6', 
+'#ec4899', '#10b981', '#f59e0b', '#6366f1', '#64748b', '#f97316', '#a855f7', '#3b82f6'];
+  backend\app\Http\Controllers\Api\AdminController.php:829:        $categoryDistribution = 
+$categoryStats->map(function($cat, $index) use ($categoryColorsArr) {
+  backend\app\Http\Controllers\Api\AdminController.php:830:            return [
+  backend\app\Http\Controllers\Api\AdminController.php:831:                'name' => $cat->name,
+> backend\app\Http\Controllers\Api\AdminController.php:866:    public function statesAnalytics(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:867:    {
+  backend\app\Http\Controllers\Api\AdminController.php:868:        $limit = $request->limit ?? 20;
+  backend\app\Http\Controllers\Api\AdminController.php:869:        $sortBy = $request->sort_by ?? 'total_ads';
+  backend\app\Http\Controllers\Api\AdminController.php:870:        $sortOrder = $request->sort_order ?? 'desc';
+  backend\app\Http\Controllers\Api\AdminController.php:871:
+  backend\app\Http\Controllers\Api\AdminController.php:872:        $statesData = Ad::select('locations.name as 
+state_name', 'locations.id as location_id')
+  backend\app\Http\Controllers\Api\AdminController.php:873:            ->join('locations', 'ads.location_id', '=', 
+'locations.id')
+  backend\app\Http\Controllers\Api\AdminController.php:874:            ->where('ads.status', 'active')
+  backend\app\Http\Controllers\Api\AdminController.php:875:            ->groupBy('locations.id', 'locations.name')
+  backend\app\Http\Controllers\Api\AdminController.php:876:            ->selectRaw('COUNT(ads.id) as total_ads')
+  backend\app\Http\Controllers\Api\AdminController.php:877:            ->orderBy('total_ads', 'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:878:            ->limit($limit)
+  backend\app\Http\Controllers\Api\AdminController.php:879:            ->get();
+  backend\app\Http\Controllers\Api\AdminController.php:880:
+  backend\app\Http\Controllers\Api\AdminController.php:881:        $result = [];
+  backend\app\Http\Controllers\Api\AdminController.php:882:        foreach ($statesData as $state) {
+  backend\app\Http\Controllers\Api\AdminController.php:883:            $topCategories = Ad::select('categories.name', 
+'categories.id')
+  backend\app\Http\Controllers\Api\AdminController.php:884:                ->join('categories', 'ads.category_id', 
+'=', 'categories.id')
+  backend\app\Http\Controllers\Api\AdminController.php:885:                ->where('ads.location_id', 
+$state->location_id)
+  backend\app\Http\Controllers\Api\AdminController.php:886:                ->where('ads.status', 'active')
+  backend\app\Http\Controllers\Api\AdminController.php:887:                ->groupBy('categories.id', 
+'categories.name')
+  backend\app\Http\Controllers\Api\AdminController.php:888:                ->selectRaw('COUNT(ads.id) as ad_count')
+  backend\app\Http\Controllers\Api\AdminController.php:889:                ->orderBy('ad_count', 'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:890:                ->limit(3)
+  backend\app\Http\Controllers\Api\AdminController.php:891:                ->pluck('name')
+  backend\app\Http\Controllers\Api\AdminController.php:892:                ->toArray();
+  backend\app\Http\Controllers\Api\AdminController.php:893:
+  backend\app\Http\Controllers\Api\AdminController.php:894:            $result[] = [
+  backend\app\Http\Controllers\Api\AdminController.php:895:                'state' => $state->state_name,
+  backend\app\Http\Controllers\Api\AdminController.php:896:                'total_ads' => (int) $state->total_ads,
+  backend\app\Http\Controllers\Api\AdminController.php:897:                'top_categories' => $topCategories,
+  backend\app\Http\Controllers\Api\AdminController.php:898:            ];
+  backend\app\Http\Controllers\Api\AdminController.php:899:        }
+  backend\app\Http\Controllers\Api\AdminController.php:900:
+  backend\app\Http\Controllers\Api\AdminController.php:901:        if ($sortBy === 'total_ads') {
+  backend\app\Http\Controllers\Api\AdminController.php:902:            usort($result, function ($a, $b) use 
+($sortOrder) {
+  backend\app\Http\Controllers\Api\AdminController.php:903:                return $sortOrder === 'desc' ? 
+$b['total_ads'] - $a['total_ads'] : $a['total_ads'] - $b['total_ads'];
+  backend\app\Http\Controllers\Api\AdminController.php:904:            });
+  backend\app\Http\Controllers\Api\AdminController.php:905:        }
+  backend\app\Http\Controllers\Api\AdminController.php:906:
+  backend\app\Http\Controllers\Api\AdminController.php:907:        return response()->json($result);
+  backend\app\Http\Controllers\Api\AdminController.php:908:    }
+  backend\app\Http\Controllers\Api\AdminController.php:909:
+  backend\app\Http\Controllers\Api\AdminController.php:910:    // Messages (Admin view)
+> backend\app\Http\Controllers\Api\AdminController.php:911:    public function messages()
+  backend\app\Http\Controllers\Api\AdminController.php:912:    {
+  backend\app\Http\Controllers\Api\AdminController.php:913:        $messages = DB::table('conversations')
+  backend\app\Http\Controllers\Api\AdminController.php:914:            ->join('users as sender', 
+'conversations.sender_id', '=', 'sender.id')
+  backend\app\Http\Controllers\Api\AdminController.php:915:            ->join('users as receiver', 
+'conversations.receiver_id', '=', 'receiver.id')
+  backend\app\Http\Controllers\Api\AdminController.php:916:            ->select('conversations.*', 'sender.name as 
+sender_name', 'receiver.name as receiver_name')
+  backend\app\Http\Controllers\Api\AdminController.php:917:            ->orderBy('conversations.updated_at', 'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:918:            ->paginate(20);
+  backend\app\Http\Controllers\Api\AdminController.php:919:
+  backend\app\Http\Controllers\Api\AdminController.php:920:        return response()->json($messages);
+  backend\app\Http\Controllers\Api\AdminController.php:921:    }
+  backend\app\Http\Controllers\Api\AdminController.php:922:
+  backend\app\Http\Controllers\Api\AdminController.php:923:    // Broadcast
+> backend\app\Http\Controllers\Api\AdminController.php:924:    public function broadcast(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:925:    {
+  backend\app\Http\Controllers\Api\AdminController.php:926:        $validated = $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:927:            'title' => 'required|string|max:255',
+  backend\app\Http\Controllers\Api\AdminController.php:928:            'message' => 'required|string',
+  backend\app\Http\Controllers\Api\AdminController.php:929:            'recipient_type' => 
+'required|in:all,users,admins',
+  backend\app\Http\Controllers\Api\AdminController.php:930:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:931:
+  backend\app\Http\Controllers\Api\AdminController.php:932:        // Get users to notify
+  backend\app\Http\Controllers\Api\AdminController.php:933:        $users = User::query();
+  backend\app\Http\Controllers\Api\AdminController.php:934:        
+  backend\app\Http\Controllers\Api\AdminController.php:935:        if ($validated['recipient_type'] === 'admins') {
+  backend\app\Http\Controllers\Api\AdminController.php:936:            $users->where('role', 'admin');
+  backend\app\Http\Controllers\Api\AdminController.php:937:        } elseif ($validated['recipient_type'] === 'users') 
+{
+  backend\app\Http\Controllers\Api\AdminController.php:938:            $users->where('role', 'user');
+  backend\app\Http\Controllers\Api\AdminController.php:939:        }
+  backend\app\Http\Controllers\Api\AdminController.php:940:        
+  backend\app\Http\Controllers\Api\AdminController.php:941:        $recipients = $users->get();
+  backend\app\Http\Controllers\Api\AdminController.php:942:        $count = 0;
+  backend\app\Http\Controllers\Api\AdminController.php:943:        
+  backend\app\Http\Controllers\Api\AdminController.php:944:        foreach ($recipients as $user) {
+  backend\app\Http\Controllers\Api\AdminController.php:945:            Notification::create([
+  backend\app\Http\Controllers\Api\AdminController.php:946:                'user_id' => $user->id,
+  backend\app\Http\Controllers\Api\AdminController.php:947:                'type' => 'broadcast',
+  backend\app\Http\Controllers\Api\AdminController.php:948:                'title' => $validated['title'],
+  backend\app\Http\Controllers\Api\AdminController.php:949:                'message' => $validated['message'],
+  backend\app\Http\Controllers\Api\AdminController.php:950:                'data' => ['broadcast' => true],
+  backend\app\Http\Controllers\Api\AdminController.php:951:            ]);
+  backend\app\Http\Controllers\Api\AdminController.php:952:            $count++;
+  backend\app\Http\Controllers\Api\AdminController.php:953:        }
+  backend\app\Http\Controllers\Api\AdminController.php:954:        
+  backend\app\Http\Controllers\Api\AdminController.php:955:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:956:            'success' => true,
+  backend\app\Http\Controllers\Api\AdminController.php:957:            'message' => 'Broadcast sent successfully',
+  backend\app\Http\Controllers\Api\AdminController.php:958:            'recipients' => $count,
+  backend\app\Http\Controllers\Api\AdminController.php:959:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:960:    }
+  backend\app\Http\Controllers\Api\AdminController.php:961:
+  backend\app\Http\Controllers\Api\AdminController.php:962:    // Settings
+> backend\app\Http\Controllers\Api\AdminController.php:963:    public function settings()
+  backend\app\Http\Controllers\Api\AdminController.php:964:    {
+  backend\app\Http\Controllers\Api\AdminController.php:965:        $settings = DB::table('settings')->pluck('value', 
+'key');
+  backend\app\Http\Controllers\Api\AdminController.php:966:        return response()->json($settings);
+  backend\app\Http\Controllers\Api\AdminController.php:967:    }
+  backend\app\Http\Controllers\Api\AdminController.php:968:
+> backend\app\Http\Controllers\Api\AdminController.php:969:    public function updateSettings(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:970:    {
+  backend\app\Http\Controllers\Api\AdminController.php:971:        foreach ($request->all() as $key => $value) {
+  backend\app\Http\Controllers\Api\AdminController.php:972:            DB::table('settings')->updateOrInsert(
+  backend\app\Http\Controllers\Api\AdminController.php:973:                ['key' => $key],
+  backend\app\Http\Controllers\Api\AdminController.php:974:                ['value' => $value, 'updated_at' => now()]
+  backend\app\Http\Controllers\Api\AdminController.php:975:            );
+  backend\app\Http\Controllers\Api\AdminController.php:976:        }
+  backend\app\Http\Controllers\Api\AdminController.php:977:        return response()->json(['message' => 'Settings 
+updated']);
+  backend\app\Http\Controllers\Api\AdminController.php:978:    }
+  backend\app\Http\Controllers\Api\AdminController.php:979:
+  backend\app\Http\Controllers\Api\AdminController.php:980:    // Bank Transfer Management
+> backend\app\Http\Controllers\Api\AdminController.php:981:    public function bankTransfers(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:982:    {
+  backend\app\Http\Controllers\Api\AdminController.php:983:        $query = Transaction::with(['user', 'wallet'])
+  backend\app\Http\Controllers\Api\AdminController.php:984:            ->where('payment_method', 'bank_transfer')
+  backend\app\Http\Controllers\Api\AdminController.php:985:            ->where('type', 'credit');
+  backend\app\Http\Controllers\Api\AdminController.php:986:
+  backend\app\Http\Controllers\Api\AdminController.php:987:        // Filter by status
+  backend\app\Http\Controllers\Api\AdminController.php:988:        if ($request->status && $request->status !== 'all') 
+{
+  backend\app\Http\Controllers\Api\AdminController.php:989:            $query->where('status', $request->status);
+  backend\app\Http\Controllers\Api\AdminController.php:990:        }
+  backend\app\Http\Controllers\Api\AdminController.php:991:
+  backend\app\Http\Controllers\Api\AdminController.php:992:        // Search by user email or reference
+  backend\app\Http\Controllers\Api\AdminController.php:993:        if ($request->search) {
+  backend\app\Http\Controllers\Api\AdminController.php:994:            $search = $request->search;
+  backend\app\Http\Controllers\Api\AdminController.php:995:            $query->where(function($q) use ($search) {
+  backend\app\Http\Controllers\Api\AdminController.php:996:                $q->where('reference', 'like', 
+"%{$search}%")
+  backend\app\Http\Controllers\Api\AdminController.php:997:                  ->orWhereHas('user', function($userQuery) 
+use ($search) {
+  backend\app\Http\Controllers\Api\AdminController.php:998:                      $userQuery->where('email', 'like', 
+"%{$search}%")
+  backend\app\Http\Controllers\Api\AdminController.php:999:                               ->orWhere('name', 'like', 
+"%{$search}%");
+  backend\app\Http\Controllers\Api\AdminController.php:1000:                  });
+  backend\app\Http\Controllers\Api\AdminController.php:1001:            });
+  backend\app\Http\Controllers\Api\AdminController.php:1002:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1003:
+  backend\app\Http\Controllers\Api\AdminController.php:1004:        $transfers = $query->orderBy('created_at', 
+'desc')->paginate(20);
+  backend\app\Http\Controllers\Api\AdminController.php:1005:
+  backend\app\Http\Controllers\Api\AdminController.php:1006:        return response()->json($transfers);
+  backend\app\Http\Controllers\Api\AdminController.php:1007:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1008:
+> backend\app\Http\Controllers\Api\AdminController.php:1009:    public function approveBankTransfer(Request $request, 
+$id)
+  backend\app\Http\Controllers\Api\AdminController.php:1010:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1011:        $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:1012:            'admin_note' => 'nullable|string|max:500',
+  backend\app\Http\Controllers\Api\AdminController.php:1013:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1014:
+  backend\app\Http\Controllers\Api\AdminController.php:1015:        $transaction = Transaction::with(['user', 
+'wallet'])->findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1016:
+  backend\app\Http\Controllers\Api\AdminController.php:1017:        // Check if already processed
+  backend\app\Http\Controllers\Api\AdminController.php:1018:        if ($transaction->status !== 'pending') {
+  backend\app\Http\Controllers\Api\AdminController.php:1019:            return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:1020:                'message' => 'Transaction has already been 
+processed',
+  backend\app\Http\Controllers\Api\AdminController.php:1021:            ], 400);
+  backend\app\Http\Controllers\Api\AdminController.php:1022:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1023:
+  backend\app\Http\Controllers\Api\AdminController.php:1024:        // Use DB transaction for atomicity
+  backend\app\Http\Controllers\Api\AdminController.php:1025:        DB::transaction(function () use ($transaction, 
+$request) {
+  backend\app\Http\Controllers\Api\AdminController.php:1026:            $wallet = $transaction->wallet;
+  backend\app\Http\Controllers\Api\AdminController.php:1027:            $balanceBefore = $wallet->balance;
+  backend\app\Http\Controllers\Api\AdminController.php:1028:
+  backend\app\Http\Controllers\Api\AdminController.php:1029:            // Credit wallet
+  backend\app\Http\Controllers\Api\AdminController.php:1030:            $wallet->increment('balance', 
+$transaction->amount);
+  backend\app\Http\Controllers\Api\AdminController.php:1031:            $wallet->refresh();
+  backend\app\Http\Controllers\Api\AdminController.php:1032:
+  backend\app\Http\Controllers\Api\AdminController.php:1033:            // Update transaction
+  backend\app\Http\Controllers\Api\AdminController.php:1034:            $transaction->update([
+  backend\app\Http\Controllers\Api\AdminController.php:1035:                'status' => 'success',
+  backend\app\Http\Controllers\Api\AdminController.php:1036:                'balance_before' => $balanceBefore,
+  backend\app\Http\Controllers\Api\AdminController.php:1037:                'balance_after' => $wallet->balance,
+  backend\app\Http\Controllers\Api\AdminController.php:1038:                'processed_at' => now(),
+  backend\app\Http\Controllers\Api\AdminController.php:1039:                'processed_by' => $request->user()->id,
+  backend\app\Http\Controllers\Api\AdminController.php:1040:                'admin_note' => $request->admin_note,
+  backend\app\Http\Controllers\Api\AdminController.php:1041:                'is_suspicious' => false, // Clear 
+suspicious flag after manual review
+  backend\app\Http\Controllers\Api\AdminController.php:1042:            ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1043:
+  backend\app\Http\Controllers\Api\AdminController.php:1044:            // Log the action
+  backend\app\Http\Controllers\Api\AdminController.php:1045:            \Illuminate\Support\Facades\Log::info('Bank 
+transfer approved', [
+  backend\app\Http\Controllers\Api\AdminController.php:1046:                'transaction_id' => $transaction->id,
+  backend\app\Http\Controllers\Api\AdminController.php:1047:                'admin_id' => $request->user()->id,
+  backend\app\Http\Controllers\Api\AdminController.php:1048:                'amount' => $transaction->amount,
+  backend\app\Http\Controllers\Api\AdminController.php:1049:            ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1050:        });
+  backend\app\Http\Controllers\Api\AdminController.php:1051:
+  backend\app\Http\Controllers\Api\AdminController.php:1052:        // Send notification to user
+  backend\app\Http\Controllers\Api\AdminController.php:1053:        $transaction->user->notify(new 
+\App\Notifications\WalletFundedNotification(
+  backend\app\Http\Controllers\Api\AdminController.php:1054:            $transaction->amount,
+> backend\app\Http\Controllers\Api\AdminController.php:1064:    public function rejectBankTransfer(Request $request, 
+$id)
+  backend\app\Http\Controllers\Api\AdminController.php:1065:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1066:        $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:1067:            'admin_note' => 'required|string|max:500',
+  backend\app\Http\Controllers\Api\AdminController.php:1068:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1069:
+  backend\app\Http\Controllers\Api\AdminController.php:1070:        $transaction = Transaction::with(['user', 
+'wallet'])->findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1071:
+  backend\app\Http\Controllers\Api\AdminController.php:1072:        // Check if already processed
+  backend\app\Http\Controllers\Api\AdminController.php:1073:        if ($transaction->status !== 'pending') {
+  backend\app\Http\Controllers\Api\AdminController.php:1074:            return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:1075:                'message' => 'Transaction has already been 
+processed',
+  backend\app\Http\Controllers\Api\AdminController.php:1076:            ], 400);
+  backend\app\Http\Controllers\Api\AdminController.php:1077:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1078:
+  backend\app\Http\Controllers\Api\AdminController.php:1079:        // Update transaction
+  backend\app\Http\Controllers\Api\AdminController.php:1080:        $transaction->update([
+  backend\app\Http\Controllers\Api\AdminController.php:1081:            'status' => 'failed',
+  backend\app\Http\Controllers\Api\AdminController.php:1082:            'processed_at' => now(),
+  backend\app\Http\Controllers\Api\AdminController.php:1083:            'processed_by' => $request->user()->id,
+  backend\app\Http\Controllers\Api\AdminController.php:1084:            'admin_note' => $request->admin_note,
+  backend\app\Http\Controllers\Api\AdminController.php:1085:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1086:
+  backend\app\Http\Controllers\Api\AdminController.php:1087:        // Log the action
+  backend\app\Http\Controllers\Api\AdminController.php:1088:        \Illuminate\Support\Facades\Log::info('Bank 
+transfer rejected', [
+  backend\app\Http\Controllers\Api\AdminController.php:1089:            'transaction_id' => $transaction->id,
+  backend\app\Http\Controllers\Api\AdminController.php:1090:            'admin_id' => $request->user()->id,
+  backend\app\Http\Controllers\Api\AdminController.php:1091:            'reason' => $request->admin_note,
+  backend\app\Http\Controllers\Api\AdminController.php:1092:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1093:
+  backend\app\Http\Controllers\Api\AdminController.php:1094:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:1095:            'message' => 'Bank transfer rejected',
+  backend\app\Http\Controllers\Api\AdminController.php:1096:            'transaction' => $transaction->fresh(),
+  backend\app\Http\Controllers\Api\AdminController.php:1097:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1098:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1099:
+> backend\app\Http\Controllers\Api\AdminController.php:1100:    public function getBankTransferStats()
+  backend\app\Http\Controllers\Api\AdminController.php:1101:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1102:        $stats = [
+  backend\app\Http\Controllers\Api\AdminController.php:1103:            'pending' => 
+Transaction::where('payment_method', 'bank_transfer')
+  backend\app\Http\Controllers\Api\AdminController.php:1104:                ->where('status', 'pending')
+  backend\app\Http\Controllers\Api\AdminController.php:1105:                ->count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1106:            'approved' => 
+Transaction::where('payment_method', 'bank_transfer')
+  backend\app\Http\Controllers\Api\AdminController.php:1107:                ->where('status', 'success')
+  backend\app\Http\Controllers\Api\AdminController.php:1108:                ->count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1109:            'rejected' => 
+Transaction::where('payment_method', 'bank_transfer')
+  backend\app\Http\Controllers\Api\AdminController.php:1110:                ->where('status', 'failed')
+  backend\app\Http\Controllers\Api\AdminController.php:1111:                ->count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1112:            'suspicious' => 
+Transaction::where('payment_method', 'bank_transfer')
+  backend\app\Http\Controllers\Api\AdminController.php:1113:                ->where('is_suspicious', true)
+  backend\app\Http\Controllers\Api\AdminController.php:1114:                ->where('status', 'pending')
+  backend\app\Http\Controllers\Api\AdminController.php:1115:                ->count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1116:            'total_amount_pending' => 
+Transaction::where('payment_method', 'bank_transfer')
+  backend\app\Http\Controllers\Api\AdminController.php:1117:                ->where('status', 'pending')
+  backend\app\Http\Controllers\Api\AdminController.php:1118:                ->sum('amount'),
+  backend\app\Http\Controllers\Api\AdminController.php:1119:            'total_amount_approved' => 
+Transaction::where('payment_method', 'bank_transfer')
+  backend\app\Http\Controllers\Api\AdminController.php:1120:                ->where('status', 'success')
+  backend\app\Http\Controllers\Api\AdminController.php:1121:                ->sum('amount'),
+  backend\app\Http\Controllers\Api\AdminController.php:1122:        ];
+  backend\app\Http\Controllers\Api\AdminController.php:1123:
+  backend\app\Http\Controllers\Api\AdminController.php:1124:        return response()->json($stats);
+  backend\app\Http\Controllers\Api\AdminController.php:1125:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1126:
+  backend\app\Http\Controllers\Api\AdminController.php:1127:    // Admin Notifications - Get recent admin-relevant 
+notifications
+> backend\app\Http\Controllers\Api\AdminController.php:1128:    public function notifications(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:1129:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1130:        // Get notifications from admin_notifications 
+table (only pending ads and reports)
+  backend\app\Http\Controllers\Api\AdminController.php:1131:        $notifications = 
+\App\Models\AdminNotification::orderBy('created_at', 'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:1132:            ->limit(20)
+  backend\app\Http\Controllers\Api\AdminController.php:1133:            ->get()
+  backend\app\Http\Controllers\Api\AdminController.php:1134:            ->map(function($notification) {
+  backend\app\Http\Controllers\Api\AdminController.php:1135:                return [
+  backend\app\Http\Controllers\Api\AdminController.php:1136:                    'id' => $notification->id,
+  backend\app\Http\Controllers\Api\AdminController.php:1137:                    'type' => $notification->type,
+  backend\app\Http\Controllers\Api\AdminController.php:1138:                    'title' => $notification->title,
+  backend\app\Http\Controllers\Api\AdminController.php:1139:                    'message' => $notification->message,
+  backend\app\Http\Controllers\Api\AdminController.php:1140:                    'is_read' => $notification->is_read,
+  backend\app\Http\Controllers\Api\AdminController.php:1141:                    'created_at' => 
+$notification->created_at->toISOString(),
+  backend\app\Http\Controllers\Api\AdminController.php:1142:                    'data' => [
+  backend\app\Http\Controllers\Api\AdminController.php:1143:                        'reference_type' => 
+$notification->reference_type,
+  backend\app\Http\Controllers\Api\AdminController.php:1144:                        'reference_id' => 
+$notification->reference_id,
+  backend\app\Http\Controllers\Api\AdminController.php:1145:                    ],
+  backend\app\Http\Controllers\Api\AdminController.php:1146:                ];
+  backend\app\Http\Controllers\Api\AdminController.php:1147:            });
+  backend\app\Http\Controllers\Api\AdminController.php:1148:        
+  backend\app\Http\Controllers\Api\AdminController.php:1149:        // Get pending ads count for badge
+  backend\app\Http\Controllers\Api\AdminController.php:1150:        $pendingAdsCount = 
+\App\Models\AdminNotification::where('type', 'new_ad_pending')
+  backend\app\Http\Controllers\Api\AdminController.php:1151:            ->where('is_read', false)
+  backend\app\Http\Controllers\Api\AdminController.php:1152:            ->count();
+  backend\app\Http\Controllers\Api\AdminController.php:1153:        
+  backend\app\Http\Controllers\Api\AdminController.php:1154:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:1155:            'data' => $notifications,
+  backend\app\Http\Controllers\Api\AdminController.php:1156:            'pending_ads_count' => $pendingAdsCount,
+  backend\app\Http\Controllers\Api\AdminController.php:1157:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1158:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1159:    
+  backend\app\Http\Controllers\Api\AdminController.php:1160:    // Mark admin notification as read
+> backend\app\Http\Controllers\Api\AdminController.php:1161:    public function markNotificationRead($id)
+  backend\app\Http\Controllers\Api\AdminController.php:1162:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1163:        $notification = 
+\App\Models\AdminNotification::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1164:        $notification->update(['is_read' => true]);
+  backend\app\Http\Controllers\Api\AdminController.php:1165:        
+  backend\app\Http\Controllers\Api\AdminController.php:1166:        return response()->json(['success' => true]);
+  backend\app\Http\Controllers\Api\AdminController.php:1167:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1168:
+> backend\app\Http\Controllers\Api\AdminController.php:1169:    public function payments(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:1170:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1171:        $validated = $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:1172:            'status' => 
+'nullable|in:pending,paid,failed,expired,cancelled',
+  backend\app\Http\Controllers\Api\AdminController.php:1173:            'type' => 'nullable|in:boost,wallet,other',
+  backend\app\Http\Controllers\Api\AdminController.php:1174:            'limit' => 'integer|min:1|max:100',
+  backend\app\Http\Controllers\Api\AdminController.php:1175:            'page' => 'integer|min:1',
+  backend\app\Http\Controllers\Api\AdminController.php:1176:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1177:
+  backend\app\Http\Controllers\Api\AdminController.php:1178:        $query = PaymentIntent::with(['user', 'ad']);
+  backend\app\Http\Controllers\Api\AdminController.php:1179:
+  backend\app\Http\Controllers\Api\AdminController.php:1180:        if ($validated['status'] ?? null) {
+  backend\app\Http\Controllers\Api\AdminController.php:1181:            $query->where('status', $validated['status']);
+  backend\app\Http\Controllers\Api\AdminController.php:1182:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1183:
+  backend\app\Http\Controllers\Api\AdminController.php:1184:        if ($validated['type'] ?? null) {
+  backend\app\Http\Controllers\Api\AdminController.php:1185:            $query->where('type', $validated['type']);
+  backend\app\Http\Controllers\Api\AdminController.php:1186:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1187:
+  backend\app\Http\Controllers\Api\AdminController.php:1188:        $limit = $validated['limit'] ?? 20;
+  backend\app\Http\Controllers\Api\AdminController.php:1189:        $page = $validated['page'] ?? 1;
+  backend\app\Http\Controllers\Api\AdminController.php:1190:
+  backend\app\Http\Controllers\Api\AdminController.php:1191:        $payments = $query->orderBy('created_at', 'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:1192:            ->paginate($limit, ['*'], 'page', $page);
+  backend\app\Http\Controllers\Api\AdminController.php:1193:
+  backend\app\Http\Controllers\Api\AdminController.php:1194:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:1195:            'data' => $payments->items(),
+  backend\app\Http\Controllers\Api\AdminController.php:1196:            'meta' => [
+  backend\app\Http\Controllers\Api\AdminController.php:1197:                'total' => $payments->total(),
+  backend\app\Http\Controllers\Api\AdminController.php:1198:                'current_page' => $payments->currentPage(),
+  backend\app\Http\Controllers\Api\AdminController.php:1199:                'per_page' => $payments->perPage(),
+  backend\app\Http\Controllers\Api\AdminController.php:1200:                'last_page' => $payments->lastPage(),
+  backend\app\Http\Controllers\Api\AdminController.php:1201:            ],
+  backend\app\Http\Controllers\Api\AdminController.php:1202:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1203:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1204:
+> backend\app\Http\Controllers\Api\AdminController.php:1205:    public function paymentSummary()
+  backend\app\Http\Controllers\Api\AdminController.php:1206:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1207:        $totalRevenue = PaymentIntent::where('status', 
+'paid')->sum('amount');
+  backend\app\Http\Controllers\Api\AdminController.php:1208:        $pendingCount = PaymentIntent::where('status', 
+'pending')->count();
+  backend\app\Http\Controllers\Api\AdminController.php:1209:        $failedCount = PaymentIntent::where('status', 
+'failed')->count();
+  backend\app\Http\Controllers\Api\AdminController.php:1210:        $paidCount = PaymentIntent::where('status', 
+'paid')->count();
+  backend\app\Http\Controllers\Api\AdminController.php:1211:
+  backend\app\Http\Controllers\Api\AdminController.php:1212:        $revenueByType = PaymentIntent::where('status', 
+'paid')
+  backend\app\Http\Controllers\Api\AdminController.php:1213:            ->selectRaw('type, SUM(amount) as total, 
+COUNT(*) as count')
+  backend\app\Http\Controllers\Api\AdminController.php:1214:            ->groupBy('type')
+  backend\app\Http\Controllers\Api\AdminController.php:1215:            ->get()
+  backend\app\Http\Controllers\Api\AdminController.php:1216:            ->pluck('total', 'type')
+  backend\app\Http\Controllers\Api\AdminController.php:1217:            ->toArray();
+  backend\app\Http\Controllers\Api\AdminController.php:1218:
+  backend\app\Http\Controllers\Api\AdminController.php:1219:        $recentPayments = PaymentIntent::with(['user', 
+'ad'])
+  backend\app\Http\Controllers\Api\AdminController.php:1220:            ->orderBy('created_at', 'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:1221:            ->limit(10)
+  backend\app\Http\Controllers\Api\AdminController.php:1222:            ->get();
+  backend\app\Http\Controllers\Api\AdminController.php:1223:
+  backend\app\Http\Controllers\Api\AdminController.php:1224:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:1225:            'data' => [
+  backend\app\Http\Controllers\Api\AdminController.php:1226:                'total_revenue' => $totalRevenue,
+  backend\app\Http\Controllers\Api\AdminController.php:1227:                'currency' => 'NGN',
+  backend\app\Http\Controllers\Api\AdminController.php:1228:                'payments' => [
+  backend\app\Http\Controllers\Api\AdminController.php:1229:                    'total' => $paidCount + $pendingCount 
++ $failedCount,
+  backend\app\Http\Controllers\Api\AdminController.php:1230:                    'paid' => $paidCount,
+  backend\app\Http\Controllers\Api\AdminController.php:1231:                    'pending' => $pendingCount,
+  backend\app\Http\Controllers\Api\AdminController.php:1232:                    'failed' => $failedCount,
+  backend\app\Http\Controllers\Api\AdminController.php:1233:                ],
+  backend\app\Http\Controllers\Api\AdminController.php:1234:                'revenue_by_type' => $revenueByType,
+  backend\app\Http\Controllers\Api\AdminController.php:1235:                'recent_payments' => $recentPayments,
+  backend\app\Http\Controllers\Api\AdminController.php:1236:            ],
+  backend\app\Http\Controllers\Api\AdminController.php:1237:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1238:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1239:
+> backend\app\Http\Controllers\Api\AdminController.php:1240:    public function boosts(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:1241:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1242:        $validated = $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:1243:            'status' => 
+'nullable|in:active,expired,cancelled',
+  backend\app\Http\Controllers\Api\AdminController.php:1244:            'boost_type' => 
+'nullable|in:top,featured,highlight',
+  backend\app\Http\Controllers\Api\AdminController.php:1245:            'limit' => 'integer|min:1|max:100',
+  backend\app\Http\Controllers\Api\AdminController.php:1246:            'page' => 'integer|min:1',
+  backend\app\Http\Controllers\Api\AdminController.php:1247:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1248:
+  backend\app\Http\Controllers\Api\AdminController.php:1249:        $query = BoostedAd::with(['ad' => function ($q) {
+  backend\app\Http\Controllers\Api\AdminController.php:1250:            $q->with(['images', 'category', 'location']);
+  backend\app\Http\Controllers\Api\AdminController.php:1251:        }, 'user']);
+  backend\app\Http\Controllers\Api\AdminController.php:1252:
+  backend\app\Http\Controllers\Api\AdminController.php:1253:        if ($validated['status'] ?? null) {
+  backend\app\Http\Controllers\Api\AdminController.php:1254:            $query->where('status', $validated['status']);
+  backend\app\Http\Controllers\Api\AdminController.php:1255:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1256:
+  backend\app\Http\Controllers\Api\AdminController.php:1257:        if ($validated['boost_type'] ?? null) {
+  backend\app\Http\Controllers\Api\AdminController.php:1258:            $query->where('boost_type', 
+$validated['boost_type']);
+  backend\app\Http\Controllers\Api\AdminController.php:1259:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1260:
+  backend\app\Http\Controllers\Api\AdminController.php:1261:        $limit = $validated['limit'] ?? 20;
+  backend\app\Http\Controllers\Api\AdminController.php:1262:        $page = $validated['page'] ?? 1;
+  backend\app\Http\Controllers\Api\AdminController.php:1263:
+  backend\app\Http\Controllers\Api\AdminController.php:1264:        $boosts = $query->orderBy('created_at', 'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:1265:            ->paginate($limit, ['*'], 'page', $page);
+  backend\app\Http\Controllers\Api\AdminController.php:1266:
+  backend\app\Http\Controllers\Api\AdminController.php:1267:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:1268:            'data' => $boosts->items(),
+  backend\app\Http\Controllers\Api\AdminController.php:1269:            'meta' => [
+  backend\app\Http\Controllers\Api\AdminController.php:1270:                'total' => $boosts->total(),
+  backend\app\Http\Controllers\Api\AdminController.php:1271:                'current_page' => $boosts->currentPage(),
+  backend\app\Http\Controllers\Api\AdminController.php:1272:                'per_page' => $boosts->perPage(),
+  backend\app\Http\Controllers\Api\AdminController.php:1273:                'last_page' => $boosts->lastPage(),
+  backend\app\Http\Controllers\Api\AdminController.php:1274:            ],
+  backend\app\Http\Controllers\Api\AdminController.php:1275:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1276:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1277:
+> backend\app\Http\Controllers\Api\AdminController.php:1278:    public function deactivateBoost($id)
+  backend\app\Http\Controllers\Api\AdminController.php:1279:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1280:        $boost = BoostedAd::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1281:
+  backend\app\Http\Controllers\Api\AdminController.php:1282:        if ($boost->status === 'expired' || $boost->status 
+=== 'cancelled') {
+  backend\app\Http\Controllers\Api\AdminController.php:1283:            return response()->json(['error' => 'Boost is 
+already inactive'], 400);
+  backend\app\Http\Controllers\Api\AdminController.php:1284:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1285:
+  backend\app\Http\Controllers\Api\AdminController.php:1286:        $boost->update(['status' => 'cancelled']);
+  backend\app\Http\Controllers\Api\AdminController.php:1287:
+  backend\app\Http\Controllers\Api\AdminController.php:1288:        return response()->json(['message' => 'Boost 
+deactivated']);
+  backend\app\Http\Controllers\Api\AdminController.php:1289:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1290:
+> backend\app\Http\Controllers\Api\AdminController.php:1291:    public function extendBoost(Request $request, $id)
+  backend\app\Http\Controllers\Api\AdminController.php:1292:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1293:        $validated = $request->validate([
+  backend\app\Http\Controllers\Api\AdminController.php:1294:            'days' => 'required|integer|min:1|max:365',
+  backend\app\Http\Controllers\Api\AdminController.php:1295:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1296:
+  backend\app\Http\Controllers\Api\AdminController.php:1297:        $boost = BoostedAd::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1298:
+  backend\app\Http\Controllers\Api\AdminController.php:1299:        if ($boost->status === 'cancelled') {
+  backend\app\Http\Controllers\Api\AdminController.php:1300:            return response()->json(['error' => 'Cannot 
+extend cancelled boost'], 400);
+  backend\app\Http\Controllers\Api\AdminController.php:1301:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1302:
+  backend\app\Http\Controllers\Api\AdminController.php:1303:        if ($boost->status === 'expired') {
+  backend\app\Http\Controllers\Api\AdminController.php:1304:            $boost->update([
+  backend\app\Http\Controllers\Api\AdminController.php:1305:                'status' => 'active',
+  backend\app\Http\Controllers\Api\AdminController.php:1306:                'end_time' => 
+now()->addDays($validated['days']),
+  backend\app\Http\Controllers\Api\AdminController.php:1307:            ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1308:        } else {
+  backend\app\Http\Controllers\Api\AdminController.php:1309:            $boost->update([
+  backend\app\Http\Controllers\Api\AdminController.php:1310:                'end_time' => 
+$boost->end_time->copy()->addDays($validated['days']),
+  backend\app\Http\Controllers\Api\AdminController.php:1311:            ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1312:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1313:
+  backend\app\Http\Controllers\Api\AdminController.php:1314:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:1315:            'message' => 'Boost extended',
+  backend\app\Http\Controllers\Api\AdminController.php:1316:            'new_end_time' => 
+$boost->end_time->toISOString(),
+  backend\app\Http\Controllers\Api\AdminController.php:1317:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1318:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1319:
+> backend\app\Http\Controllers\Api\AdminController.php:1320:    public function adsWithBoosts(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:1321:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1322:        $query = Ad::with(['activeBoost', 'images'])
+  backend\app\Http\Controllers\Api\AdminController.php:1323:            ->whereHas('activeBoost')
+  backend\app\Http\Controllers\Api\AdminController.php:1324:            ->orderBy('created_at', 'desc');
+  backend\app\Http\Controllers\Api\AdminController.php:1325:
+  backend\app\Http\Controllers\Api\AdminController.php:1326:        $limit = $request->input('limit', 20);
+  backend\app\Http\Controllers\Api\AdminController.php:1327:        $page = $request->input('page', 1);
+  backend\app\Http\Controllers\Api\AdminController.php:1328:
+  backend\app\Http\Controllers\Api\AdminController.php:1329:        $ads = $query->paginate($limit, ['*'], 'page', 
+$page);
+  backend\app\Http\Controllers\Api\AdminController.php:1330:
+  backend\app\Http\Controllers\Api\AdminController.php:1331:        return response()->json([
+  backend\app\Http\Controllers\Api\AdminController.php:1332:            'data' => $ads->items(),
+  backend\app\Http\Controllers\Api\AdminController.php:1333:            'meta' => [
+  backend\app\Http\Controllers\Api\AdminController.php:1334:                'total' => $ads->total(),
+  backend\app\Http\Controllers\Api\AdminController.php:1335:                'current_page' => $ads->currentPage(),
+  backend\app\Http\Controllers\Api\AdminController.php:1336:                'per_page' => $ads->perPage(),
+  backend\app\Http\Controllers\Api\AdminController.php:1337:                'last_page' => $ads->lastPage(),
+  backend\app\Http\Controllers\Api\AdminController.php:1338:            ],
+  backend\app\Http\Controllers\Api\AdminController.php:1339:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1340:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1341:
+  backend\app\Http\Controllers\Api\AdminController.php:1342:    // Verification Management
+> backend\app\Http\Controllers\Api\AdminController.php:1343:    public function verifications(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:1344:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1345:        $query = UserVerification::with(['user', 
+'verifiedBy']);
+  backend\app\Http\Controllers\Api\AdminController.php:1346:
+  backend\app\Http\Controllers\Api\AdminController.php:1347:        if ($request->type) {
+  backend\app\Http\Controllers\Api\AdminController.php:1348:            $query->where('type', $request->type);
+  backend\app\Http\Controllers\Api\AdminController.php:1349:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1350:
+  backend\app\Http\Controllers\Api\AdminController.php:1351:        if ($request->status) {
+  backend\app\Http\Controllers\Api\AdminController.php:1352:            $query->where('status', $request->status);
+  backend\app\Http\Controllers\Api\AdminController.php:1353:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1354:
+  backend\app\Http\Controllers\Api\AdminController.php:1355:        $verifications = $query->orderBy('created_at', 
+'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:1356:            ->paginate($request->input('per_page', 20));
+  backend\app\Http\Controllers\Api\AdminController.php:1357:
+  backend\app\Http\Controllers\Api\AdminController.php:1358:        return response()->json($verifications);
+  backend\app\Http\Controllers\Api\AdminController.php:1359:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1360:
+> backend\app\Http\Controllers\Api\AdminController.php:1361:    public function verificationDetail($id)
+  backend\app\Http\Controllers\Api\AdminController.php:1362:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1363:        $verification = UserVerification::with(['user', 
+'verifiedBy'])->findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1364:        return response()->json($verification);
+  backend\app\Http\Controllers\Api\AdminController.php:1365:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1366:
+> backend\app\Http\Controllers\Api\AdminController.php:1367:    public function approveVerification(Request $request, 
+$id)
+  backend\app\Http\Controllers\Api\AdminController.php:1368:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1369:        $verification = UserVerification::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1370:
+  backend\app\Http\Controllers\Api\AdminController.php:1371:        if ($verification->status !== 'pending') {
+  backend\app\Http\Controllers\Api\AdminController.php:1372:            return response()->json(['message' => 
+'Verification is not pending'], 400);
+  backend\app\Http\Controllers\Api\AdminController.php:1373:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1374:
+  backend\app\Http\Controllers\Api\AdminController.php:1375:        $admin = $request->user();
+  backend\app\Http\Controllers\Api\AdminController.php:1376:        $verification->approve($admin->id);
+  backend\app\Http\Controllers\Api\AdminController.php:1377:
+  backend\app\Http\Controllers\Api\AdminController.php:1378:        $verification->user->refresh();
+  backend\app\Http\Controllers\Api\AdminController.php:1379:        if 
+($verification->user->verification_progress['is_full_verified_seller']) {
+  backend\app\Http\Controllers\Api\AdminController.php:1380:            $verification->user->update([
+  backend\app\Http\Controllers\Api\AdminController.php:1381:                'is_verified_seller' => true,
+  backend\app\Http\Controllers\Api\AdminController.php:1382:                'seller_verified_at' => now(),
+  backend\app\Http\Controllers\Api\AdminController.php:1383:            ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1384:            
+NotificationService::sellerBadgeActivated($verification->user);
+  backend\app\Http\Controllers\Api\AdminController.php:1385:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1386:
+  backend\app\Http\Controllers\Api\AdminController.php:1387:        NotificationService::send(
+  backend\app\Http\Controllers\Api\AdminController.php:1388:            $verification->user_id,
+  backend\app\Http\Controllers\Api\AdminController.php:1389:            'verification_approved',
+  backend\app\Http\Controllers\Api\AdminController.php:1390:            'Verification Approved ✅',
+  backend\app\Http\Controllers\Api\AdminController.php:1391:            "Your {$verification->type} verification has 
+been approved!",
+  backend\app\Http\Controllers\Api\AdminController.php:1392:            ['type' => $verification->type]
+  backend\app\Http\Controllers\Api\AdminController.php:1393:        );
+  backend\app\Http\Controllers\Api\AdminController.php:1394:
+  backend\app\Http\Controllers\Api\AdminController.php:1395:        
+AuditService::verificationApproved($verification->id, $admin->id, $verification->user_id, $verification->type);
+  backend\app\Http\Controllers\Api\AdminController.php:1396:
+  backend\app\Http\Controllers\Api\AdminController.php:1397:        return response()->json(['message' => 
+'Verification approved', 'verification' => $verification]);
+  backend\app\Http\Controllers\Api\AdminController.php:1398:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1399:
+> backend\app\Http\Controllers\Api\AdminController.php:1400:    public function rejectVerification(Request $request, 
+$id)
+  backend\app\Http\Controllers\Api\AdminController.php:1401:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1402:        $request->validate(['reason' => 
+'required|string']);
+  backend\app\Http\Controllers\Api\AdminController.php:1403:
+  backend\app\Http\Controllers\Api\AdminController.php:1404:        $verification = UserVerification::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1405:
+  backend\app\Http\Controllers\Api\AdminController.php:1406:        if ($verification->status !== 'pending') {
+  backend\app\Http\Controllers\Api\AdminController.php:1407:            return response()->json(['message' => 
+'Verification is not pending'], 400);
+  backend\app\Http\Controllers\Api\AdminController.php:1408:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1409:
+  backend\app\Http\Controllers\Api\AdminController.php:1410:        $admin = $request->user();
+  backend\app\Http\Controllers\Api\AdminController.php:1411:        $verification->reject($request->reason, 
+$admin->id);
+  backend\app\Http\Controllers\Api\AdminController.php:1412:
+  backend\app\Http\Controllers\Api\AdminController.php:1413:        $verification->user->update([
+  backend\app\Http\Controllers\Api\AdminController.php:1414:            'is_verified_seller' => false,
+  backend\app\Http\Controllers\Api\AdminController.php:1415:            'seller_verified_at' => null,
+  backend\app\Http\Controllers\Api\AdminController.php:1416:        ]);
+  backend\app\Http\Controllers\Api\AdminController.php:1417:
+  backend\app\Http\Controllers\Api\AdminController.php:1418:        NotificationService::send(
+  backend\app\Http\Controllers\Api\AdminController.php:1419:            $verification->user_id,
+  backend\app\Http\Controllers\Api\AdminController.php:1420:            'verification_rejected',
+  backend\app\Http\Controllers\Api\AdminController.php:1421:            'Verification Rejected ❌',
+  backend\app\Http\Controllers\Api\AdminController.php:1422:            "Your {$verification->type} verification was 
+not approved. Reason: {$request->reason}",
+  backend\app\Http\Controllers\Api\AdminController.php:1423:            ['type' => $verification->type, 'reason' => 
+$request->reason]
+  backend\app\Http\Controllers\Api\AdminController.php:1424:        );
+  backend\app\Http\Controllers\Api\AdminController.php:1425:
+  backend\app\Http\Controllers\Api\AdminController.php:1426:        
+AuditService::verificationRejected($verification->id, $admin->id, $verification->user_id, $verification->type, 
+$request->reason);
+  backend\app\Http\Controllers\Api\AdminController.php:1427:
+  backend\app\Http\Controllers\Api\AdminController.php:1428:        return response()->json(['message' => 
+'Verification rejected', 'verification' => $verification]);
+  backend\app\Http\Controllers\Api\AdminController.php:1429:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1430:
+> backend\app\Http\Controllers\Api\AdminController.php:1431:    public function verificationStats(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:1432:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1433:        $stats = [
+  backend\app\Http\Controllers\Api\AdminController.php:1434:            'total' => UserVerification::count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1435:            'pending' => UserVerification::where('status', 
+'pending')->count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1436:            'approved' => 
+UserVerification::where('status', 'approved')->count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1437:            'rejected' => 
+UserVerification::where('status', 'rejected')->count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1438:            'by_type' => 
+UserVerification::selectRaw('type, COUNT(*) as count')
+  backend\app\Http\Controllers\Api\AdminController.php:1439:                ->groupBy('type')
+  backend\app\Http\Controllers\Api\AdminController.php:1440:                ->pluck('count', 'type'),
+  backend\app\Http\Controllers\Api\AdminController.php:1441:            'pending_by_type' => 
+UserVerification::where('status', 'pending')
+  backend\app\Http\Controllers\Api\AdminController.php:1442:                ->selectRaw('type, COUNT(*) as count')
+  backend\app\Http\Controllers\Api\AdminController.php:1443:                ->groupBy('type')
+  backend\app\Http\Controllers\Api\AdminController.php:1444:                ->pluck('count', 'type'),
+  backend\app\Http\Controllers\Api\AdminController.php:1445:        ];
+  backend\app\Http\Controllers\Api\AdminController.php:1446:
+  backend\app\Http\Controllers\Api\AdminController.php:1447:        return response()->json($stats);
+  backend\app\Http\Controllers\Api\AdminController.php:1448:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1449:
+  backend\app\Http\Controllers\Api\AdminController.php:1450:    // Business Verification Management
+> backend\app\Http\Controllers\Api\AdminController.php:1451:    public function businessVerifications(Request $request)
+  backend\app\Http\Controllers\Api\AdminController.php:1452:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1453:        $query = BusinessVerification::with(['user', 
+'reviewedBy']);
+  backend\app\Http\Controllers\Api\AdminController.php:1454:
+  backend\app\Http\Controllers\Api\AdminController.php:1455:        if ($request->status) {
+  backend\app\Http\Controllers\Api\AdminController.php:1456:            $query->where('status', $request->status);
+  backend\app\Http\Controllers\Api\AdminController.php:1457:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1458:
+  backend\app\Http\Controllers\Api\AdminController.php:1459:        $verifications = $query->orderBy('created_at', 
+'desc')
+  backend\app\Http\Controllers\Api\AdminController.php:1460:            ->paginate($request->input('per_page', 20));
+  backend\app\Http\Controllers\Api\AdminController.php:1461:
+  backend\app\Http\Controllers\Api\AdminController.php:1462:        return response()->json($verifications);
+  backend\app\Http\Controllers\Api\AdminController.php:1463:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1464:
+> backend\app\Http\Controllers\Api\AdminController.php:1465:    public function businessVerificationDetail($id)
+  backend\app\Http\Controllers\Api\AdminController.php:1466:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1467:        $verification = 
+BusinessVerification::with(['user', 'reviewedBy'])->findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1468:        return response()->json($verification);
+  backend\app\Http\Controllers\Api\AdminController.php:1469:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1470:
+> backend\app\Http\Controllers\Api\AdminController.php:1471:    public function approveBusinessVerification(Request 
+$request, $id)
+  backend\app\Http\Controllers\Api\AdminController.php:1472:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1473:        $verification = 
+BusinessVerification::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1474:
+  backend\app\Http\Controllers\Api\AdminController.php:1475:        if ($verification->status !== 'pending') {
+  backend\app\Http\Controllers\Api\AdminController.php:1476:            return response()->json(['message' => 
+'Verification is not pending'], 400);
+  backend\app\Http\Controllers\Api\AdminController.php:1477:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1478:
+  backend\app\Http\Controllers\Api\AdminController.php:1479:        $admin = $request->user();
+  backend\app\Http\Controllers\Api\AdminController.php:1480:        $verification->approve($admin->id);
+  backend\app\Http\Controllers\Api\AdminController.php:1481:
+  backend\app\Http\Controllers\Api\AdminController.php:1482:        
+NotificationService::businessBadgeActivated($verification->user, $verification->business_name);
+  backend\app\Http\Controllers\Api\AdminController.php:1483:
+  backend\app\Http\Controllers\Api\AdminController.php:1484:        
+AuditService::businessVerificationApproved($verification->id, $admin->id, $verification->user_id, 
+$verification->business_name);
+  backend\app\Http\Controllers\Api\AdminController.php:1485:
+  backend\app\Http\Controllers\Api\AdminController.php:1486:        return response()->json(['message' => 'Business 
+verification approved', 'verification' => $verification]);
+  backend\app\Http\Controllers\Api\AdminController.php:1487:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1488:
+> backend\app\Http\Controllers\Api\AdminController.php:1489:    public function rejectBusinessVerification(Request 
+$request, $id)
+  backend\app\Http\Controllers\Api\AdminController.php:1490:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1491:        $request->validate(['reason' => 
+'required|string']);
+  backend\app\Http\Controllers\Api\AdminController.php:1492:
+  backend\app\Http\Controllers\Api\AdminController.php:1493:        $verification = 
+BusinessVerification::findOrFail($id);
+  backend\app\Http\Controllers\Api\AdminController.php:1494:
+  backend\app\Http\Controllers\Api\AdminController.php:1495:        if ($verification->status !== 'pending') {
+  backend\app\Http\Controllers\Api\AdminController.php:1496:            return response()->json(['message' => 
+'Verification is not pending'], 400);
+  backend\app\Http\Controllers\Api\AdminController.php:1497:        }
+  backend\app\Http\Controllers\Api\AdminController.php:1498:
+  backend\app\Http\Controllers\Api\AdminController.php:1499:        $admin = $request->user();
+  backend\app\Http\Controllers\Api\AdminController.php:1500:        $verification->reject($request->reason, 
+$admin->id);
+  backend\app\Http\Controllers\Api\AdminController.php:1501:
+  backend\app\Http\Controllers\Api\AdminController.php:1502:        NotificationService::send(
+  backend\app\Http\Controllers\Api\AdminController.php:1503:            $verification->user_id,
+  backend\app\Http\Controllers\Api\AdminController.php:1504:            'business_verification_rejected',
+  backend\app\Http\Controllers\Api\AdminController.php:1505:            'Business Verification Rejected ❌',
+  backend\app\Http\Controllers\Api\AdminController.php:1506:            "Your business verification was not approved. 
+Reason: {$request->reason}",
+  backend\app\Http\Controllers\Api\AdminController.php:1507:            ['business_name' => 
+$verification->business_name, 'reason' => $request->reason]
+  backend\app\Http\Controllers\Api\AdminController.php:1508:        );
+  backend\app\Http\Controllers\Api\AdminController.php:1509:
+  backend\app\Http\Controllers\Api\AdminController.php:1510:        
+AuditService::businessVerificationRejected($verification->id, $admin->id, $verification->user_id, 
+$verification->business_name, $request->reason);
+  backend\app\Http\Controllers\Api\AdminController.php:1511:
+  backend\app\Http\Controllers\Api\AdminController.php:1512:        return response()->json(['message' => 'Business 
+verification rejected', 'verification' => $verification]);
+  backend\app\Http\Controllers\Api\AdminController.php:1513:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1514:
+> backend\app\Http\Controllers\Api\AdminController.php:1515:    public function businessVerificationStats(Request 
+$request)
+  backend\app\Http\Controllers\Api\AdminController.php:1516:    {
+  backend\app\Http\Controllers\Api\AdminController.php:1517:        $stats = [
+  backend\app\Http\Controllers\Api\AdminController.php:1518:            'total' => BusinessVerification::count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1519:            'pending' => 
+BusinessVerification::where('status', 'pending')->count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1520:            'approved' => 
+BusinessVerification::where('status', 'approved')->count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1521:            'rejected' => 
+BusinessVerification::where('status', 'rejected')->count(),
+  backend\app\Http\Controllers\Api\AdminController.php:1522:        ];
+  backend\app\Http\Controllers\Api\AdminController.php:1523:
+  backend\app\Http\Controllers\Api\AdminController.php:1524:        return response()->json($stats);
+  backend\app\Http\Controllers\Api\AdminController.php:1525:    }
+  backend\app\Http\Controllers\Api\AdminController.php:1526:}
+
+

@@ -13,6 +13,8 @@ export interface RequestConfig {
   signal?: AbortSignal;
   timeout?: number;
   params?: Record<string, string | number | boolean | undefined>;
+  /** Force the admin bearer token instead of the user token. */
+  admin?: boolean;
 }
 
 function getAuthToken(): string | null {
@@ -26,7 +28,7 @@ function getAuthToken(): string | null {
   const match = document.cookie.match(/(?:^|;\s*)token\s*=\s*([^;]*)/);
   if (match) return decodeURIComponent(match[1]);
 
-  // 3. Fallback: try persisted Zustand storage (may not contain token due to partialize)
+  // 3. Fallback: try persisted Zustand storage
   try {
     const stored = localStorage.getItem('user-auth-storage');
     if (stored) {
@@ -40,11 +42,44 @@ function getAuthToken(): string | null {
 
 function getAdminToken(): string | null {
   if (typeof window === 'undefined') return null;
+
+  // Admin login writes both admin_token and admin-auth-storage.state.token.
+  // Prefer the persisted admin store, then fall back to the flat key.
+  try {
+    const stored = localStorage.getItem('admin-auth-storage');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (parsed?.state?.token) return parsed.state.token;
+    }
+  } catch {}
   return localStorage.getItem('admin_token') || null;
 }
 
 const IS_LOCALHOST = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-const BASE_URL = IS_LOCALHOST ? '/api-backend' : (process.env.NEXT_PUBLIC_API_URL || '');
+const BASE_URL = IS_LOCALHOST ? '/api-backend' : (process.env.NEXT_PUBLIC_API_URL || '/api-backend');
+
+function resolveUrl(pathOrUrl: string, params?: RequestConfig['params']): string {
+  const isFullUrl = pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://');
+  let url = isFullUrl ? pathOrUrl : `${BASE_URL}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
+
+  if (params) {
+    const qs = Object.entries(params)
+      .filter(([_, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+      .join('&');
+    if (qs) url += (url.includes('?') ? '&' : '?') + qs;
+  }
+
+  return url;
+}
+
+function isAdminRequest(pathOrUrl: string, config?: RequestConfig): boolean {
+  return Boolean(
+    config?.admin
+    || pathOrUrl.includes('secure-control-9ja')
+    || pathOrUrl.startsWith('/admin/watermark'),
+  );
+}
 
 async function request<T = any>(
   method: HttpMethod,
@@ -52,23 +87,14 @@ async function request<T = any>(
   body?: any,
   config?: RequestConfig,
 ): Promise<HttpClientResponse<T>> {
-  const isFullUrl = pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://');
-  let url = isFullUrl ? pathOrUrl : `${BASE_URL}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
-
-  if (config?.params) {
-    const qs = Object.entries(config.params)
-      .filter(([_, v]) => v !== undefined && v !== null && v !== '')
-      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
-      .join('&');
-    if (qs) url += (url.includes('?') ? '&' : '?') + qs;
-  }
+  const url = resolveUrl(pathOrUrl, config?.params);
 
   const headers: Record<string, string> = {
     'Accept': 'application/json',
     ...config?.headers,
   };
 
-  const token = pathOrUrl.includes('secure-control-9ja') ? getAdminToken() : getAuthToken();
+  const token = isAdminRequest(pathOrUrl, config) ? getAdminToken() : getAuthToken();
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -113,14 +139,6 @@ async function request<T = any>(
     const headersObj: Record<string, string> = {};
     response.headers.forEach((value, key) => { headersObj[key] = value; });
 
-    if (response.status === 401 && !url.includes('notifications')) {
-      // Don't clear auth here — the AuthProvider and Zustand persist handle
-      // token validity via JWT expiry validation. Destructive logout on every
-      // 401 creates an auth bounce cycle (dashboard loads -> API 401 -> clear
-      // auth -> guest page -> reload -> same cycle). Just let the error
-      // propagate to the caller and let the auth system decide what to do.
-    }
-
     return {
       data: data ?? null,
       status: response.status,
@@ -142,6 +160,10 @@ async function request<T = any>(
 }
 
 export const http = {
+  request<T = any>(method: HttpMethod, url: string, data?: any, config?: RequestConfig): Promise<HttpClientResponse<T>> {
+    return request<T>(method, url, data, config);
+  },
+
   get<T = any>(url: string, config?: RequestConfig): Promise<HttpClientResponse<T>> {
     return request<T>('GET', url, undefined, config);
   },
@@ -167,16 +189,20 @@ export const http = {
     formData: FormData,
     onProgress?: (pct: number) => void,
     timeoutOverride?: number,
+    config?: RequestConfig,
   ): Promise<HttpClientResponse<T>> {
-    const isFullUrl = url.startsWith('http://') || url.startsWith('https://');
-    const resolvedUrl = isFullUrl ? url : `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+    const resolvedUrl = resolveUrl(url, config?.params);
     if (typeof XMLHttpRequest !== 'undefined') {
       return new Promise((resolve) => {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', resolvedUrl);
 
-        const token = url.includes('secure-control-9ja') ? getAdminToken() : getAuthToken();
+        const token = isAdminRequest(url, config) ? getAdminToken() : getAuthToken();
         if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        xhr.setRequestHeader('Accept', 'application/json');
+        if (config?.headers) {
+          Object.entries(config.headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+        }
 
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable && onProgress) {
@@ -206,7 +232,7 @@ export const http = {
       });
     }
 
-    return request<T>('POST', url, formData, { timeout: timeoutOverride || 30000 });
+    return request<T>('POST', url, formData, { ...config, timeout: timeoutOverride || 30000 });
   },
 };
 
