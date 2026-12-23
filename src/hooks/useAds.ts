@@ -618,7 +618,7 @@ export function useSimilarAds(adId: string | number | null, limit: number = 8) {
   const { data, error, isLoading } = useSWR(
     adId ? `ads/similar?ad_id=${adId}&limit=${limit}` : null,
     fetchFromLaravel,
-    { revalidateOnFocus: false, dedupingInterval: 120000, errorRetryCount: 2 }
+    { revalidateOnFocus: false, dedupingInterval: 120000, keepPreviousData: true, errorRetryCount: 2 }
   );
 
   return { similarAds: data?.data || [], isLoading, isError: !!error };
