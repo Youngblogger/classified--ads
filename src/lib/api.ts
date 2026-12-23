@@ -1200,7 +1200,7 @@ export const imageUploadApi = {
         console.warn(`[imageUploadApi] WATERMARK_APPLIED: false — Attempt 2 (Laravel) used, no Sharp watermark applied. URL: ${url}`);
         console.warn(`[imageUploadApi] FINAL_SAVED_URL (NO WATERMARK): ${url}`);
         uploadDiag('Attempt 2 (Laravel) succeeded', { url: url.slice(0, 60) });
-        return sbResponse({ data: { url, path: url } });
+        return sbResponse({ data: { url, thumbnail_url: url, medium_url: url, original_url: url, path: url } });
       }
     } catch (e) {
       uploadDiag('Attempt 2 (Laravel) threw', { error: String(e) });

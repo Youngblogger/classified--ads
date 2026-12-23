@@ -431,11 +431,13 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
       file: img.file,
       execute: async (file, onProgress) => {
         setImages(prev => prev.map(i => (i.id === img.id ? { ...i, status: 'uploading' as const, progress: 1 } : i)));
-        const response = await imageUploadApi.upload(file, (pct) => {
-          setImages(prev => prev.map(i => (i.id === img.id ? { ...i, status: pct >= 100 ? 'processing' as const : 'uploading' as const, progress: pct } : i)));
-          onProgress(pct);
-        });
-        return response.data;
+         const response = await imageUploadApi.upload(file, (pct) => {
+           setImages(prev => prev.map(i => (i.id === img.id ? { ...i, status: pct >= 100 ? 'processing' as const : 'uploading' as const, progress: pct } : i)));
+           onProgress(pct);
+         });
+         const data = response?.data;
+         if (!data?.url) throw new Error('Image upload completed without a usable URL');
+         return data;
       },
       onProgress: () => {},
       onComplete: (result: any) => {
@@ -643,8 +645,10 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
       }
     }
 
-    const pendingUploads = images.filter(i => i.status !== 'completed');
-    if (pendingUploads.length > 0) { toast.error(`Please wait for all image uploads (${pendingUploads.length} pending).`); return; }
+     const pendingUploads = images.filter(i => i.status !== 'completed');
+     if (pendingUploads.length > 0) { toast.error(`Please wait for all image uploads (${pendingUploads.length} pending).`); return; }
+     const missingUrls = images.filter(i => !i.uploadedUrl);
+     if (missingUrls.length > 0) { toast.error('Some images did not upload successfully. Please retry before submitting.'); return; }
 
     setIsSubmitting(true);
     setSubmissionStep('uploading_images');

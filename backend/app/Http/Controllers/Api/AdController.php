@@ -294,28 +294,40 @@ class AdController extends Controller
                 if ($request->has('image_urls')) {
                     $rawImageUrls = $request->input('image_urls');
                     $imageUrls = is_string($rawImageUrls) ? json_decode($rawImageUrls, true) : $rawImageUrls;
-                    if (is_array($imageUrls)) {
-                        foreach ($imageUrls as $index => $imageData) {
-                            $mainUrl = is_string($imageData) ? $imageData : ($imageData['url'] ?? '');
-                            $thumbnailUrl = is_string($imageData) ? $mainUrl : ($imageData['thumbnail_url'] ?? $mainUrl);
-                            $mediumUrl = is_string($imageData) ? $mainUrl : ($imageData['medium_url'] ?? $mainUrl);
-                            $originalUrl = is_string($imageData) ? $mainUrl : ($imageData['original_url'] ?? $mainUrl);
-                            $publicId = is_string($imageData) ? null : ($imageData['public_id'] ?? null);
-                            $imageHash = is_string($imageData) ? null : ($imageData['image_hash'] ?? null);
+                     if (is_array($imageUrls)) {
+                         foreach ($imageUrls as $index => $imageData) {
+                             $mainUrl = is_string($imageData) ? $imageData : ($imageData['url'] ?? '');
+                             if ($mainUrl === '') {
+                                 throw new \RuntimeException('Image URL missing for ad image at index ' . $index);
+                             }
+                             $thumbnailUrl = is_string($imageData) ? $mainUrl : ($imageData['thumbnail_url'] ?? $mainUrl);
+                             $mediumUrl = is_string($imageData) ? $mainUrl : ($imageData['medium_url'] ?? $mainUrl);
+                             $originalUrl = is_string($imageData) ? $mainUrl : ($imageData['original_url'] ?? $mainUrl);
+                             $publicId = is_string($imageData) ? null : ($imageData['public_id'] ?? ($imageData['storage_path'] ?? null));
+                             $imageHash = is_string($imageData) ? null : ($imageData['image_hash'] ?? null);
 
-                            AdImage::create([
-                                'ad_id' => $ad->id,
-                                'url' => $mainUrl,
-                                'original_url' => $originalUrl,
-                                'thumbnail_url' => $thumbnailUrl,
-                                'medium_url' => $mediumUrl,
-                                'public_id' => $publicId,
-                                'image_hash' => $imageHash,
-                                'is_primary' => $index === 0,
-                                'sort_order' => $index,
-                            ]);
-                        }
-                    }
+                             try {
+                                 AdImage::create([
+                                     'ad_id' => $ad->id,
+                                     'url' => $mainUrl,
+                                     'original_url' => $originalUrl,
+                                     'thumbnail_url' => $thumbnailUrl,
+                                     'medium_url' => $mediumUrl,
+                                     'public_id' => $publicId,
+                                     'image_hash' => $imageHash,
+                                     'is_primary' => $index === 0,
+                                     'sort_order' => $index,
+                                 ]);
+                             } catch (\Exception $e) {
+                                 Log::error('Ad store: AdImage persistence failed', [
+                                     'ad_id' => $ad->id,
+                                     'index' => $index,
+                                     'error' => $e->getMessage(),
+                                 ]);
+                                 throw $e;
+                             }
+                         }
+                     }
                 }
 
                 if ($request->hasFile('images')) {
@@ -343,13 +355,14 @@ class AdController extends Controller
                                 'is_primary' => $index === 0,
                                 'sort_order' => $index,
                             ]);
-                        } catch (\Exception $e) {
-                            Log::error('Ad store: image upload failed', [
-                                'ad_id' => $ad->id,
-                                'index' => $index,
-                                'error' => $e->getMessage(),
-                            ]);
-                        }
+                         } catch (\Exception $e) {
+                             Log::error('Ad store: image upload failed', [
+                                 'ad_id' => $ad->id,
+                                 'index' => $index,
+                                 'error' => $e->getMessage(),
+                             ]);
+                             throw $e;
+                         }
                     }
                 }
 
