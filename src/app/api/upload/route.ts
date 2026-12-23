@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { uploadToCloudinary, getOptimizedImageUrl } from '@/lib/cloudinary';
 import { RateLimiter, getClientIp } from '@/lib/rate-limiter';
 import { applyWatermarkSharp, applyLogoWatermarkSharp } from '@/lib/watermark-sharp';
 import { getActiveWatermarkSettings } from '@/lib/watermark-db';
@@ -114,34 +113,49 @@ export async function POST(request: NextRequest) {
       }
 
       // ==================================================================
-      //  STEP 3 — Upload to Cloudinary
-      //  The buffer is either the watermarked pixels (Sharp succeeded) or
-      //  the raw pixels (watermark disabled or not configured).
+      //  STEP 3 — Upload to Laravel local storage
+      //  The watermarked buffer is sent to the Laravel /uploads/image
+      //  endpoint, which stores original/medium/thumbnail variants on the
+      //  public disk and returns their URLs.
       // ==================================================================
-      console.log(`[Upload] RAW_UPLOAD_URL: (embedded in buffer, public_id=${publicId})`);
-      const result = await uploadToCloudinary(buffer, {
-        folder,
-        public_id: publicId,
-        resource_type: 'image',
+      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api').replace(/\/+$/, '');
+      const authHeader = request.headers.get('authorization');
+      const uploadHeaders: Record<string, string> = {};
+      if (authHeader) uploadHeaders['Authorization'] = authHeader;
+
+      const blob = new Blob([new Uint8Array(buffer)], { type: file.type || 'image/jpeg' });
+      const formData = new FormData();
+      formData.append('image', blob, `${publicId}.jpg`);
+      formData.append('folder', folder);
+
+      const uploadRes = await fetch(`${apiUrl}/uploads/image`, {
+        method: 'POST',
+        headers: uploadHeaders,
+        body: formData,
       });
-      const finalUrl = result.secure_url;
+
+      if (!uploadRes.ok) {
+        const errBody = await uploadRes.text().catch(() => '');
+        throw new Error(`Laravel upload failed (${uploadRes.status}): ${errBody.slice(0, 200)}`);
+      }
+
+      const uploadJson = await uploadRes.json();
+      const data = uploadJson?.data || {};
+      const finalUrl = data.url || data.original_url || data.medium_url;
+      if (!finalUrl) throw new Error('Laravel upload returned no URL');
+
       console.log(`[Upload] WATERMARK_APPLIED: ${watermarkApplied} for ${publicId}`);
       console.log(`[Upload] FINAL_SAVED_URL: ${finalUrl}`);
 
       return {
-        public_id: result.public_id,
+        public_id: data.public_id,
         secure_url: finalUrl,
-        optimized_url: getOptimizedImageUrl(result.public_id),
-        thumbnail_url: getOptimizedImageUrl(result.public_id, {
-          width: 400,
-          height: 300,
-          crop: 'fill',
-          gravity: 'auto',
-        }),
-        width: result.width,
-        height: result.height,
-        format: result.format,
-        bytes: result.bytes,
+        optimized_url: data.medium_url || finalUrl,
+        thumbnail_url: data.thumbnail_url || finalUrl,
+        width: data.width,
+        height: data.height,
+        format: 'jpg',
+        bytes: data.file_size,
       };
     });
 

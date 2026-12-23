@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cloudinary } from '@/lib/cloudinary';
 import { resolveFontFamily } from '@/lib/watermark-defaults';
 import type { WatermarkConfig } from '@/lib/watermark-defaults';
-import { getActiveWatermarkSettings, getSb } from '@/lib/watermark-db';
+import { getActiveWatermarkSettings } from '@/lib/watermark-db';
 import { RateLimiter, getClientIp } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
@@ -140,17 +140,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Watermark is disabled. No regeneration needed.' });
     }
     console.log('[Watermark Regenerate] WATERMARK_SETTINGS_USED:', JSON.stringify(wm));
-    const sb = getSb() as any;
-
-    const { data: images, error } = await sb
-      .from('listing_images')
-      .select('id, url, listing_id')
-      .not('url', 'is', null);
-
-    if (error) {
-      console.error('[Watermark Regenerate] Failed to fetch listing images:', error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+    // Cloudinary-based regeneration is legacy; local images are watermarked at upload time.
+    const images: any[] = [];
+    console.log('[Watermark Regenerate] No Cloudinary images to regenerate (local storage in use)');
 
     console.log('[Watermark Regenerate] Fetched', images?.length || 0, 'images to process');
 

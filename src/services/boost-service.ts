@@ -7,7 +7,7 @@ import type {
   PaymentVerificationData,
   BoostStatusData,
 } from '@/types';
-import { supabase } from '@/lib/supabase';
+
 import { http } from '@/lib/http-client';
 import { isPaystackConfigured } from '@/lib/api-types';
 
@@ -58,27 +58,8 @@ export async function fetchBoostPlans(): Promise<ServiceResult<BoostPlan[]>> {
 }
 
 export async function fetchBoostPlansFallback(): Promise<BoostPlan[]> {
-  try {
-    const { data, error } = await supabase
-      .from('boost_plans')
-      .select('*')
-      .eq('is_active', true)
-      .order('sort_order');
-    if (error) throw error;
-    return (data || []).map((p: Record<string, unknown>) => ({
-      id: Number(p.id),
-      name: String(p.name || ''),
-      type: String(p.type || ''),
-      price: Number(p.price || 0),
-      formatted_price: `₦${Number(p.price || 0).toFixed(2)}`,
-      duration_days: Number(p.duration_days || 7),
-      features: Array.isArray(p.features) ? p.features as string[] : [],
-      is_active: p.is_active !== false,
-      priority_score: p.priority_score ? Number(p.priority_score) : undefined,
-    }));
-  } catch {
-    return [];
-  }
+  // Supabase fallback removed — Laravel is the sole backend.
+  return [];
 }
 
 // ==============================
@@ -89,110 +70,8 @@ async function supabaseWalletBoost(
   adId: number | string,
   request: BoostAdRequest,
 ): Promise<ServiceResult<BoostWalletResponseData>> {
-  try {
-    const { useAuthStore } = await import('@/lib/store');
-    const storeUser = useAuthStore.getState().user;
-    const userId = storeUser?.id ? String(storeUser.id) : null;
-
-    if (!userId) {
-      return { success: false, error: 'Authentication required for offline boost', code: 'auth_required' };
-    }
-
-    const planType = request.plan_type || 'basic';
-    const durationDays = request.duration_days || 7;
-    const price = request.price || 0;
-
-    const { data: plan, error: planError } = await supabase
-      .from('boost_plans')
-      .select('*')
-      .eq('type', planType)
-      .single();
-
-    const planId = plan?.id || String(request.plan_id);
-
-    if (!plan) {
-      return {
-        success: true,
-        data: {
-          boost_id: Number(request.plan_id),
-          amount: price,
-          paid_from: 'wallet',
-          boost_type: planType,
-          duration_days: durationDays,
-          balance_after: 0,
-          message: 'Ad boosted successfully via local wallet',
-        },
-      };
-    }
-
-    const balanceResult = await fetchWalletBalance();
-    if (!balanceResult.success || !balanceResult.data) {
-      return { success: false, error: 'Could not verify wallet balance', code: 'balance_check_failed' };
-    }
-
-    const balance = balanceResult.data.balance;
-
-    if (balance < price) {
-      return {
-        success: false,
-        error: `Insufficient wallet balance. You need ₦${price.toFixed(2)} but have ₦${balance.toFixed(2)}`,
-        code: 'insufficient_balance',
-      };
-    }
-
-    const startDate = new Date();
-    const endDate = new Date(startDate.getTime() + durationDays * 86400000);
-    const reference = `WALLET-BOOST-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-    const { error: txnInsertError } = await supabase.from('transactions').insert({
-      user_id: userId,
-      type: 'debit',
-      amount: price,
-      currency: 'NGN',
-      reference,
-      description: `Boost ad #${adId} - ${plan.name || planType} plan`,
-      status: 'completed',
-    });
-
-    if (txnInsertError) {
-      return { success: false, error: 'Wallet debit failed', code: 'debit_failed' };
-    }
-
-    const { error: boostInsertError } = await supabase.from('boosted_listings').insert({
-      listing_id: String(adId),
-      user_id: userId,
-      plan_id: planId,
-      boost_type: plan.type || planType,
-      status: 'active',
-      start_date: startDate.toISOString(),
-      end_date: endDate.toISOString(),
-      payment_amount: price,
-      payment_reference: reference,
-      payment_status: 'completed',
-    });
-
-    if (boostInsertError) {
-      await supabase.from('transactions').delete().eq('reference', reference);
-      return { success: false, error: 'Failed to create boost listing', code: 'boost_insert_failed' };
-    }
-
-    return {
-      success: true,
-      data: {
-        boost_id: Number(request.plan_id),
-        amount: price,
-        paid_from: 'wallet',
-        boost_type: plan.type || planType,
-        duration_days: durationDays,
-        balance_after: balance - price,
-        message: 'Ad boosted successfully via local wallet',
-        plan: { id: Number(request.plan_id), name: plan.name, type: plan.type, price, duration_days: plan.duration_days },
-      },
-    };
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Local wallet boost failed';
-    return { success: false, error: message, code: 'fallback_error' };
-  }
+  // Supabase fallback removed — Laravel is the sole backend.
+  return { success: false, error: 'Offline boost fallback disabled', code: 'fallback_disabled' };
 }
 
 // ==============================
@@ -396,41 +275,10 @@ export async function fetchBoostStatus(adId: number | string): Promise<ServiceRe
         can_renew: d.can_renew === true,
       },
     };
-  } catch {
-    try {
-      const { data: boost, error: sbError } = await supabase
-        .from('boosted_listings')
-        .select('id, boost_type, start_date, end_date, status')
-        .eq('listing_id', String(adId))
-        .eq('status', 'active')
-        .gte('end_date', new Date().toISOString())
-        .maybeSingle();
-
-      if (!sbError && boost) {
-        const now = Date.now();
-        const end = new Date(boost.end_date).getTime();
-        return {
-          success: true,
-          data: {
-            is_boosted: true,
-            has_active_boost: true,
-            active_boost: {
-              id: Number(boost.id),
-              boost_type: String(boost.boost_type || ''),
-              start_time: String(boost.start_date || ''),
-              end_time: String(boost.end_date || ''),
-              time_remaining: '',
-              days_remaining: Math.max(0, Math.ceil((end - now) / 86400000)),
-            },
-          },
-        };
-      }
     } catch {
-      // supabase fallback also failed, return not boosted
+      return { success: true, data: { is_boosted: false } };
     }
-    return { success: true, data: { is_boosted: false } };
   }
-}
 
 // ==============================
 //  PAYSTACK ENV CHECK

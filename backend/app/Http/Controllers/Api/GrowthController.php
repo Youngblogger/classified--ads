@@ -672,4 +672,29 @@ class GrowthController extends Controller
             ],
         ]);
     }
+
+    public function deactivateBoost(Request $request, int $id, BoostTierService $tierService)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['success' => false, 'error' => 'Unauthenticated'], 401);
+        }
+
+        $boost = BoostedAd::where('id', $id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (!$boost) {
+            return response()->json(['success' => false, 'error' => 'Boost not found or unauthorized'], 404);
+        }
+
+        $boost->update(['status' => 'expired']);
+        $tierService->clearBoostedAdsCache();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Boost deactivated',
+            'data' => $boost->fresh(),
+        ]);
+    }
 }

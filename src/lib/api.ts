@@ -1123,8 +1123,9 @@ export const walletApi = {
     if (res?.status < 200 || res?.status >= 300) {
       return sbError({ message: res?.data?.error || 'Failed to check balance', status: res?.status });
     }
-    const sufficient = res?.data?.data?.sufficient ?? res?.data?.sufficient;
-    return sbResponse({ data: { sufficient: Boolean(sufficient) } });
+    const sufficient = res?.data?.data?.sufficient ?? res?.data?.sufficient
+      ?? res?.data?.has_enough_balance ?? res?.data?.data?.has_enough_balance;
+    return sbResponse({ data: { sufficient: Boolean(sufficient), ...(res?.data?.data || res?.data || {}) } });
   },
   uploadBankProof: async (reference: string, proof: File) => {
     const formData = new FormData();

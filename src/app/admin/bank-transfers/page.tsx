@@ -56,7 +56,45 @@ export default function BankTransfersPage() {
   const [selectedTransfer, setSelectedTransfer] = useState<Transaction | null>(null);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [rejectNote, setRejectNote] = useState('');
+  const [proofBlobUrl, setProofBlobUrl] = useState<string | null>(null);
+  const [proofLoading, setProofLoading] = useState(false);
+  const [proofError, setProofError] = useState<string | null>(null);
   const [showRejectModal, setShowRejectModal] = useState(false);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    setProofBlobUrl(null);
+    setProofError(null);
+    if (!selectedTransfer) {
+      setProofLoading(false);
+      return;
+    }
+    // Legacy Cloudinary / absolute URL proofs: render directly
+    if (selectedTransfer.proof_image_url && /^https?:\/\//.test(selectedTransfer.proof_image_url)) {
+      setProofBlobUrl(selectedTransfer.proof_image_url);
+      setProofLoading(false);
+      return;
+    }
+    setProofLoading(true);
+    const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
+    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api').replace(/\/+$/, '');
+    fetch(`${apiUrl}/wallet/bank-transfer-proof/${encodeURIComponent(selectedTransfer.reference)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        objectUrl = URL.createObjectURL(blob);
+        setProofBlobUrl(objectUrl);
+      })
+      .catch((err) => {
+        setProofError(err?.message || 'Failed to load proof');
+      })
+      .finally(() => setProofLoading(false));
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [selectedTransfer]);
 
   const fetchTransfers = async () => {
     setLoading(true);
@@ -445,18 +483,24 @@ export default function BankTransfersPage() {
                   </div>
                 )}
 
-                {selectedTransfer.proof_image_url && (
-                  <div>
-                    <label className="text-sm text-gray-500">Payment Proof</label>
-                    <div className="mt-2 relative w-full" style={{ minHeight: '200px' }}>
-                      <Image 
-                        src={`/storage/${selectedTransfer.proof_image_url}`} 
-                        alt="Payment proof"
-                        fill
-                        sizes="(max-width: 672px) 100vw, 600px"
-                        className="rounded-lg border border-gray-200 object-contain"
-                      />
-                    </div>
+                <label className="text-sm text-gray-500">Payment Proof</label>
+                {proofLoading && (
+                  <div className="flex items-center justify-center h-48 text-gray-400">
+                    <Loader2 className="w-6 h-6 animate-spin" />
+                  </div>
+                )}
+                {!proofLoading && proofError && (
+                  <div className="text-sm text-red-500">{proofError}</div>
+                )}
+                {!proofLoading && proofBlobUrl && (
+                  <div className="mt-2 relative w-full" style={{ minHeight: '200px' }}>
+                    <Image
+                      src={proofBlobUrl}
+                      alt="Payment proof"
+                      fill
+                      sizes="(max-width: 672px) 100vw, 600px"
+                      className="rounded-lg border border-gray-200 object-contain"
+                    />
                   </div>
                 )}
 

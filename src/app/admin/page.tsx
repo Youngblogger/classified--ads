@@ -119,10 +119,6 @@ export default function AdminDashboardPage() {
               <span className="text-green-600 font-medium">API Connected</span>
             </div>
             <div className="flex justify-between py-2 border-b border-gray-100">
-              <span className="text-gray-500">Supabase</span>
-              <span className="text-green-600 font-medium">Connected</span>
-            </div>
-            <div className="flex justify-between py-2 border-b border-gray-100">
               <span className="text-gray-500">Cloudinary</span>
               <span className="text-green-600 font-medium">Configured</span>
             </div>

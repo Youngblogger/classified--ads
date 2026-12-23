@@ -1,60 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { fetchLaravel } from '@/lib/laravel-proxy';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  try {
-    const cookieStore = cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get(name: string) { return cookieStore.get(name)?.value; },
-          set() {},
-          remove() {},
-        },
-      }
+  const [statusResult, verificationsResult, meResult] = await Promise.all([
+    fetchLaravel(request, '/verifications/status', { method: 'GET' }),
+    fetchLaravel(request, '/verifications', { method: 'GET' }),
+    fetchLaravel(request, '/auth/me', { method: 'GET' }),
+  ]);
+
+  if (!statusResult.ok) {
+    return NextResponse.json(
+      { error: statusResult.data?.message || 'Unauthorized' },
+      { status: statusResult.status },
     );
-
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('is_verified, trust_score')
-      .eq('id', user.id)
-      .single();
-
-    const { data: verification } = await supabase
-      .from('user_verifications')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        is_verified: profile?.is_verified ?? false,
-        trust_score: profile?.trust_score ?? 0,
-        verification: verification ? {
-          id: verification.id,
-          status: verification.status,
-          document_type: verification.document_type,
-          kyc_provider: verification.kyc_provider,
-          fraud_score: verification.fraud_score,
-          face_match_score: verification.face_match_score,
-          created_at: verification.created_at,
-          verified_at: verification.verified_at,
-        } : null,
-      },
-    });
-  } catch (error) {
-    console.error('[VerificationStatus] Error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
+
+  const status = statusResult.data || {};
+  const verifications = verificationsResult.data || {};
+  const identity = verifications.identity?.verification || null;
+  const isVerified = Boolean(
+    status.is_verified_seller || status.is_identity_verified || status.is_verified_business,
+  );
+  const badgesCount = (status.badges || []).length;
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      is_verified: isVerified,
+      trust_score: Math.min(100, badgesCount * 25),
+      verification: identity ? {
+        id: identity.id,
+        status: identity.status,
+        document_type: identity.document_type,
+        kyc_provider: identity.kyc_provider ?? 'laravel',
+        fraud_score: identity.fraud_score ?? null,
+        face_match_score: identity.face_match_score ?? null,
+        created_at: identity.created_at,
+        verified_at: identity.verified_at,
+      } : null,
+      verification_status: status,
+      user_id: meResult.data?.user?.id ?? meResult.data?.id ?? null,
+    },
+  });
 }

@@ -37,6 +37,7 @@ class AdImageController extends Controller
 
             $result = $this->storage->upload($file, [
                 'folder' => 'ads',
+                'ad_id' => $ad->id,
                 'user_id' => $request->user()->id,
                 'tags' => ['ad', 'ad_' . $ad->id],
                 'check_rate_limit' => false,

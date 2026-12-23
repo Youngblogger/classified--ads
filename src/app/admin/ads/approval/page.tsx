@@ -17,7 +17,8 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { adminApi } from '@/lib/api';
-import { supabase } from '@/lib/supabase';
+
+
 import { getAdImageUrl } from '@/lib/utils';
 import { invalidateSwrCache, notifyCacheInvalidation } from '@/lib/cache-sync';
 import { useQueryClient } from '@tanstack/react-query';
@@ -134,30 +135,9 @@ export default function AdsApprovalPage() {
     fetchSettings();
   }, []);
 
-  // Realtime subscription for settings sync
+  // Realtime subscription removed (Supabase dependency eliminated); settings refresh on mount.
   useEffect(() => {
-    const channel = supabase
-      .channel('admin_settings_changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'admin_settings', filter: 'id=eq.default' },
-        (payload) => {
-          if (payload.new && typeof payload.new === 'object') {
-            const s = payload.new as Record<string, unknown>;
-            const updated = {
-              auto_approval_enabled: Boolean(s.auto_approval_enabled),
-              approval_duration_minutes: Number(s.approval_duration_minutes) || 2,
-              max_images_per_ad: Number(s.max_images_per_ad) || 10,
-              ad_expiration_days: Number(s.ad_expiration_days) || 30,
-            };
-            setApprovalSettings(updated);
-            savedSettingsRef.current = updated;
-          }
-        }
-      )
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
+    fetchSettings();
   }, []);
 
   const validateSettings = (): boolean => {

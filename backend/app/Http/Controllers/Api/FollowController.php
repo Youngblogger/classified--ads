@@ -39,7 +39,7 @@ class FollowController extends Controller
                 }
             }
         } catch (\Throwable $e) {
-            // ignore and try Supabase verification
+            // ignore and try Laravel verification
         }
 
         return $this->resolveSupabaseUser($token, $request);

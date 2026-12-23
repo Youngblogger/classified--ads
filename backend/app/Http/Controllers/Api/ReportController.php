@@ -118,4 +118,32 @@ class ReportController extends Controller
             'by_reason' => $byReason,
         ]);
     }
+
+    public function myReports(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
+        }
+
+        $validated = $request->validate([
+            'per_page' => 'nullable|integer|min:1|max:50',
+            'page' => 'nullable|integer|min:1',
+        ]);
+
+        $reports = Report::where('user_id', $user->id)
+            ->with(['ad:id,title,slug'])
+            ->orderBy('created_at', 'desc')
+            ->paginate($validated['per_page'] ?? 20);
+
+        return response()->json([
+            'data' => $reports->items(),
+            'meta' => [
+                'total' => $reports->total(),
+                'per_page' => $reports->perPage(),
+                'current_page' => $reports->currentPage(),
+                'last_page' => $reports->lastPage(),
+            ],
+        ]);
+    }
 }

@@ -17,9 +17,9 @@ import {
 } from 'lucide-react';
 import { useAuthStore, useUIStore, useGlobalStore } from '@/lib/store';
 import { useAuthContext } from '@/components/providers/AuthProvider';
-import { supabase } from '@/lib/supabase';
+
 import { http } from '@/lib/http-client';
-import { api, notificationsApi, messagesApi } from '@/lib/api';
+import { api, authApi, notificationsApi, messagesApi } from '@/lib/api';
 import { cn, BACKEND_URL, getAdImageUrl } from '@/lib/utils';
 import { getCategoryIcon } from '@/lib/categoryIcons';
 import { safeArray, normalizeNotificationArray, safeSlice } from '@/lib/safe-data';
@@ -430,7 +430,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
       sessionStorage.clear();
       sessionStorage.setItem('just_logged_out', 'true');
       
-      await supabase.auth.signOut({ scope: 'global' });
+      await authApi.logout();
     } catch (error) {
       console.error('Logout error:', error);
     }

@@ -48,8 +48,10 @@ class ApiTokenAuth
             ], 401);
         }
 
-        // Reject admin tokens on user API routes
-        if ($user->role === 'admin') {
+        // Reject admin tokens on user API routes, except payment-proof review endpoint
+        $path = $request->path();
+        $allowAdmin = str_starts_with($path, 'api/wallet/bank-transfer-proof');
+        if ($user->role === 'admin' && !$allowAdmin) {
             return response()->json([
                 'success' => false,
                 'message' => 'Admin tokens are not valid for user API endpoints. Use admin-specific routes.',

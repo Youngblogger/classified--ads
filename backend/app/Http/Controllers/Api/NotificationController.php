@@ -96,4 +96,61 @@ class NotificationController extends Controller
 
         return response()->json(['message' => 'All notifications deleted']);
     }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'type' => 'required|string|max:100',
+            'title' => 'required|string|max:255',
+            'message' => 'required|string|max:2000',
+            'data' => 'nullable|array',
+        ]);
+
+        // Only allow the authenticated user to create notifications for themselves.
+        $notification = Notification::create([
+            'user_id' => $request->user()->id,
+            'type' => $validated['type'],
+            'title' => $validated['title'],
+            'message' => $validated['message'],
+            'data' => $validated['data'] ?? null,
+        ]);
+
+        CacheService::clearUnreadCount($request->user()->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Notification created',
+            'data' => $notification,
+        ], 201);
+    }
+
+    public function preferences(Request $request)
+    {
+        return response()->json([
+            'data' => $request->user()->notification_settings ?? [],
+        ]);
+    }
+
+    public function updatePreferences(Request $request)
+    {
+        $validated = $request->validate([
+            'email_notifications' => 'sometimes|boolean',
+            'push_notifications' => 'sometimes|boolean',
+            'sms_notifications' => 'sometimes|boolean',
+            'followed_sellers_email' => 'sometimes|boolean',
+            'messages_email' => 'sometimes|boolean',
+            'offers_email' => 'sometimes|boolean',
+            'marketing_email' => 'sometimes|boolean',
+        ]);
+
+        $user = $request->user();
+        $settings = array_merge($user->notification_settings ?? [], $validated);
+        $user->update(['notification_settings' => $settings]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Notification preferences updated',
+            'data' => $settings,
+        ]);
+    }
 }

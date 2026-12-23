@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { supabase } from '@/lib/supabase';
-import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
+
+const POLL_INTERVAL = 15000;
 
 interface UseRealtimeMessagingOptions {
   userId?: number | string | null;
@@ -13,29 +13,6 @@ interface UseRealtimeMessagingOptions {
   onNotification?: (notification: any) => void;
 }
 
-const channelRegistry = new Map<string, { channel: RealtimeChannel; refCount: number }>();
-
-function acquireChannel(key: string): RealtimeChannel {
-  const existing = channelRegistry.get(key);
-  if (existing) {
-    existing.refCount++;
-    return existing.channel;
-  }
-  const channel = supabase.channel(key);
-  channelRegistry.set(key, { channel, refCount: 1 });
-  return channel;
-}
-
-function releaseChannel(key: string) {
-  const entry = channelRegistry.get(key);
-  if (!entry) return;
-  entry.refCount--;
-  if (entry.refCount <= 0) {
-    supabase.removeChannel(entry.channel);
-    channelRegistry.delete(key);
-  }
-}
-
 export function useRealtimeMessaging({
   userId,
   conversationId,
@@ -44,123 +21,75 @@ export function useRealtimeMessaging({
   onUserTyping,
   onNotification,
 }: UseRealtimeMessagingOptions) {
-  const [onlineUsers] = useState<number[]>([]);
   const [status, setStatus] = useState<'disconnected' | 'connecting' | 'connected'>('disconnected');
   const callbacksRef = useRef({ onNewMessage, onMessageRead, onUserTyping, onNotification });
   callbacksRef.current = { onNewMessage, onMessageRead, onUserTyping, onNotification };
-  const cleanupRef = useRef<(() => void)[]>([]);
+  const lastMessageIdRef = useRef<number | null>(null);
 
-  // Subscribe to conversation messages
+  // Poll conversation messages
   useEffect(() => {
     if (!conversationId) return;
+    setStatus('connecting');
 
-    const key = `conversation:${conversationId}`;
-    let subscribed = false;
-
-    const setup = async () => {
-      const channel = acquireChannel(key);
-
-      if (!subscribed) {
-        channel
-          .on('postgres_changes',
-            { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` },
-            (payload: RealtimePostgresChangesPayload<any>) => {
-              callbacksRef.current.onNewMessage?.(payload.new);
-            }
-          )
-          .on('postgres_changes',
-            { event: 'UPDATE', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` },
-            (payload: RealtimePostgresChangesPayload<any>) => {
-              const msg = payload.new;
-              callbacksRef.current.onMessageRead?.({
-                messageId: msg.id,
-                conversationId: msg.conversation_id,
-              });
-            }
-          )
-          .on('broadcast', { event: 'typing' }, (payload) => {
-            callbacksRef.current.onUserTyping?.(payload.payload as any);
-          })
-          .on('broadcast', { event: 'stop_typing' }, (payload) => {
-            callbacksRef.current.onUserTyping?.({ ...(payload.payload as any), stopped: true });
-          });
-
-        channel.subscribe((subStatus) => {
-          setStatus(subStatus === 'SUBSCRIBED' ? 'connected' : 'connecting');
-        });
-        subscribed = true;
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api-backend/conversations/${conversationId}/messages`);
+        if (!res.ok) return;
+        const json = await res.json().catch(() => ({}));
+        const msgs = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+        if (msgs.length > 0) {
+          const latest = msgs[msgs.length - 1];
+          if (lastMessageIdRef.current !== null && latest.id !== lastMessageIdRef.current) {
+            callbacksRef.current.onNewMessage?.(latest);
+          }
+          lastMessageIdRef.current = latest.id;
+        }
+        setStatus('connected');
+      } catch {
+        setStatus('disconnected');
       }
     };
 
-    setup();
-
-    cleanupRef.current.push(() => {
-      releaseChannel(key);
-    });
-
-    return () => {
-      releaseChannel(key);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    poll();
+    const interval = setInterval(poll, POLL_INTERVAL);
+    return () => clearInterval(interval);
   }, [conversationId]);
 
-  // Subscribe to notifications
+  // Poll notifications
   useEffect(() => {
     if (!userId) return;
-
-    const key = `notifications:${userId}`;
-
-    const channel = acquireChannel(key);
-    channel
-      .on('postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
-        (payload: RealtimePostgresChangesPayload<any>) => {
-          callbacksRef.current.onNotification?.(payload.new);
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api-backend/notifications`);
+        if (!res.ok) return;
+        const json = await res.json().catch(() => ({}));
+        const notifs = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+        if (notifs.length > 0) {
+          callbacksRef.current.onNotification?.(notifs[0]);
         }
-      )
-      .subscribe();
-
-    cleanupRef.current.push(() => {
-      releaseChannel(key);
-    });
-
-    return () => {
-      releaseChannel(key);
+      } catch {
+        // ignore
+      }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const interval = setInterval(poll, POLL_INTERVAL);
+    return () => clearInterval(interval);
   }, [userId]);
 
-  // Cleanup all channels on unmount
-  useEffect(() => {
-    return () => {
-      cleanupRef.current.forEach(fn => fn());
-      cleanupRef.current = [];
-    };
+  const sendTyping = useCallback((_data: { conversationId: string; userId: number | string }) => {
+    // no-op: typing indicators not supported via polling
   }, []);
 
-  const sendTyping = useCallback((data: { conversationId: string; userId: number | string }) => {
-    if (!data.conversationId) return;
-    const key = `conversation:${data.conversationId}`;
-    const channel = acquireChannel(key);
-    channel.send({ type: 'broadcast', event: 'typing', payload: data });
-    releaseChannel(key);
-  }, []);
-
-  const stopTyping = useCallback((data: { conversationId: string; userId: number | string }) => {
-    if (!data.conversationId) return;
-    const key = `conversation:${data.conversationId}`;
-    const channel = acquireChannel(key);
-    channel.send({ type: 'broadcast', event: 'stop_typing', payload: data });
-    releaseChannel(key);
+  const stopTyping = useCallback((_data: { conversationId: string; userId: number | string }) => {
+    // no-op
   }, []);
 
   const markRead = useCallback((_data: { conversationId: string; messageId: number | string }) => {
-    // Mark as read via API
+    // no-op
   }, []);
 
   return {
     isConnected: status === 'connected',
-    onlineUsers,
+    onlineUsers: [],
     isUserOnline: useCallback((_userId: number | string) => false, []),
     socketError: null,
     reconnecting: false,
@@ -172,8 +101,5 @@ export function useRealtimeMessaging({
 }
 
 export function cleanupAllChannels() {
-  channelRegistry.forEach((entry, key) => {
-    supabase.removeChannel(entry.channel);
-  });
-  channelRegistry.clear();
+  // no-op
 }

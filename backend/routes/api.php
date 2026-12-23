@@ -394,6 +394,7 @@ Route::get('/reviews/my-reviews', [ReviewController::class, 'myReviews']);
 Route::middleware('auth.api')->group(function () {
     // Reports
     Route::post('/reports', [ReportController::class, 'store']);
+    Route::get('/reports/my-reports', [ReportController::class, 'myReports']);
 
     // Ads - protected routes (must be before /{slug} wildcard)
     Route::post('/ads', [AdController::class, 'store'])->middleware('throttle:post-ad');
@@ -415,6 +416,7 @@ Route::middleware('auth.api')->group(function () {
 
     // Growth & Monetization
     Route::get('/my-boosts', [GrowthController::class, 'myBoosts']);
+    Route::post('/boosts/{id}/deactivate', [GrowthController::class, 'deactivateBoost']);
     Route::post('/ads/{id}/save', [GrowthController::class, 'saveAd']);
     Route::delete('/ads/{id}/unsave', [GrowthController::class, 'unsaveAd']);
     Route::get('/ads/{id}/saved-check', [GrowthController::class, 'checkSavedStatus']);
@@ -422,7 +424,14 @@ Route::middleware('auth.api')->group(function () {
     Route::get('/user/recently-viewed', [GrowthController::class, 'getRecentlyViewed']);
     Route::delete('/user/recently-viewed', [GrowthController::class, 'clearRecentlyViewed']);
 
+    // Wallet (authenticated history)
+    Route::get('/wallet/transactions', [WalletController::class, 'transactions']);
+    Route::get('/wallet/bank-transfer-proof/{reference}', [WalletController::class, 'showBankTransferProof']);
+
     // Notifications
+    Route::post('/notifications', [NotificationController::class, 'store']);
+    Route::get('/notification-preferences', [NotificationController::class, 'preferences']);
+    Route::put('/notification-preferences', [NotificationController::class, 'updatePreferences']);
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::get('/notifications/unread', [NotificationController::class, 'unread']);
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
@@ -535,7 +544,7 @@ Route::middleware('auth.api')->group(function () {
     Route::get('/analytics/store', [AnalyticsController::class, 'storePerformance']);
 });
 
-// Follow System (auth resolved in controller: Sanctum token or verified Supabase token; no body user_id trust)
+// Follow System (auth resolved in controller: Sanctum token or verified Laravel token; no body user_id trust)
 Route::post('/follow', [FollowController::class, 'follow']);
 Route::delete('/unfollow', [FollowController::class, 'unfollow']);
 Route::get('/follow/check', [FollowController::class, 'checkFollow']);

@@ -4,6 +4,9 @@ namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Intervention\Image\ImageManager;
 use Symfony\Component\HttpFoundation\File\File;
 
 class ImageStorageService
@@ -18,53 +21,64 @@ class ImageStorageService
         'image/gif',
     ];
 
-    public function __construct(
-        protected CloudinaryService $cloudinary,
-    ) {}
+    protected const ORIGINAL_MAX_WIDTH = 1920;
+    protected const MEDIUM_MAX_WIDTH = 800;
+    protected const THUMBNAIL_WIDTH = 400;
+    protected const THUMBNAIL_HEIGHT = 300;
+
+    protected ImageManager $manager;
+
+    public function __construct()
+    {
+        $this->manager = ImageManager::gd();
+    }
 
     public function upload(UploadedFile|File $file, array $options = []): array
     {
         $folder = $options['folder'] ?? 'ads';
+        $adId = $options['ad_id'] ?? null;
         $userId = $options['user_id'] ?? null;
-        $publicId = $options['public_id'] ?? null;
 
-        $uploadOptions = [
-            'folder' => $folder,
-            'user_id' => $userId,
-            'check_rate_limit' => $options['check_rate_limit'] ?? true,
-        ];
+        $basePath = $this->resolveBasePath($folder, $adId, $userId);
+        $baseName = (string) Str::uuid();
+        $extension = 'jpg';
 
-        if ($publicId) {
-            $uploadOptions['public_id'] = $publicId;
-        }
+        $originalRel = $basePath . '/original/' . $baseName . '.' . $extension;
+        $mediumRel = $basePath . '/medium/' . $baseName . '.' . $extension;
+        $thumbnailRel = $basePath . '/thumbnail/' . $baseName . '.' . $extension;
 
-        if (!empty($options['tags'])) {
-            $uploadOptions['tags'] = $options['tags'];
-        }
+        $disk = Storage::disk('public');
 
-        $filePath = $file instanceof UploadedFile
-            ? $file->getPathname()
-            : $file->getPathname();
+        $image = $this->manager->read($file->getPathname());
+        $width = $image->width();
+        $height = $image->height();
 
-        $result = $this->cloudinary->uploadImage($filePath, $uploadOptions);
+        // Original (scaled down only)
+        $original = $this->manager->read($file->getPathname());
+        $original->scaleDown(self::ORIGINAL_MAX_WIDTH);
+        $disk->put($originalRel, (string) $original->toJpeg(85));
 
-        if (!$result['success']) {
-            Log::error('ImageStorage: upload failed', [
-                'error' => $result['error'] ?? 'Unknown error',
-                'folder' => $folder,
-            ]);
-            throw new \RuntimeException($result['error'] ?? 'Image upload failed');
-        }
+        // Medium
+        $medium = $this->manager->read($file->getPathname());
+        $medium->scaleDown(self::MEDIUM_MAX_WIDTH);
+        $disk->put($mediumRel, (string) $medium->toJpeg(80));
+
+        // Thumbnail (cover)
+        $thumb = $this->manager->read($file->getPathname());
+        $thumb->cover(self::THUMBNAIL_WIDTH, self::THUMBNAIL_HEIGHT);
+        $disk->put($thumbnailRel, (string) $thumb->toJpeg(75));
+
+        $publicId = $basePath . '/' . $baseName;
 
         return [
-            'public_id' => $result['public_id'],
-            'url' => $result['optimized_url'] ?? $result['secure_url'],
-            'original_url' => $result['secure_url'],
-            'thumbnail_url' => $result['thumbnail_url'],
-            'medium_url' => $result['listing_url'] ?? $result['optimized_url'],
-            'width' => $result['width'] ?? null,
-            'height' => $result['height'] ?? null,
-            'file_size' => $result['bytes'] ?? null,
+            'public_id' => $publicId,
+            'url' => '/storage/' . $originalRel,
+            'original_url' => '/storage/' . $originalRel,
+            'thumbnail_url' => '/storage/' . $thumbnailRel,
+            'medium_url' => '/storage/' . $mediumRel,
+            'width' => $width,
+            'height' => $height,
+            'file_size' => $file->getSize(),
         ];
     }
 
@@ -75,13 +89,49 @@ class ImageStorageService
             return;
         }
 
-        $result = $this->cloudinary->deleteImage($publicId);
+        // Only handle local public_id paths (contain a slash and no http)
+        if (str_starts_with($publicId, 'http://') || str_starts_with($publicId, 'https://')) {
+            return;
+        }
 
-        if (!$result['success']) {
-            Log::warning('ImageStorage: delete failed', [
-                'public_id' => $publicId,
-                'error' => $result['error'] ?? 'Unknown error',
-            ]);
+        $publicDisk = Storage::disk('public');
+        $privateDisk = Storage::disk('local');
+
+        $toDeletePublic = [];
+        $toDeletePrivate = [];
+        $base = $publicId;
+        $parts = explode('/', $base);
+        $baseName = array_pop($parts);
+        $dir = implode('/', $parts);
+        $originalRel = $dir . '/original/' . $baseName . '.jpg';
+        $mediumRel = $dir . '/medium/' . $baseName . '.jpg';
+        $thumbnailRel = $dir . '/thumbnail/' . $baseName . '.jpg';
+        $flatRel = $publicId . '.jpg';
+        if ($publicDisk->exists($flatRel)) {
+            $toDeletePublic[] = $flatRel;
+        }
+        if ($privateDisk->exists($flatRel)) {
+            $toDeletePrivate[] = $flatRel;
+        }
+        foreach ([$originalRel, $mediumRel, $thumbnailRel] as $rel) {
+            if ($publicDisk->exists($rel)) {
+                $toDeletePublic[] = $rel;
+            }
+            if ($privateDisk->exists($rel)) {
+                $toDeletePrivate[] = $rel;
+            }
+        }
+
+        if (empty($toDeletePublic) && empty($toDeletePrivate)) {
+            // Not a local file (likely Cloudinary public_id) — skip silently
+            return;
+        }
+
+        if (!empty($toDeletePublic)) {
+            $publicDisk->delete($toDeletePublic);
+        }
+        if (!empty($toDeletePrivate)) {
+            $privateDisk->delete($toDeletePrivate);
         }
     }
 
@@ -94,22 +144,40 @@ class ImageStorageService
 
     public function url(string $publicId): string
     {
-        return $this->cloudinary->getOptimizedUrl($publicId);
+        if (empty($publicId)) {
+            return '';
+        }
+        if (str_starts_with($publicId, 'http://') || str_starts_with($publicId, 'https://') || str_starts_with($publicId, '/storage/')) {
+            return $publicId;
+        }
+        return '/storage/' . $publicId . '.jpg';
     }
 
     public function thumbnailUrl(string $publicId, int $width = 300, int $height = 300): string
     {
-        return $this->cloudinary->getThumbnailUrl($publicId, $width, $height);
+        if (empty($publicId) || str_starts_with($publicId, 'http://') || str_starts_with($publicId, 'https://')) {
+            return $publicId;
+        }
+        $parts = explode('/', $publicId);
+        $baseName = array_pop($parts);
+        $dir = implode('/', $parts);
+        return '/storage/' . $dir . '/thumbnail/' . $baseName . '.jpg';
     }
 
     public function mediumUrl(string $publicId, int $width = 800, int $height = 600): string
     {
-        return $this->cloudinary->getListingUrl($publicId);
+        if (empty($publicId) || str_starts_with($publicId, 'http://') || str_starts_with($publicId, 'https://')) {
+            return $publicId;
+        }
+        $parts = explode('/', $publicId);
+        $baseName = array_pop($parts);
+        $dir = implode('/', $parts);
+        return '/storage/' . $dir . '/medium/' . $baseName . '.jpg';
     }
 
     public function placeholderUrl(string $type = 'default'): string
     {
-        return $this->cloudinary->getPlaceholderUrl($type);
+        return '/placeholder-image.svg';
     }
 
     public function validateImage(UploadedFile $file): array
@@ -148,5 +216,83 @@ class ImageStorageService
     public static function getMaxFileSize(): int
     {
         return self::MAX_FILE_SIZE;
+    }
+
+    public function uploadAvatar(UploadedFile|File $file, int $userId): array
+    {
+        return $this->uploadSingle($file, 'avatars/' . $userId, 512);
+    }
+
+    public function uploadBanner(UploadedFile|File $file): array
+    {
+        return $this->uploadSingle($file, 'banners', 1920);
+    }
+
+    public function uploadWatermarkLogo(UploadedFile|File $file): array
+    {
+        return $this->uploadSingle($file, 'watermarks', 512);
+    }
+
+    public function uploadProof(UploadedFile|File $file, int $userId): array
+    {
+        $disk = Storage::disk('local');
+        $dir = 'proofs/' . $userId;
+        $baseName = (string) Str::uuid();
+        $relative = $dir . '/' . $baseName . '.jpg';
+
+        $image = $this->manager->read($file->getPathname());
+        $width = $image->width();
+        $height = $image->height();
+
+        $img = $this->manager->read($file->getPathname());
+        $img->scaleDown(1920);
+        $disk->put($relative, (string) $img->toJpeg(85));
+
+        return [
+            'public_id' => $relative,
+            'relative' => $relative,
+            'width' => $width,
+            'height' => $height,
+            'file_size' => $file->getSize(),
+        ];
+    }
+
+    protected function uploadSingle(UploadedFile|File $file, string $dir, int $maxWidth): array
+    {
+        $disk = Storage::disk('public');
+        $baseName = (string) Str::uuid();
+        $relative = trim($dir, '/') . '/' . $baseName . '.jpg';
+
+        $image = $this->manager->read($file->getPathname());
+        $width = $image->width();
+        $height = $image->height();
+
+        $img = $this->manager->read($file->getPathname());
+        $img->scaleDown($maxWidth);
+        $disk->put($relative, (string) $img->toJpeg(85));
+
+        $url = '/storage/' . $relative;
+        $absolute = rtrim(config('app.url'), '/') . $url;
+
+        return [
+            'public_id' => trim($dir, '/') . '/' . $baseName,
+            'url' => $absolute,
+            'relative' => $relative,
+            'width' => $width,
+            'height' => $height,
+            'file_size' => $file->getSize(),
+        ];
+    }
+    protected function resolveBasePath(string $folder, ?int $adId, ?int $userId): string
+    {
+        $folder = trim($folder, '/');
+        if ($folder === 'ads') {
+            $segment = $adId ? (string) $adId : 'general';
+            return 'ads/' . $segment;
+        }
+        if ($userId) {
+            return $folder . '/' . $userId;
+        }
+        return $folder . '/general';
     }
 }

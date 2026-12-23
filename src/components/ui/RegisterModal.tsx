@@ -54,7 +54,6 @@ export default function RegisterModal() {
 
     try {
       if (typeof window !== 'undefined') {
-        localStorage.removeItem('ilist-supabase-auth');
         sessionStorage.clear();
       }
       const displayName = email ? email.split('@')[0] : 'User';

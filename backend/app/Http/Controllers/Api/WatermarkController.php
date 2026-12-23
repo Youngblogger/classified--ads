@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\WatermarkSetting;
-use App\Services\CloudinaryService;
+
 use App\Jobs\RegenerateAllWatermarksJob;
 use Illuminate\Http\Request;
 
@@ -55,29 +55,17 @@ class WatermarkController extends Controller
             'logo' => 'required|image|mimes:png,gif,webp|max:5120',
         ]);
 
-        $cloudinary = new CloudinaryService();
+        $storage = app(\App\Services\ImageStorageService::class);
         $file = $request->file('logo');
-        $tempPath = $file->getPathname();
-        $publicId = 'watermark/logo_' . time();
 
-        $uploadResult = $cloudinary->uploadImage($tempPath, [
-            'folder' => 'classified-ads/watermarks',
-            'public_id' => $publicId,
-        ]);
+        $result = $storage->uploadWatermarkLogo($file);
 
-        if (!$uploadResult['success']) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to upload logo: ' . ($uploadResult['error'] ?? 'Unknown error'),
-            ], 500);
-        }
-
-        $url = $uploadResult['secure_url'];
+        $url = $result['url'];
 
         $settings = WatermarkSetting::getSettings();
         $settings->update([
             'logo_url' => $url,
-            'logo_public_id' => $uploadResult['public_id'],
+            'logo_public_id' => $result['public_id'],
         ]);
 
         return response()->json([

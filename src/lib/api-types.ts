@@ -11,7 +11,7 @@ export interface ApiResponse<T = unknown> {
 }
 
 /**
- * Standard Supabase-style response (used by sbResponse)
+ * Standard response wrapper (used by sbResponse)
  */
 export interface SupabaseApiResponse<T = unknown> {
   data: T;
@@ -24,7 +24,7 @@ export interface SupabaseApiResponse<T = unknown> {
 
 /**
  * Extract the inner data payload from an API response,
- * handling both Laravel-style and Supabase-style responses.
+ * handling both Laravel-style and API-style responses.
  */
 export function extractData<T>(response: SupabaseApiResponse<ApiResponse<T> | T>): T | null {
   if (!response) return null;

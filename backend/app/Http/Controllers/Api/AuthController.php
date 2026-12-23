@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Services\CloudinaryService;
+
 use App\Services\OtpService;
 use App\Services\ReferralService;
 use App\Services\AdminEmailNotificationService;
@@ -260,35 +260,21 @@ class AuthController extends Controller
         try {
             $user = $request->user();
             
-            if ($request->hasFile('avatar')) {
-                $cloudinary = new CloudinaryService();
-                $file = $request->file('avatar');
+              if ($request->hasFile('avatar')) {
+                  $storage = app(\App\Services\ImageStorageService::class);
+                  $file = $request->file('avatar');
 
-                $validation = $cloudinary->validateImageFile($file->getPathname());
-                if (!$validation['valid']) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Invalid avatar: ' . $validation['error'],
-                    ], 422);
-                }
+                  $result = $storage->uploadAvatar($file, $user->id);
 
-                $uploadResult = $cloudinary->uploadImage($file->getPathname(), [
-                    'folder' => 'avatars',
-                    'user_id' => $user->id,
-                    'tags' => ['avatar', 'user_' . $user->id],
-                ]);
+                  // delete old local avatar if applicable
+                  if ($user->avatar_public_id) {
+                      $storage->delete($user->avatar_public_id);
+                  }
 
-                if ($uploadResult['success']) {
-                    $user->update([
-                        'avatar' => $uploadResult['secure_url'],
-                        'avatar_public_id' => $uploadResult['public_id'],
-                    ]);
-                } else {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Failed to upload avatar: ' . ($uploadResult['error'] ?? 'Unknown error'),
-                    ], 500);
-                }
+                  $user->update([
+                      'avatar' => $result['url'],
+                      'avatar_public_id' => $result['public_id'],
+                  ]);
             }
 
             return response()->json([

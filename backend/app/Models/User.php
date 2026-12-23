@@ -74,6 +74,7 @@ class User extends Authenticatable
             'is_verified_business' => 'boolean',
             'seller_verified_at' => 'datetime',
             'business_verified_at' => 'datetime',
+            'notification_settings' => 'array',
         ];
     }
 

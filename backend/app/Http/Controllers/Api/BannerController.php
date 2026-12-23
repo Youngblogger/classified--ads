@@ -65,25 +65,13 @@ class BannerController extends Controller
         ]);
 
         if ($request->hasFile('image')) {
-            $cloudinary = new CloudinaryService();
+            $storage = app(\App\Services\ImageStorageService::class);
             $file = $request->file('image');
 
-            $validation = $cloudinary->validateImageFile($file->getPathname());
-            if (!$validation['valid']) {
-                return response()->json(['error' => 'Invalid image: ' . $validation['error']], 422);
-            }
+            $result = $storage->uploadBanner($file);
 
-            $uploadResult = $cloudinary->uploadImage($file->getPathname(), [
-                'folder' => 'banners',
-                'tags' => ['banner'],
-            ]);
-
-            if (!$uploadResult['success']) {
-                return response()->json(['error' => 'Failed to upload banner: ' . ($uploadResult['error'] ?? 'Unknown error')], 500);
-            }
-
-            $validated['image_url'] = $uploadResult['secure_url'];
-            $validated['banner_public_id'] = $uploadResult['public_id'];
+            $validated['image_url'] = $result['url'];
+            $validated['banner_public_id'] = $result['public_id'];
         } elseif (!empty($validated['image_url'])) {
             // image_url is already set from form
         }
@@ -127,22 +115,20 @@ class BannerController extends Controller
             'sort_order' => 'integer',
         ]);
 
-        if ($request->hasFile('image')) {
-            $cloudinary = new CloudinaryService();
-            $file = $request->file('image');
-            $tempPath = $file->getPathname();
-            $publicId = 'banners/' . time() . '_' . bin2hex(random_bytes(4));
+          if ($request->hasFile('image')) {
+              $storage = app(\App\Services\ImageStorageService::class);
+              $file = $request->file('image');
 
-            $uploadResult = $cloudinary->uploadImage($tempPath, [
-                'folder' => 'classified-ads/banners',
-                'public_id' => $publicId,
-            ]);
+              $result = $storage->uploadBanner($file);
 
-            if ($uploadResult['success']) {
-                $validated['image_url'] = $uploadResult['secure_url'];
-                $validated['banner_public_id'] = $uploadResult['public_id'];
-            }
-        }
+              // delete old local banner if applicable
+              if ($banner->banner_public_id) {
+                  $storage->delete($banner->banner_public_id);
+              }
+
+              $validated['image_url'] = $result['url'];
+              $validated['banner_public_id'] = $result['public_id'];
+          }
 
         // Map fields
         $updateData = [];
@@ -164,12 +150,17 @@ class BannerController extends Controller
     {
         $banner = Banner::findOrFail($id);
 
-        if ($banner->banner_public_id) {
-            DeleteCloudinaryFileJob::dispatch($banner->banner_public_id, 'banner');
-        } elseif ($banner->image && !str_starts_with($banner->image, 'http')) {
-            $path = str_replace('/storage/', '', $banner->image);
-            Storage::disk('public')->delete($path);
-        }
+          if ($banner->banner_public_id) {
+              $storage = app(\App\Services\ImageStorageService::class);
+              if (str_starts_with($banner->banner_public_id, 'classified-ads/')) {
+                  \App\Jobs\Cloudinary\DeleteCloudinaryFileJob::dispatch($banner->banner_public_id, 'banner');
+              } else {
+                  $storage->delete($banner->banner_public_id);
+              }
+          } elseif ($banner->image && !str_starts_with($banner->image, 'http')) {
+              $path = str_replace('/storage/', '', $banner->image);
+              \Illuminate\Support\Facades\Storage::disk('public')->delete($path);
+          }
 
         $banner->delete();
 

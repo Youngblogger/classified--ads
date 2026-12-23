@@ -5,12 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Wallet;
 use App\Models\Transaction;
-use App\Services\CloudinaryService;
+
 use App\Services\FraudDetectionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -405,22 +405,17 @@ class WalletController extends Controller
             return response()->json(['message' => 'Transaction not found'], 404);
         }
 
-        // Store the proof image
-        $cloudinary = new CloudinaryService();
-        $proofFile = $request->file('proof');
-        $tempPath = $proofFile->getPathname();
-        $publicId = 'bank-proofs/' . $transaction->reference . '_' . time();
+          // Store the proof image locally
+          $storage = app(\App\Services\ImageStorageService::class);
+          $proofFile = $request->file('proof');
 
-        $uploadResult = $cloudinary->uploadImage($tempPath, [
-            'folder' => 'classified-ads/bank-proofs',
-            'public_id' => $publicId,
-        ]);
+          $result = $storage->uploadProof($proofFile, $transaction->user_id);
 
-        if (!$uploadResult['success']) {
-            return response()->json([
-                'message' => 'Failed to upload proof: ' . ($uploadResult['error'] ?? 'Unknown error'),
-            ], 500);
-        }
+          if (empty($result['relative'])) {
+              return response()->json([
+                  'message' => 'Failed to upload proof',
+              ], 500);
+          }
         
         // Get image hash for fraud detection (use local temp file before upload)
         $fraudService = new FraudDetectionService();
@@ -436,8 +431,8 @@ class WalletController extends Controller
         ]);
 
         $metadata = json_decode($transaction->metadata ?? '{}', true);
-        $metadata['proof_path'] = $uploadResult['public_id'];
-        $metadata['proof_public_id'] = $uploadResult['public_id'];
+          $metadata['proof_path'] = $result['public_id'];
+          $metadata['proof_public_id'] = $result['public_id'];
         $metadata['proof_hash'] = $proofHash;
         $metadata['risk_flags'] = array_merge(
             $metadata['risk_flags'] ?? [],
@@ -446,7 +441,7 @@ class WalletController extends Controller
         $metadata['risk_level'] = $fraudAnalysis['risk_level'];
 
         $transaction->update([
-            'proof_image_url' => $uploadResult['secure_url'],
+              'proof_image_url' => null,
             'is_suspicious' => $fraudAnalysis['is_suspicious'],
             'metadata' => json_encode($metadata),
         ]);
@@ -456,6 +451,55 @@ class WalletController extends Controller
             'is_suspicious' => $fraudAnalysis['is_suspicious'],
             'warning' => $fraudAnalysis['is_suspicious'] ? 'This transaction requires manual review' : null,
         ]);
+    }
+
+    public function showBankTransferProof(Request $request, string $reference)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
+        }
+
+        $transaction = Transaction::where('reference', $reference)
+            ->where('payment_method', 'bank_transfer')
+            ->first();
+
+        if (!$transaction) {
+            return response()->json(['message' => 'Transaction not found'], 404);
+        }
+
+        $isAdmin = in_array($user->role ?? '', ['admin', 'moderator'], true);
+        if ($transaction->user_id !== $user->id && !$isAdmin) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+
+        $metadata = is_array($transaction->metadata) ? $transaction->metadata : (json_decode($transaction->metadata ?? '{}', true) ?: []);
+        $proofPath = $metadata['proof_path'] ?? $metadata['proof_public_id'] ?? null;
+
+        $privateDisk = Storage::disk('local');
+
+        if ($proofPath && $privateDisk->exists($proofPath)) {
+            $mime = $privateDisk->mimeType($proofPath) ?: 'application/octet-stream';
+            $stream = $privateDisk->readStream($proofPath);
+
+            return response()->stream(function () use ($stream) {
+                if (is_resource($stream)) {
+                    fpassthru($stream);
+                    fclose($stream);
+                }
+            }, 200, [
+                'Content-Type' => $mime,
+                'X-Content-Type-Options' => 'nosniff',
+                'Cache-Control' => 'private, no-store',
+            ]);
+        }
+
+        // Legacy Cloudinary proof: redirect to stored URL
+        if ($transaction->proof_image_url && (str_starts_with($transaction->proof_image_url, 'http://') || str_starts_with($transaction->proof_image_url, 'https://'))) {
+            return redirect()->away($transaction->proof_image_url);
+        }
+
+        return response()->json(['message' => 'Proof not found'], 404);
     }
 
     public function checkBalance(Request $request)
@@ -480,6 +524,43 @@ class WalletController extends Controller
             'has_enough_balance' => $hasEnough,
             'balance' => $wallet->balance,
             'required' => (float) $validated['amount'],
+        ]);
+    }
+
+    public function transactions(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
+        }
+
+        $validated = $request->validate([
+            'type' => 'nullable|in:credit,debit',
+            'status' => 'nullable|string|max:50',
+            'per_page' => 'nullable|integer|min:1|max:50',
+            'page' => 'nullable|integer|min:1',
+        ]);
+
+        $query = Transaction::where('user_id', $user->id)
+            ->orderBy('created_at', 'desc');
+
+        if (!empty($validated['type'])) {
+            $query->where('type', $validated['type']);
+        }
+        if (!empty($validated['status'])) {
+            $query->where('status', $validated['status']);
+        }
+
+        $transactions = $query->paginate($validated['per_page'] ?? 20);
+
+        return response()->json([
+            'data' => $transactions->items(),
+            'meta' => [
+                'total' => $transactions->total(),
+                'per_page' => $transactions->perPage(),
+                'current_page' => $transactions->currentPage(),
+                'last_page' => $transactions->lastPage(),
+            ],
         ]);
     }
 }

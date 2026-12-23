@@ -611,7 +611,7 @@ export function normalizeAds(ads: unknown[], isDetail = false): NormalizedAd[] {
 }
 
 /**
- * Explicit mapper for Supabase/database ads to the NormalizedAd shape.
+ * Explicit mapper for database ads to the NormalizedAd shape.
  * Use this when you want a clear, explicit transformation from DB fields to UI fields.
  */
 export function mapDbAdToUiAd(dbAd: Record<string, unknown>): NormalizedAd | null {

@@ -1166,7 +1166,6 @@ export default function AdsModerationPage() {
         setLoading(true);
       }
 
-      // 1. Try Supabase first — it has all the data
       let allAds: Ad[] = [];
       let totalCount = 0;
 

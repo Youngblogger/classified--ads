@@ -25,7 +25,7 @@ export async function middleware(request: NextRequest) {
   // haven't propagated yet after OAuth callback redirect.
   //
   // Server-side redirect would race with:
-  //   1. Supabase PKCE session establishment (async)
+  //   1. Laravel PKCE session establishment (async)
   //   2. Zustand persist rehydration
   //   3. AuthProvider initialization
   //

@@ -127,7 +127,7 @@ export function removeAdFromListCaches(queryClient: QueryClient, adId: string | 
 
 // ── Event-driven cache (direct mutation, zero backend calls) ──
 
-// Extracts only the scalar fields from a Supabase `listings` row that are safe
+// Extracts only the scalar fields from a `listings` row that are safe
 // to merge into a cached Ad without overwriting joined data (user, category, images).
 export function extractAdUpdates(row: any): Record<string, any> {
   if (!row) return {};
@@ -155,7 +155,7 @@ export function extractAdUpdates(row: any): Record<string, any> {
   return m;
 }
 
-// Transforms a Supabase `listings` row into the Ad-like shape expected by caches.
+// Transforms a `listings` row into the Ad-like shape expected by caches.
 // Joined data (user, category, images) is unavailable from Realtime — the ad
 // is marked `_fromRealtime: true` so UI can show a placeholder if needed.
 export function fromSupabaseRow(row: any): any {

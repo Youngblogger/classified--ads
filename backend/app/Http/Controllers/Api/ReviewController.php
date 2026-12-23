@@ -107,7 +107,7 @@ class ReviewController extends Controller
                 }
             }
             if (!$user) {
-                // Auto-create user from Supabase auth (not yet synced to Laravel users table)
+                // Auto-create user from auth (not yet synced to Laravel users table)
                 try {
                     $user = new User();
                     $user->id = $userId;

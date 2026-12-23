@@ -1,13 +1,4 @@
-import { supabase as anonSupabase, getServiceRoleClient } from '@/lib/supabase';
 import type { WatermarkSettings } from '@/lib/watermark-defaults';
-
-function getSb() {
-  try {
-    return getServiceRoleClient();
-  } catch {
-    return anonSupabase;
-  }
-}
 
 function toNum(value: unknown): number {
   if (value == null) return 0;
@@ -26,23 +17,12 @@ function toBool(value: unknown): boolean {
 
 export async function getActiveWatermarkSettings(): Promise<WatermarkSettings | null> {
   try {
-    const sb = getSb() as any;
-    const { data, error } = await sb
-      .from('watermark_settings')
-      .select('*')
-      .eq('id', 'default')
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        console.log('[WatermarkDB] No DB row found — watermark not configured');
-      } else {
-        console.warn('[WatermarkDB] Fetch error:', error.code, error.message);
-      }
-      return null;
-    }
-
-    const row = data as Record<string, unknown>;
+    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api').replace(/\/+$/, '');
+    const res = await fetch(`${apiUrl}/admin/watermark`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const row = (json?.data ?? json) as Record<string, unknown> | null;
+    if (!row) return null;
 
     const settings: WatermarkSettings = {
       enabled: toBool(row.enabled),
@@ -66,13 +46,9 @@ export async function getActiveWatermarkSettings(): Promise<WatermarkSettings | 
       apply_to_thumbnail: toBool(row.apply_to_thumbnail),
     };
 
-    console.log('[WatermarkDB] WATERMARK_SETTINGS_USED (DB only, no fallbacks):', JSON.stringify(settings, null, 0));
-
     return settings;
   } catch (e) {
     console.warn('[WatermarkDB] Settings unavailable:', (e as Error)?.message || e);
     return null;
   }
 }
-
-export { getSb };

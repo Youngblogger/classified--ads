@@ -7,8 +7,8 @@ import { useRouter } from 'next/navigation';
 import { Search, MapPin, Bell, User, ChevronDown, Menu, X } from 'lucide-react';
 import { useGlobalStore, useUIStore, useAuthStore } from '@/lib/store';
 import { useAuthContext } from '@/components/providers/AuthProvider';
-import { supabase } from '@/lib/supabase';
-import { api } from '@/lib/api';
+
+import { api, authApi } from '@/lib/api';
 import { getUserAvatarUrl } from '@/lib/utils';
 import { useScrollDirection } from '@/hooks/useScrollDirection';
 import MobileSearchPage from '@/components/ui/MobileSearchPage';
@@ -70,7 +70,7 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
       sessionStorage.clear();
       sessionStorage.setItem('just_logged_out', 'true');
       
-      await supabase.auth.signOut({ scope: 'global' });
+      await authApi.logout();
     } catch (error) {
       console.error('Logout error:', error);
     }
