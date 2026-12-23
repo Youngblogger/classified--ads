@@ -1101,7 +1101,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                         onClick={() => setProfileMenuOpen(!profileMenuOpen)}
                         className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-white/10 transition-colors"
                       >
-                        <div className="relative w-9 h-9 rounded-full overflow-hidden bg-white flex items-center justify-center">
+                        <div className="relative w-9 h-9 rounded-full overflow-hidden bg-gradient-to-br from-primary-100 to-primary-200 flex items-center justify-center ring-2 ring-primary-500/40 shadow-md shadow-primary-500/10 transition-transform duration-200 hover:scale-105">
                           {(() => {
                             const avatarUrl = getFullAvatarUrl(user);
                             return avatarUrl ? (
@@ -1118,12 +1118,15 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                                 }}
                               />
                             ) : (
-                              <span className="text-primary-600 font-semibold text-sm">
-                                {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+                              <span className="text-primary-700 font-bold text-sm">
+                                {user?.name?.split(' ').map((n: string) => n.charAt(0)).join('').slice(0, 2).toUpperCase() || 'U'}
                               </span>
                             );
                           })()}
+                          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full" />
                         </div>
+                        <span className="hidden sm:inline text-sm font-medium text-white/90 max-w-[120px] truncate">{user?.name}</span>
+                        <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-white/70" />
                       </button>
 
                       {profileMenuOpen && (
