@@ -767,6 +767,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                     <div className="max-h-[420px] overflow-y-auto custom-scrollbar">
                       {searchQuery.length >= 2 && searchResults ? (
                         <>
+                        
                               {safeArray(searchResults?.ads).length > 0 && (
                             <div className="p-3">
                               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider px-2 py-2 flex items-center gap-2">

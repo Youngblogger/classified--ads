@@ -628,13 +628,13 @@ export function useRecommendations(limit: number = 10) {
   const { data: homepageData, error: hpError, isLoading: hpLoading } = useSWR(
     'homepage_data',
     fetchFromLaravel,
-    { revalidateOnFocus: false, dedupingInterval: 60000, errorRetryCount: 2 }
+    { revalidateOnFocus: false, dedupingInterval: 60000, keepPreviousData: true, errorRetryCount: 2 }
   );
 
   const { data: trendingData, error: trError, isLoading: trLoading } = useSWR(
     'search/trending',
     fetchFromLaravel,
-    { revalidateOnFocus: false, dedupingInterval: 120000, errorRetryCount: 2 }
+    { revalidateOnFocus: false, dedupingInterval: 120000, keepPreviousData: true, errorRetryCount: 2 }
   );
 
   const recommendations = useMemo(() => {
