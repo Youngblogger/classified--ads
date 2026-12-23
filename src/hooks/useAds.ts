@@ -265,16 +265,30 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     return { data: [], meta: null };
   }
 
-  if (endpoint.startsWith('ads/')) {
-    const slug = endpoint.replace('ads/', '');
-    if (slug && slug.length > 0 && !slug.includes('?')) {
-      const res = await http.get(`/ads/${slug}`);
-      throwIfHttpError(res, endpoint);
-      const raw = res?.data?.data || res?.data || null;
-      const ad = raw?.id ? raw : null;
-      if (ad) return { data: normalizeAd(ad, true) };
-      return { data: null };
-    }
+   if (endpoint.startsWith('ads/')) {
+     const slug = endpoint.replace('ads/', '');
+     if (slug && slug.length > 0 && !slug.includes('?')) {
+       const startedAt = Date.now();
+       if (process.env.NODE_ENV === 'development') console.groupCollapsed('[ILIST-AD-DEBUG] fetch ad', slug);
+       try {
+         const res = await http.get(`/ads/${slug}`);
+         if (process.env.NODE_ENV === 'development') {
+           console.log('[ILIST-AD-DEBUG] fetch ad result', { slug, status: res.status, durationMs: Date.now() - startedAt, hasData: !!res?.data?.data });
+         }
+         throwIfHttpError(res, endpoint);
+         const raw = res?.data?.data || res?.data || null;
+         const ad = raw?.id ? raw : null;
+         if (process.env.NODE_ENV === 'development') console.groupEnd();
+         if (ad) return { data: normalizeAd(ad, true) };
+         return { data: null };
+       } catch (e: any) {
+         if (process.env.NODE_ENV === 'development') {
+           console.log('[ILIST-AD-DEBUG] fetch ad error', { slug, status: e?.status, message: e?.message, durationMs: Date.now() - startedAt });
+           console.groupEnd();
+         }
+         throw e;
+       }
+     }
     const params = Object.fromEntries(new URLSearchParams(slug));
     const res = await http.get('/ads', { params: params as any });
     const responseData = res?.data || { data: [], meta: null };
@@ -411,9 +425,15 @@ export function useAdDetail(slug: string) {
       revalidateOnFocus: false,
       dedupingInterval: 60000,
       refreshInterval: 120000,
+      keepPreviousData: true,
       errorRetryCount: 0,
+      onLoadingSlow: (key) => { if (process.env.NODE_ENV === 'development') console.log('[ILIST-AD-DEBUG] loading slow', key); },
     }
   );
+
+  if (process.env.NODE_ENV === 'development') {
+    console.log('[ILIST-AD-DEBUG] useAdDetail', { slug, isLoading, hasData: !!data, hasError: !!error, errorStatus: (error as any)?.status });
+  }
 
   return {
     ad: data?.data || null,

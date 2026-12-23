@@ -130,6 +130,7 @@ export default function AdDetailPage() {
   
   const minSwipeDistance = 50;
 
+
   const onTouchStart = (e: React.TouchEvent) => {
     setTouchEnd(null);
     setTouchStart(e.targetTouches[0].clientX);
@@ -186,6 +187,11 @@ export default function AdDetailPage() {
   }, [isValidSlug]);
 
   useEffect(() => {
+    if (process.env.NODE_ENV === 'development') {
+      console.groupCollapsed('[ILIST-AD-DEBUG] state transition', slug);
+      console.log({ adLoading, adError, hasFetchedAd: !!fetchedAd, adId: ad?.id ?? null, loading, error });
+      console.groupEnd();
+    }
     if (adLoading) {
       setLoading(true);
       setError(null);
@@ -205,7 +211,7 @@ export default function AdDetailPage() {
     } else if (isValidSlug) {
       // Keep loading while data is still resolving; do not claim "not found"
       // until Laravel returns a genuine 404.
-      setLoading(true);
+      if (!ad) setLoading(true);
       setError(null);
     } else {
       setLoading(false);
@@ -415,7 +421,7 @@ export default function AdDetailPage() {
             {/* Left Column - Images & Details */}
             <div className="lg:col-span-2 space-y-px min-w-0">
               {/* Image Gallery */}
-              <div className="bg-white rounded-t-2xl shadow-sm border-t-8 border-primary-600 overflow-hidden">
+              <div className="bg-white rounded-t-2xl shadow-sm border-t-8 border-primary-600 overflow-hidden -mx-2 sm:mx-0">
                 <div 
                   className="relative bg-gray-100 select-none cursor-pointer w-full flex items-center justify-center max-sm:min-h-[305px] min-h-[300px] lg:min-h-[450px]"
                   style={{ maxHeight: 'calc(100vh - 80px)' }}
