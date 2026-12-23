@@ -196,7 +196,6 @@ export default function EnterpriseSidebar() {
   const [hoveredCat, setHoveredCat] = useState<Category | null>(null);
   const [activeCat, setActiveCat] = useState<Category | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [tabletOpen, setTabletOpen] = useState(false);
   const [mobileBreadcrumbs, setMobileBreadcrumbs] = useState<Category[]>([]);
   const [panelPos, setPanelPos] = useState({ top: 0, left: 0, maxHeight: 400, panelLeft: 0 });
   const [searchQuery, setSearchQuery] = useState('');
@@ -392,7 +391,7 @@ export default function EnterpriseSidebar() {
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { closeAll(); setMobileOpen(false); setTabletOpen(false); setShowSearch(false); setSearchQuery(''); }
+      if (e.key === 'Escape') { closeAll(); setMobileOpen(false); setShowSearch(false); setSearchQuery(''); }
       if (e.key === '/' && !e.ctrlKey && !e.metaKey && !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) {
         e.preventDefault(); setShowSearch(true); setTimeout(() => searchInputRef.current?.focus(), 100);
       }
@@ -486,39 +485,6 @@ export default function EnterpriseSidebar() {
                   </div>
                 );
               })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <button onClick={() => setTabletOpen(!tabletOpen)}
-        className="hidden md:flex lg:hidden fixed left-3 z-40 w-10 h-10 bg-white rounded-xl shadow-md border border-gray-200 items-center justify-center hover:bg-gray-50 transition-colors"
-        style={{ top: '130px' }} aria-label="Categories">
-        <Menu className="w-5 h-5 text-gray-700" />
-      </button>
-      {tabletOpen && <div className="fixed inset-0 z-[200] bg-black/40 hidden md:block lg:hidden" onClick={() => setTabletOpen(false)} />}
-      <div className={cn(
-        'fixed top-0 left-0 bottom-0 z-[201] w-[280px] bg-white shadow-2xl transform transition-transform duration-300 ease-out hidden md:block lg:hidden',
-        tabletOpen ? 'translate-x-0' : '-translate-x-full'
-      )}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-          <span className="font-semibold text-gray-900">Categories</span>
-          <button onClick={() => setTabletOpen(false)} className="p-1.5 rounded-lg hover:bg-gray-100"><X className="w-5 h-5 text-gray-500" /></button>
-        </div>
-        <div className="overflow-y-auto h-full pb-20">
-          {isLoading && !tree.length ? <SidebarSkeleton /> : !rootCats.length ? (
-            <div className="px-4 py-8 text-center text-gray-400 text-sm">No categories</div>
-          ) : (
-            <div className="py-1">
-              {rootCats.map(cat => (
-                <Link key={cat.id} href={`/ads?category=${cat.slug}`} onClick={() => setTabletOpen(false)}
-                  className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 transition-colors text-sm text-gray-700"
-                >
-                  {renderIcon(cat)}
-                  <span className="flex-1 font-medium truncate">{cat.name}</span>
-                  {getChildren(cat).length > 0 && <ChevronRight className="w-3.5 h-3.5 text-gray-300 flex-shrink-0" />}
-                </Link>
-              ))}
             </div>
           )}
         </div>
