@@ -123,6 +123,8 @@ const nextConfig = {
       ...(process.env.NEXT_PUBLIC_API_URL
         ? [{ protocol: 'https', hostname: new URL(process.env.NEXT_PUBLIC_API_URL).hostname }]
         : []),
+      { protocol: 'http', hostname: '127.0.0.1' },
+      { protocol: 'http', hostname: 'localhost' },
     ],
     localPatterns: [
       { pathname: '/images/**' },

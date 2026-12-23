@@ -27,7 +27,8 @@ function getBoostConfigForDisplay(ad: any) {
 }
 
 function RecommendCard({ item }: { item: any }) {
-  const imageUrl = getAdMainImage(item) || fallbackImage;
+  const rawImageUrl = getAdMainImage(item);
+  const imageUrl = (!rawImageUrl || rawImageUrl.includes('undefined') || rawImageUrl.includes('null')) ? fallbackImage : rawImageUrl;
   const boostInfo = getBoostConfigForDisplay(item);
   const isFeatured = !!(item.is_featured || item.featured);
 

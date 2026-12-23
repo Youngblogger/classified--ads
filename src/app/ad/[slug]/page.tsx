@@ -437,7 +437,7 @@ export default function AdDetailPage() {
                   {images.length > 0 ? (
                     <Image 
                       key={`${ad.id}-img-${currentImageIndex}`}
-                      src={`${currentImageUrl}${currentImageUrl.includes('?') ? '&' : '?'}_cb=${ad.updated_at || ad.created_at || Date.now()}`}
+                      src={currentImageUrl && !currentImageUrl.startsWith('/') ? `${currentImageUrl}${currentImageUrl.includes('?') ? '&' : '?'}_cb=${ad.updated_at || ad.created_at || Date.now()}` : currentImageUrl}
                       alt={ad.title} 
                       fill
                       sizes="(max-width: 768px) 100vw, 60vw"
@@ -942,7 +942,7 @@ export default function AdDetailPage() {
             >
               <Image
                 key={`fs-${ad.id}-img-${currentImageIndex}`}
-                src={`${currentImageUrl}${currentImageUrl.includes('?') ? '&' : '?'}_cb=${ad.updated_at || ad.created_at || Date.now()}`}
+                src={currentImageUrl && !currentImageUrl.startsWith('/') ? `${currentImageUrl}${currentImageUrl.includes('?') ? '&' : '?'}_cb=${ad.updated_at || ad.created_at || Date.now()}` : currentImageUrl}
                 alt={ad.title}
                 fill
                 sizes="100vw"
