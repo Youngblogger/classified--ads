@@ -9,6 +9,7 @@ import {
   Sparkles, Zap, Award, Flame
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { http } from '@/lib/http-client';
 import { getCategoryIcon } from '@/lib/categoryIcons';
 import { getCategoryLabel } from '@/lib/category-labels';
 
@@ -210,8 +211,9 @@ export default function EnterpriseSidebar() {
   const { data: apiData, isLoading } = useSWR<MegaMenuData>(
     'categories_mega_menu',
     async () => {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/categories/mega-menu`);
-      const json = await res.json();
+      const res = await http.get('/categories/mega-menu');
+      if (res.status < 200 || res.status >= 300) throw new Error('Failed to load categories');
+      const json = res.data;
       const data = json?.data || {};
       const cats = (data.tree || []) as any[];
       const tree: Category[] = cats.map((cat: any) => ({
@@ -228,13 +230,24 @@ export default function EnterpriseSidebar() {
       revalidateOnFocus: false,
       dedupingInterval: 86400000,
       revalidateIfStale: false,
+      keepPreviousData: true,
       errorRetryCount: 2,
     }
   );
 
   useEffect(() => { setRecentlyViewed(getRecentlyViewed()); }, []);
 
-  const tree = useMemo(() => apiData?.tree || [], [apiData]);
+  const [stableTree, setStableTree] = useState<Category[]>([]);
+  const prevTreeRef = useRef<Category[]>([]);
+  const tree = useMemo(() => {
+    if (apiData?.tree && Array.isArray(apiData.tree) && apiData.tree.length > 0) {
+      prevTreeRef.current = apiData.tree;
+      setStableTree(apiData.tree);
+      return apiData.tree;
+    }
+    if (prevTreeRef.current.length > 0) return prevTreeRef.current;
+    return stableTree;
+  }, [apiData, stableTree]);
   const trending = apiData?.trending || [];
 
   const rootCats = useMemo(() => {
