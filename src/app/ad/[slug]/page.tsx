@@ -191,19 +191,25 @@ export default function AdDetailPage() {
       setError(null);
     } else if (adError) {
       setLoading(false);
-      setError(adFetchError?.message || 'Ad not found');
-    } else if (!fetchedAd) {
-      if (isValidSlug) {
-        setLoading(false);
+      const status = (adFetchError as any)?.status;
+      if (status === 404) {
         setError('Ad not found');
       } else {
-        setLoading(true);
+        setError(adFetchError?.message || 'Failed to load ad. Please try again.');
       }
     } else if (fetchedAd) {
       const normalized = normalizeAd(fetchedAd, true);
       setAd(normalized);
       setLoading(false);
       setError(null);
+    } else if (isValidSlug) {
+      // Keep loading while data is still resolving; do not claim "not found"
+      // until Laravel returns a genuine 404.
+      setLoading(true);
+      setError(null);
+    } else {
+      setLoading(false);
+      setError('Ad not found');
     }
   }, [fetchedAd, adLoading, adError, adFetchError, isValidSlug]);
 
