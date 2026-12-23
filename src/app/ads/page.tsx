@@ -108,8 +108,6 @@ function AdsPageContent() {
     }
   }, [selectedLocation, locationSlug, lgaParam]);
   
-  const loadMoreRef = useRef<HTMLDivElement | null>(null);
-
   // Fetch taxonomy through the same-origin backend proxy
   const { categories } = useCategories();
   const { locations } = useLocations();
@@ -168,13 +166,40 @@ function AdsPageContent() {
 
   const { ads, isLoading, isLoadingMore, hasMore, isError, error, loadMore, fallbackLevel, searchQuery } = useSearchInfinite(debouncedParams, 20, paramsSynced);
 
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const loadMoreRefFn = useRef(loadMore);
+  const loadingRef = useRef(false);
+
+  useEffect(() => {
+    loadMoreRefFn.current = loadMore;
+  }, [loadMore]);
+
+  useEffect(() => {
+    if (isLoadingMore) {
+      loadingRef.current = true;
+      return;
+    }
+    if (loadingRef.current) {
+      loadingRef.current = false;
+      if (hasMore) {
+        requestAnimationFrame(() => {
+          const el = loadMoreRef.current;
+          if (el && el.getBoundingClientRect().top < window.innerHeight) {
+            loadMoreRefFn.current();
+          }
+        });
+      }
+    }
+  }, [isLoadingMore, hasMore]);
+
   // Infinite scroll observer
   useEffect(() => {
-    if (!loadMoreRef.current || !hasMore || isLoadingMore) return;
+    if (!loadMoreRef.current || !hasMore) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !isLoadingMore) {
-          loadMore();
+        if (entries[0].isIntersecting && hasMore && !loadingRef.current) {
+          loadingRef.current = true;
+          loadMoreRefFn.current();
         }
       },
       { threshold: 0.1 }
@@ -182,7 +207,7 @@ function AdsPageContent() {
 
     observer.observe(loadMoreRef.current);
     return () => observer.disconnect();
-  }, [hasMore, isLoadingMore, loadMore]);
+  }, [hasMore]);
 
   // Sync category and subcategory from URL
   useEffect(() => {
@@ -472,18 +497,19 @@ function AdsPageContent() {
               </div>
             )}
 
-            {/* Infinite Scroll Loading Indicator */}
-            {isLoadingMore && (
-              <div className="flex justify-center items-center py-8">
-                <Loader2 className="w-6 h-6 animate-spin text-primary-600 mr-2" />
-                <span className="text-gray-500">Loading more ads...</span>
-              </div>
-            )}
-            
-            {/* Load More Trigger Element */}
-            {hasMore && !isLoadingMore && (
-              <div ref={loadMoreRef} className="h-20 flex items-center justify-center">
-                <div className="w-8 h-8 border-4 border-primary-200 border-t-primary-600 rounded-full animate-spin"></div>
+            {/* Infinite Scroll Trigger */}
+            {hasMore && (
+              <div
+                ref={loadMoreRef}
+                className="min-h-20 flex items-center justify-center"
+                aria-hidden={!isLoadingMore}
+              >
+                {isLoadingMore && (
+                  <div className="flex items-center gap-2 text-gray-500">
+                    <Loader2 className="w-5 h-5 animate-spin text-primary-600" />
+                    <span>Loading more ads...</span>
+                  </div>
+                )}
               </div>
             )}
           </div>
