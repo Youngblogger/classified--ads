@@ -1,9 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { MapPin, Sparkles, ChevronRight, ShoppingBag } from 'lucide-react';
+import { MapPin, Sparkles, ChevronRight, ShoppingBag, ChevronLeft } from 'lucide-react';
 import { useRecommendations } from '@/hooks/useAds';
 import { getBoostPlan, isBoostExpired } from '@/lib/boost-config';
 import { getAdMainImage } from '@/lib/image';
@@ -89,14 +89,31 @@ function RecommendCard({ item }: { item: any }) {
 export default function RecommendationFeed() {
   const { recommendations, isLoading } = useRecommendations(10);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const rafRef = useRef<number | null>(null);
 
-  const handleScroll = () => {
-    if (!scrollRef.current) return;
+  const items = recommendations && recommendations.length > 0 ? [...recommendations, ...recommendations] : [];
+
+  const step = useCallback(() => {
     const el = scrollRef.current;
-    setCanScrollLeft(el.scrollLeft > 8);
-    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 8);
+    if (!el || paused) { rafRef.current = requestAnimationFrame(step); return; }
+    el.scrollLeft += 2;
+    if (el.scrollLeft >= el.scrollWidth / 2) {
+      el.scrollLeft = 0;
+    }
+    rafRef.current = requestAnimationFrame(step);
+  }, [paused]);
+
+  useEffect(() => {
+    if (isLoading || items.length === 0) return;
+    rafRef.current = requestAnimationFrame(step);
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
+  }, [isLoading, items.length, step]);
+
+  const scrollBy = (dir: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * 220, behavior: 'smooth' });
   };
 
   if (!isLoading && (!recommendations || recommendations.length === 0)) {
@@ -112,7 +129,7 @@ export default function RecommendationFeed() {
           </div>
           <div>
             <h2 className="text-sm font-bold text-gray-900">Recommended for you</h2>
-            <p className="text-[10px] text-gray-500">Based on popular listings</p>
+            <p className="text-[10px] text-gray-500">Discover popular listings picked for you.</p>
           </div>
         </div>
         <Link
@@ -125,13 +142,18 @@ export default function RecommendationFeed() {
       </div>
 
       <div className="relative">
-        {canScrollLeft && (
-          <div className="absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-[#F5F7FA]/50 to-transparent z-10 pointer-events-none" />
-        )}
+        <button
+          onClick={() => scrollBy(-1)}
+          className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white shadow border border-gray-200 flex items-center justify-center hover:bg-gray-50"
+          aria-label="Previous"
+        >
+          <ChevronLeft className="w-4 h-4 text-gray-600" />
+        </button>
         <div
           ref={scrollRef}
-          onScroll={handleScroll}
-          className="flex gap-3 overflow-x-auto pb-1 scrollbar-hide snap-x snap-mandatory -mx-1 px-1"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          className="flex gap-3 overflow-x-auto pb-1 scrollbar-hide px-8"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {isLoading ? (
@@ -145,14 +167,18 @@ export default function RecommendationFeed() {
               </div>
             ))
           ) : (
-            recommendations.map((item: any) => (
-              <RecommendCard key={`rec-${item.id}`} item={item} />
+            items.map((item: any, idx: number) => (
+              <RecommendCard key={`rec-${item.id}-${idx}`} item={item} />
             ))
           )}
         </div>
-        {canScrollRight && (
-          <div className="absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-[#F5F7FA]/50 to-transparent z-10 pointer-events-none" />
-        )}
+        <button
+          onClick={() => scrollBy(1)}
+          className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white shadow border border-gray-200 flex items-center justify-center hover:bg-gray-50"
+          aria-label="Next"
+        >
+          <ChevronRight className="w-4 h-4 text-gray-600" />
+        </button>
       </div>
     </section>
   );
