@@ -105,7 +105,7 @@ class AdController extends Controller
             return AdListResource::collection($allAds)
                 ->response()
                 ->setStatusCode(200)
-                ->header('Cache-Control', 'public, max-age=120, s-maxage=120');
+                ->header('Cache-Control', 'private, max-age=0, must-revalidate');
         } catch (\Exception $e) {
             Log::error('Failed to fetch ads: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to load ads'], 500);

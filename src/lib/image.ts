@@ -1,4 +1,4 @@
-import { FALLBACK_IMAGE } from './config';
+import { FALLBACK_IMAGE, BACKEND_URL } from './config';
 import {
   WatermarkSettings,
   POSITION_MAP,
@@ -6,6 +6,13 @@ import {
 } from './watermark-defaults';
 
 const CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || '';
+const BACKEND_ORIGIN = (() => {
+  try {
+    return new URL(BACKEND_URL || 'http://127.0.0.1:8000/api').origin;
+  } catch {
+    return '';
+  }
+})();
 
 // =====================================================
 //  WATERMARK SETTINGS (from admin DB, reactive client state)
@@ -213,6 +220,10 @@ function resolveSingleUrl(img: unknown, adId?: number): string {
   }
 
   try {
+    if (url.startsWith('/storage/') && BACKEND_ORIGIN) {
+      url = BACKEND_ORIGIN + url;
+    }
+
     if (url.startsWith('http://') || url.startsWith('https://')) {
       if (isCloudinaryUrl(url)) {
         const result = addWatermarkToCloudinaryUrl(url, adId);

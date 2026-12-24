@@ -3,7 +3,7 @@
 import { useState, useCallback, memo } from 'react';
 
 interface SafeImageProps {
-  src: string;
+  src?: string | null;
   alt: string;
   className?: string;
   fallback?: string;
@@ -50,7 +50,7 @@ function SafeImageComponent({
     onLoad?.();
   }, [onLoad]);
 
-  const imageSrc = imgError ? (fallback || FALLBACK_SVG) : (src || FALLBACK_SVG);
+  const imageSrc = imgError ? (fallback || FALLBACK_SVG) : (src && src !== 'undefined' && src !== 'null' ? src : (fallback || FALLBACK_SVG));
   const showBlur = !imgLoaded && !imgError;
 
   const aspectStyle = aspectRatio ? { aspectRatio } :
