@@ -83,12 +83,12 @@ class RankingService
 
     private function fetchCandidates(?int $categoryId, ?int $locationId): iterable
     {
+        // Include every active (published) ad. Previously this restricted candidates
+        // to seeded ads or ads with processing_status='completed', which excluded
+        // all normal user-posted ads (processing_status='pending') and made the
+        // discovery feed return zero results. status='active' already gates visibility.
         $query = Ad::with(['images', 'category', 'location', 'activeBoost.plan', 'user'])
-            ->active()
-            ->where(function ($q) {
-                $q->where('is_seeded', true)
-                    ->orWhere(fn($sq) => $sq->where('is_seeded', false)->where('processing_status', 'completed'));
-            });
+            ->active();
 
         if ($categoryId) {
             $query->where('category_id', $categoryId);
@@ -207,27 +207,139 @@ class RankingService
         return $ranked;
     }
 
-    private function paginateRankedResults(array $ranked, int $page, int $perPage): array
-    {
-        $total = count($ranked);
-        $offset = ($page - 1) * $perPage;
-        $items = array_slice($ranked, $offset, $perPage);
-
-        $results = [];
-        foreach ($items as $item) {
-            $results[] = $item['ad'];
-        }
-
+private function paginateRankedResults(array $ranked, int $page, int $perPage): array
+{
+    $total = count($ranked);
+    if ($total === 0) {
         return [
-            'data' => $results,
+            'data' => [],
             'meta' => [
                 'current_page' => $page,
                 'per_page' => $perPage,
-                'total' => $total,
-                'last_page' => max(1, (int) ceil($total / $perPage)),
+                'total' => 0,
+                'last_page' => 1,
             ],
         ];
     }
+
+    // Diversify the FULL ranked list once so pagination slices never overlap.
+    // Diversifying per page would re-include items already shown on earlier pages.
+    $diversified = $this->diversifyRanked($ranked, 2, $perPage);
+
+    $offset = ($page - 1) * $perPage;
+    $items = array_slice($diversified, $offset, $perPage);
+
+    $results = array_map(fn ($item) => $item['ad'], $items);
+
+    return [
+        'data' => $results,
+        'meta' => [
+            'current_page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'last_page' => max(1, (int) ceil($total / $perPage)),
+        ],
+    ];
+}
+
+/**
+ * Reorder the full ranked list so no single seller dominates a page, while
+ * preserving every ad and keeping a deterministic order.
+ *
+ * Window-aware greedy interleave: at each step pick the eligible seller with
+ * the highest-ranked remaining ad, where "eligible" means the seller has not
+ * already appeared $maxPerSeller times in the current sliding window of the
+ * last $perPage items. This guarantees no page (any contiguous $perPage slice)
+ * holds more than $maxPerSeller ads from one seller whenever that is feasible,
+ * and never drops an ad. When feasibility is impossible (fewer sellers than a
+ * page can hold under the cap), the cap is relaxed so pages still fill.
+ */
+private function diversifyRanked(array $ranked, int $maxPerSeller = 2, int $perPage = 20): array
+{
+    $total = count($ranked);
+    if ($total <= 1) {
+        return $ranked;
+    }
+
+    $queues = [];
+    $sellerOrder = [];
+    foreach ($ranked as $item) {
+        $sellerId = $item['ad']->user_id ?? null;
+        if (!isset($queues[$sellerId])) {
+            $queues[$sellerId] = [];
+            $sellerOrder[] = $sellerId;
+        }
+        $queues[$sellerId][] = $item;
+    }
+    $sellerPos = array_flip($sellerOrder);
+
+    $pointers = array_fill_keys(array_keys($queues), 0);
+    $window = array_fill_keys(array_keys($queues), 0);
+    $recent = []; // seller ids in the last $perPage items, oldest first
+
+    $result = [];
+    while (count($result) < $total) {
+        $best = null;
+        $bestScore = null;
+        $bestRemaining = null;
+        $bestPos = null;
+
+        foreach ($sellerOrder as $sid) {
+            $ptr = $pointers[$sid];
+            if ($ptr >= count($queues[$sid])) {
+                continue; // exhausted
+            }
+            if ($window[$sid] >= $maxPerSeller) {
+                continue; // would exceed the cap in the current window
+            }
+            $score = $queues[$sid][$ptr]['score'];
+            $remaining = count($queues[$sid]) - $ptr;
+            $pos = $sellerPos[$sid];
+
+            $better = false;
+            if ($best === null) {
+                $better = true;
+            } elseif ($score > $bestScore) {
+                $better = true;
+            } elseif ($score === $bestScore && $remaining > $bestRemaining) {
+                $better = true;
+            } elseif ($score === $bestScore && $remaining === $bestRemaining && $pos < $bestPos) {
+                $better = true;
+            }
+            if ($better) {
+                $best = $sid;
+                $bestScore = $score;
+                $bestRemaining = $remaining;
+                $bestPos = $pos;
+            }
+        }
+
+        if ($best === null) {
+            // No eligible seller under the cap but ads remain (infeasible, e.g.
+            // fewer sellers than a page needs under the cap): relax the cap.
+            foreach ($sellerOrder as $sid) {
+                if ($pointers[$sid] < count($queues[$sid])) {
+                    $best = $sid;
+                    break;
+                }
+            }
+            if ($best === null) {
+                break; // all emitted
+            }
+        }
+
+        $item = $queues[$best][$pointers[$best]++];
+        $result[] = $item;
+        $window[$best]++;
+        $recent[] = $best;
+        if (count($recent) > $perPage) {
+            $leaving = array_shift($recent);
+            $window[$leaving] = max(0, $window[$leaving] - 1);
+        }
+    }
+
+    return $result;
+}
 
     public function getBoostPriorityScore(string $planType, int $daysRemaining): float
     {

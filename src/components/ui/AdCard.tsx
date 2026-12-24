@@ -58,16 +58,16 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
   return (
     <Link
       href={safeHref}
-      className={`flex flex-col bg-white rounded-[7px] overflow-hidden border border-gray-200/70 hover:border-gray-300 hover:shadow-lg transition-all duration-200 group ${cardBoostClasses}`}
+      className={`flex flex-col bg-white rounded-xl overflow-hidden border border-gray-200/70 hover:border-gray-300 hover:shadow-lg transition-all duration-200 group ${cardBoostClasses}`}
     >
-      <div className="relative w-full overflow-hidden bg-gray-100 rounded-t-[7px] leading-[0] max-h-[340px]">
+      <div className="relative w-full overflow-hidden bg-gray-100 rounded-t-xl leading-[0]">
         <SafeImage
           src={imageUrl || fallbackImage}
           alt={safeTitle}
-          className="w-full block transition-all duration-300 group-hover:scale-[1.02]"
+          className="w-full h-auto block transition-all duration-300 group-hover:scale-[1.02]"
           containerClassName="w-full"
           loading={priority ? 'eager' : 'lazy'}
-          objectFit="cover"
+          objectFit="contain"
         />
         <div className="absolute top-1.5 left-1.5 z-10 flex flex-col gap-1">
           {boostType && <PremiumBadge boostType={boostType} badgeIcon={(ad as any).badge_icon} size="sm" />}
@@ -78,8 +78,8 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
           </div>
         )}
       </div>
-      <div className="flex-1 p-1.5">
-        <div className="flex items-center justify-between flex-wrap gap-0.5 mb-0.5">
+      <div className="flex-1 p-2.5">
+        <div className="flex items-center justify-between flex-wrap gap-0.5 mb-1">
           <p className="text-sm font-bold text-primary-600 leading-tight">
             {formatPrice(ad.price, ad.currency)}
           </p>
@@ -89,25 +89,34 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
             </span>
           )}
         </div>
-        <h3 className="font-medium text-gray-900 text-xs leading-snug truncate">
+        <h3 className="font-medium text-gray-900 text-xs leading-snug line-clamp-2">
           {safeTitle}
         </h3>
         {description && (
-          <p className="text-[11px] text-gray-500 leading-relaxed line-clamp-1 mt-0.5">
+          <p className="text-[11px] text-gray-500 leading-relaxed line-clamp-2 mt-0.5">
             {description}
           </p>
         )}
-        {boostType ? (
-          <div className="flex items-center justify-end mt-0.5">
-            <PromotedBadge boostType={boostType} badgeIcon={(ad as any).badge_icon} />
-          </div>
-        ) : (
-          getLocationDisplay() && (
-            <div className="flex items-center gap-1 mt-0.5 text-[11px] text-gray-400">
+        <div className="flex items-center justify-between gap-1 mt-1.5">
+          {getLocationDisplay() && (
+            <div className="flex items-center gap-1 text-[11px] text-gray-400 min-w-0">
               <MapPin className="w-2.5 h-2.5 flex-shrink-0" />
               <span className="truncate">{getLocationDisplay()}</span>
             </div>
-          )
+          )}
+          {ad.user?.name && (
+            <div className="flex items-center gap-1 text-[11px] text-gray-500 min-w-0">
+              {(ad as any).user?.is_verified && (
+                <VerifiedSellerBadge size="sm" />
+              )}
+              <span className="truncate">{ad.user.name}</span>
+            </div>
+          )}
+        </div>
+        {boostType && (
+          <div className="flex items-center justify-end mt-1">
+            <PromotedBadge boostType={boostType} badgeIcon={(ad as any).badge_icon} />
+          </div>
         )}
       </div>
     </Link>

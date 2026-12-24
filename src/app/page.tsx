@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { Search, Plus, ArrowUp } from 'lucide-react';
 import ResponsiveHeader from '@/components/home/ResponsiveHeader';
@@ -12,92 +12,12 @@ import MasonryGrid from '@/components/ui/MasonryGrid';
 import LoadMoreButton from '@/components/ui/LoadMoreButton';
 
 import { useAuthStore } from '@/lib/store';
-import { useInfiniteAds, useCategories } from '@/hooks/useAds';
+import { useInfiniteAds, useCategories, useDiscoveryFeed } from '@/hooks/useAds';
 import { useRealtimeHomepage } from '@/hooks/useRealtime';
 import AdCard from '@/components/ui/AdCard';
-import { getBoostPlan, isBoostExpired, calculateBoostScore } from '@/lib/boost-config';
 import { safeArray } from '@/lib/safe-data';
 import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import { EmptyState } from '@/components/ui/EmptyState';
-
-function buildUnifiedFeed(ads: any[]): any[] {
-  const safeAds = safeArray<any>(ads);
-  const seen = new Set<number | string>();
-  const deduped = safeAds.filter((ad: any) => {
-    if (!ad || ad.id == null) return true;
-    if (seen.has(ad.id)) return false;
-    seen.add(ad.id);
-    return true;
-  });
-  const boosted = deduped.filter((ad: any) => {
-    if (!ad || !ad.id) return false;
-    const plan = getBoostPlan(ad.boost_type);
-    return plan && ad.boost_status === 'active' && !isBoostExpired(ad);
-  });
-  const normal = deduped.filter((ad: any) => {
-    const plan = getBoostPlan(ad?.boost_type);
-    const isActiveBoost = plan && ad?.boost_status === 'active' && !isBoostExpired(ad);
-    return !isActiveBoost;
-  });
-  if (process.env.NODE_ENV === 'development') {
-    console.warn('[DIAG] [FEED] buildUnifiedFeed', {
-      totalRaw: safeAds.length,
-      deduped: deduped.length,
-      boosted: boosted.length,
-      normal: normal.length,
-      boostedIds: boosted.map((a: any) => a.id),
-      dedupedIds: deduped.map((a: any) => a.id),
-      sampleImage: deduped[0] ? { id: deduped[0].id, image: !!deduped[0].image, images_len: deduped[0].images?.length, image_url: deduped[0].image_url?.slice(0, 60) } : null,
-    });
-  }
-
-  const scoredBoosted = boosted
-    .map(ad => ({ ad, score: calculateBoostScore(ad) }))
-    .sort((a, b) => b.score - a.score);
-
-  const result: any[] = [];
-  let bi = 0;
-  let ni = 0;
-
-  const pattern = [2, 2, 1, 2];
-  let pi = 0;
-
-  while (bi < scoredBoosted.length || ni < normal.length) {
-    const count = pattern[pi % pattern.length];
-    const isBoost = pi % 2 === 0;
-
-    if (isBoost) {
-      for (let i = 0; i < count && bi < scoredBoosted.length; i++) {
-        result.push(scoredBoosted[bi].ad);
-        bi++;
-      }
-    } else {
-      for (let i = 0; i < count && ni < normal.length; i++) {
-        result.push(normal[ni]);
-        ni++;
-      }
-    }
-
-    pi++;
-
-    if (bi >= scoredBoosted.length && ni < normal.length) {
-      while (ni < normal.length) {
-        result.push(normal[ni]);
-        ni++;
-      }
-      break;
-    }
-    if (ni >= normal.length && bi < scoredBoosted.length) {
-      while (bi < scoredBoosted.length) {
-        result.push(scoredBoosted[bi].ad);
-        bi++;
-      }
-      break;
-    }
-  }
-
-  return result;
-}
 
 const FALLBACK_IMG = '/fallback-category.svg';
 
@@ -145,7 +65,7 @@ export default function HomePage() {
     isLoadingMore,
     isError: adsError,
     loadMore,
-  } = useInfiniteAds({ status: 'active' }, ITEMS_PER_PAGE);
+  } = useDiscoveryFeed({}, ITEMS_PER_PAGE);
 
   const [showBackToTop, setShowBackToTop] = useState(false);
 
@@ -168,10 +88,7 @@ export default function HomePage() {
     }, 500);
   }, [loadMore]);
 
-  const feedAds = useMemo(
-    () => recentAds.length > 0 ? buildUnifiedFeed(recentAds) : [],
-    [recentAds]
-  );
+  const feedAds = recentAds;
 
   return (
     <div className="min-h-screen flex flex-col relative" style={{ backgroundColor: '#F5F7FA' }} suppressHydrationWarning>

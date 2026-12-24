@@ -265,7 +265,19 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     return { data: [], meta: null };
   }
 
-   if (endpoint.startsWith('ads/')) {
+    if (endpoint.startsWith('ads/ranking')) {
+      const params = Object.fromEntries(new URLSearchParams(endpoint.replace('ads/ranking?', '')));
+      const res = await http.get('/ads/ranking', { params: params as any });
+      throwIfHttpError(res, endpoint);
+      const responseData = res?.data || { data: [], meta: null };
+      const mapped = normalizeAds(responseData.data || []);
+      return {
+        data: mapped,
+        meta: responseData.meta || { total: 0, current_page: 1, per_page: 20, last_page: 1 },
+      };
+    }
+
+    if (endpoint.startsWith('ads/')) {
      const slug = endpoint.replace('ads/', '');
      if (slug && slug.length > 0 && !slug.includes('?')) {
        const startedAt = Date.now();
@@ -417,9 +429,57 @@ export function useInfiniteAds(params: Record<string, any> = {}, pageSize: numbe
   };
 }
 
+export function useDiscoveryFeed(params: Record<string, any> = {}, pageSize: number = 20) {
+  const getKey = (pageIndex: number, previousPageData: any) => {
+    if (previousPageData && !previousPageData.data?.length) return null;
+    const p: Record<string, string> = {};
+    for (const [k, v] of Object.entries(params)) p[k] = String(v);
+    p.page = String(pageIndex + 1);
+    p.per_page = String(pageSize);
+    return `ads/ranking?${new URLSearchParams(p).toString()}`;
+  };
+
+  const { data, error, isLoading, isValidating, setSize, size, mutate } = useSWRInfinite(
+    getKey,
+    fetchFromLaravel,
+    {
+      revalidateOnFocus: false,
+      dedupingInterval: 30000,
+      revalidateFirstPage: false,
+      errorRetryCount: 2,
+    }
+  );
+
+  const ads = useMemo(() => {
+    const flat = data?.flatMap(page => page.data || []) || [];
+    const seen = new Set<number | string>();
+    return flat.filter((ad: any) => {
+      if (!ad || ad.id == null) return false;
+      if (seen.has(ad.id)) return false;
+      seen.add(ad.id);
+      return true;
+    });
+  }, [data]);
+
+  const total = data?.[0]?.meta?.total || 0;
+  const hasMore = ads.length < total;
+  const isLoadingMore: boolean = !!(isLoading || (size > 0 && data && typeof data[size - 1] === 'undefined'));
+
+  return {
+    ads,
+    total,
+    hasMore,
+    isLoading,
+    isLoadingMore,
+    isValidating,
+    isError: !!error,
+    error,
+    loadMore: () => setSize(size + 1),
+    mutate,
+  };
+}
 export function useAdDetail(slug: string) {
   const { data, error, isLoading } = useSWR(
-    slug ? `ads/${slug}` : null,
     fetchFromLaravel,
     {
       revalidateOnFocus: false,
