@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAuthStore } from '@/lib/store';
 import { http } from '@/lib/http-client';
 
@@ -58,18 +58,9 @@ export default function GoogleOneTap() {
   const { isAuthenticated, login } = useAuthStore();
   const initializedRef = useRef(false);
   const promptCalledRef = useRef(false);
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    setIsMobile(window.innerWidth < 768);
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (!isMobile) return;
     if (isAuthenticated) return;
     if (initializedRef.current) return;
 
@@ -120,7 +111,7 @@ export default function GoogleOneTap() {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, login, isMobile]);
+  }, [isAuthenticated, login]);
 
   return null;
 }
