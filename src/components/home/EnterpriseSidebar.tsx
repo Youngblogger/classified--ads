@@ -480,7 +480,7 @@ export default function EnterpriseSidebar() {
                     className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer border-b border-gray-50 last:border-b-0"
                   >
                     {renderIcon(cat)}
-                    <span className="flex-1 text-[14px] font-medium text-gray-800 truncate">{cat.name}</span>
+                    <span className="flex-1 text-[12px] font-medium text-gray-800 truncate">{cat.name}</span>
                     {hasChildren && <ChevronRight className="w-4 h-4 text-gray-300 flex-shrink-0" />}
                   </div>
                 );
@@ -500,7 +500,7 @@ export default function EnterpriseSidebar() {
           marginLeft: 'calc(-1rem - max(0px, (100vw - 1536px) / 2) + 20px)',
         }}
       >
-        <div className="bg-white rounded-xl border border-gray-100/80 shadow-sm flex flex-col overflow-hidden"
+        <div className="bg-white rounded-b-xl border border-gray-100/80 shadow-sm flex flex-col overflow-hidden"
           style={{ maxHeight: 'calc(100vh - 104px - 32px)' }}
         >
           <div className="px-3 py-2.5 border-b border-gray-50 flex items-center justify-between flex-shrink-0">
