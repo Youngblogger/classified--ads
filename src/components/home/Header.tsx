@@ -494,7 +494,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
       <div className="shadow-header" style={{ backgroundColor: '#3db83a' }}>
         <div className="container-app">
           {/* ROW 1 — Main Header */}
-          <div className={cn('flex flex-wrap items-center justify-start gap-3 md:gap-5', resolvedVariant === 'homepage' ? 'min-h-[68px] md:min-h-[82px] md:flex-wrap lg:flex-nowrap' : 'h-16')}>
+          <div className={cn('flex flex-wrap items-center justify-start gap-3 md:gap-5 md:justify-between', resolvedVariant === 'homepage' ? 'min-h-[68px] md:min-h-[82px] md:flex-wrap lg:flex-nowrap' : 'h-16')}>
             {/* Logo */}
             <Link href="/" className="flex-shrink-0 order-1 md:order-1 lg:order-1">
               <Image 
@@ -552,25 +552,16 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                 isMounted={isMounted}
                 notificationOpen={notificationOpen}
                 setNotificationOpen={setNotificationOpen}
-                chatOpen={chatOpen}
-                setChatOpen={setChatOpen}
                 profileMenuOpen={profileMenuOpen}
                 setProfileMenuOpen={setProfileMenuOpen}
                 notificationRef={notificationRef}
-                chatRef={chatRef}
                 profileRef={profileRef}
                 unreadCount={unreadCount}
                 recentNotifications={recentNotifications}
-                recentMessages={recentMessages}
-                unreadMessagesCount={unreadMessagesCount}
                 isLoggingOut={isLoggingOut}
                 toggleLoginModal={toggleLoginModal}
                 onMarkAllAsRead={handleMarkAllAsRead}
                 onNotificationClick={handleNotificationClick}
-                onMessageClick={(conversation: any) => {
-                  router.push(`/dashboard/messages?conversation=${conversation.id}`);
-                  setChatOpen(false);
-                }}
                 onLogout={handleLogout}
               />
             </div>

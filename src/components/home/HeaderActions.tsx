@@ -93,22 +93,16 @@ interface HeaderActionsProps {
   isMounted: boolean;
   notificationOpen: boolean;
   setNotificationOpen: (value: boolean) => void;
-  chatOpen: boolean;
-  setChatOpen: (value: boolean) => void;
   profileMenuOpen: boolean;
   setProfileMenuOpen: (value: boolean) => void;
   notificationRef: React.RefObject<HTMLDivElement>;
-  chatRef: React.RefObject<HTMLDivElement>;
   profileRef: React.RefObject<HTMLDivElement>;
   unreadCount: number;
   recentNotifications: any[];
-  recentMessages: any[];
-  unreadMessagesCount: number;
   isLoggingOut: boolean;
   toggleLoginModal: () => void;
   onMarkAllAsRead: () => void;
   onNotificationClick: (notif: any) => void;
-  onMessageClick: (conversation: any) => void;
   onLogout: () => void;
 }
 
@@ -118,26 +112,20 @@ export default function HeaderActions({
   isMounted,
   notificationOpen,
   setNotificationOpen,
-  chatOpen,
-  setChatOpen,
   profileMenuOpen,
   setProfileMenuOpen,
   notificationRef,
-  chatRef,
   profileRef,
   unreadCount,
   recentNotifications,
-  recentMessages,
-  unreadMessagesCount,
   isLoggingOut,
   toggleLoginModal,
   onMarkAllAsRead,
   onNotificationClick,
-  onMessageClick,
   onLogout,
 }: HeaderActionsProps) {
   return (
-      <div className="hidden md:flex items-center gap-0.5">
+      <div className="hidden md:flex items-center gap-1">
         {(isAuthenticatedUser) ? (
           <>
             {/* Notifications Bell with Tabs */}
@@ -224,98 +212,8 @@ export default function HeaderActions({
               )}
             </div>
       
-            <div className="relative" ref={chatRef}>
-              <button
-                onClick={() => setChatOpen(!chatOpen)}
-                className="p-2.5 rounded-xl relative"
-              >
-                <MessageSquare className="w-5 h-5 text-white" />
-                {unreadMessagesCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 text-white text-[10px] rounded-full flex items-center justify-center font-medium">
-                    {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
-                  </span>
-                )}
-              </button>
-
-              {chatOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-dropdown border border-slate-100 animate-fade-in z-[9999]">
-                  <div className="px-4 py-3 border-b border-slate-100">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-semibold text-slate-900">Messages</h3>
-                      <Link
-                        href="/dashboard/messages"
-                        onClick={() => setChatOpen(false)}
-                        className="text-xs text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View all
-                      </Link>
-                    </div>
-                  </div>
-
-                  <div className="max-h-80 overflow-y-auto">
-                    {recentMessages.length === 0 ? (
-                      <div className="px-4 py-8 text-center text-slate-500">
-                        <MessageSquare className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                        <p className="text-sm">No messages yet</p>
-                        <p className="text-xs text-slate-400 mt-1">When buyers message you, they will appear here</p>
-                      </div>
-                    ) : (
-                      safeSlice(recentMessages, 0, 5).map((conversation: any) => (
-                        <div
-                          key={conversation.id}
-                          onClick={() => {
-                            setChatOpen(false);
-                            onMessageClick(conversation);
-                          }}
-                          className="px-4 py-3 hover:bg-slate-50 border-b border-slate-50 last:border-0 cursor-pointer transition-colors"
-                        >
-                          <div className="flex items-start gap-3">
-                            <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
-                              <User className="w-5 h-5 text-primary-600" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between">
-                                <p className="text-sm font-medium text-slate-900 truncate">
-                                  {conversation.sender?.name || conversation.receiver?.name || 'User'}
-                                </p>
-                                {conversation.unread_count > 0 && (
-                                  <span className="bg-primary-600 text-white text-xs px-1.5 py-0.5 rounded-full ml-2">
-                                    {conversation.unread_count}
-                                  </span>
-                                )}
-                              </div>
-                              {conversation.ad && (
-                                <p className="text-xs text-primary-600 truncate">
-                                  Re: {conversation.ad.title}
-                                </p>
-                              )}
-                              <p className="text-xs text-slate-500 mt-0.5 truncate">
-                                {conversation.last_message?.content || conversation.last_message?.substring(0, 50) || 'No messages yet'}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  {recentMessages.length > 0 && (
-                    <div className="px-4 py-3 border-t border-slate-100">
-                      <Link
-                        href="/dashboard/messages"
-                        onClick={() => setChatOpen(false)}
-                        className="block text-center text-sm text-primary-600 hover:text-primary-700 font-medium"
-                      >
-                        View all messages
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-      
             {/* User Menu */}
-            <div className="relative ml-1" ref={profileRef}>
+            <div className="relative" ref={profileRef}>
               <button
                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
                 className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-white/10 transition-colors"
@@ -343,8 +241,8 @@ export default function HeaderActions({
                     );
                   })()}
                 </div>
-                <span className="hidden lg:inline text-sm font-medium text-white/95 max-w-[130px] truncate">{user?.name?.split(' ')[0]}</span>
-                <ChevronDown className="hidden lg:block w-3.5 h-3.5 text-white/75" />
+                <span className="hidden md:inline text-sm font-medium text-white/95 max-w-[130px] truncate">{user?.name?.slice(0, 6)}</span>
+                <ChevronDown className="hidden md:block w-3.5 h-3.5 text-white/75" />
               </button>
 
               {profileMenuOpen && (
