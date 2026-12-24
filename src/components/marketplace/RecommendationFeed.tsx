@@ -38,7 +38,7 @@ function RecommendCard({ item }: { item: any }) {
   return (
     <Link
       href={`/ad/${encodeURIComponent(item.slug || `ad-${item.id}`)}`}
-      className="group flex-shrink-0 w-[180px] sm:w-[200px] snap-start bg-white rounded-2xl border border-gray-100 hover:border-primary-200 hover:shadow-lg hover:shadow-primary-500/5 transition-all duration-300 overflow-hidden"
+      className="group flex-shrink-0 w-[105px] sm:w-[150px] snap-start bg-white rounded-2xl border border-gray-100 hover:border-primary-200 hover:shadow-lg hover:shadow-primary-500/5 transition-all duration-300 overflow-hidden"
     >
       <div className="relative aspect-square overflow-hidden bg-gray-50">
         <Image
@@ -46,7 +46,7 @@ function RecommendCard({ item }: { item: any }) {
           alt={item.title || 'Ad'}
           fill
           className="object-cover group-hover:scale-110 transition-transform duration-500"
-          sizes="200px"
+          sizes="(max-width: 640px) 105px, 150px"
           loading="lazy"
           onError={(e) => { (e.target as HTMLImageElement).src = fallbackImage; }}
         />
@@ -72,10 +72,10 @@ function RecommendCard({ item }: { item: any }) {
         </div>
       </div>
       <div className="p-2.5">
-        <h3 className="text-[11px] font-semibold text-gray-900 line-clamp-2 leading-snug min-h-[2.2em]">
+        <h3 className="text-[11px] font-semibold text-gray-900 line-clamp-1 leading-snug min-h-[1.2em]">
           {item.title || 'Ad listing'}
         </h3>
-        <div className="flex items-center gap-1 mt-1.5 text-[10px] text-gray-400">
+        <div className="flex items-center gap-1 mt-0.5 text-[10px] text-gray-400">
           <ShoppingBag className="w-2.5 h-2.5 flex-shrink-0" />
           <span className="truncate">{categoryStr || 'General'}</span>
           <span className="mx-1">·</span>
@@ -159,7 +159,7 @@ export default function RecommendationFeed() {
         >
           {isLoading ? (
             Array.from({ length: 5 }).map((_, i) => (
-              <div key={`skel-${i}`} className="flex-shrink-0 w-[180px] sm:w-[200px] bg-white rounded-2xl border border-gray-100 overflow-hidden animate-pulse">
+              <div key={`skel-${i}`} className="flex-shrink-0 w-[105px] sm:w-[150px] bg-white rounded-2xl border border-gray-100 overflow-hidden animate-pulse">
                 <div className="aspect-square bg-gray-200" />
                 <div className="p-2.5 space-y-2">
                   <div className="h-3 bg-gray-200 rounded w-3/4" />
