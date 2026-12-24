@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Plus, Menu, LayoutGrid, ChevronDown } from 'lucide-react';
+import { Menu, LayoutGrid, ChevronDown } from 'lucide-react';
 import { http } from '@/lib/http-client';
 import { getCategoryIcon } from '@/lib/categoryIcons';
 import { cn } from '@/lib/utils';
@@ -59,7 +59,7 @@ export default function HeaderNavRow({ variant }: HeaderNavRowProps) {
   return (
     <nav
       aria-label="Marketplace navigation"
-      className="hidden lg:flex items-center justify-between gap-4 h-11 border-t border-white/15"
+      className="md:flex lg:hidden items-center justify-between gap-4 h-11 border-t border-white/15"
     >
       <div className="relative" ref={dropdownRef}>
         <button
@@ -106,14 +106,6 @@ export default function HeaderNavRow({ variant }: HeaderNavRowProps) {
           </div>
         )}
       </div>
-
-      <Link
-        href="/post-ad"
-        className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-white text-primary-700 hover:bg-primary-50 rounded-lg text-sm font-semibold shadow-sm transition-colors"
-      >
-        <Plus className="w-4 h-4" strokeWidth={2.5} />
-        SELL
-      </Link>
     </nav>
   );
 }

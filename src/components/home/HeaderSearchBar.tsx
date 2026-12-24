@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
   Search, MapPin, X, ChevronDown, Loader2, Clock, TrendingUp,
-  ArrowRight, Grid3X3, Package,
+  ArrowRight, Package,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { getAdImageUrl } from '@/lib/utils';
@@ -130,10 +130,10 @@ export default function HeaderSearchBar({
 
   return (
     <div
-      className="w-full bg-white border border-gray-200/70 rounded-[16px] shadow-[0_4px_16px_rgba(15,23,42,0.08)] px-2 py-2 transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.10)]"
+      className="w-full bg-[#3db83a] border border-[#3db83a] rounded-[16px] shadow-[0_4px_16px_rgba(15,23,42,0.08)] p-px transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.10)]"
     >
-      <div className="relative flex w-full items-center gap-2" ref={searchRef}>
-        <div className="relative group flex-1 min-w-0">
+      <div className="relative flex w-full items-center gap-2 bg-white rounded-[15px]" ref={searchRef}>
+        <div className="relative group flex-1 min-w-[300px]">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
             <Search className="w-5 h-5 text-slate-400 group-focus-within:text-primary-600 transition-colors" />
           </div>
@@ -188,45 +188,24 @@ export default function HeaderSearchBar({
           )}
         </div>
 
-        <div className="hidden lg:block h-8 w-px bg-slate-200 shrink-0" aria-hidden="true" />
-
-        <div className="hidden lg:flex items-center min-w-[170px] max-w-[190px]">
-          <label className="sr-only" htmlFor="header-search-category">Category</label>
-          <div className="relative w-full">
-            <Grid3X3 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-            <select
-              id="header-search-category"
-              value={selectedCategorySlug}
-              onChange={(e) => setSelectedCategorySlug(e.target.value)}
-              className="w-full h-[50px] pl-9 pr-8 bg-slate-50/70 border border-gray-200/70 rounded-xl text-sm font-medium text-slate-700 hover:border-primary-300 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 transition-colors appearance-none cursor-pointer"
-            >
-              <option value="">All Categories</option>
-              {apiCategories.map((cat) => (
-                <option key={cat.id} value={cat.slug}>{cat.name}</option>
-              ))}
-            </select>
-            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-          </div>
-        </div>
-
         <button
           type="button"
           onClick={onOpenLocationModal}
-          className="h-[50px] min-w-0 lg:min-w-[170px] max-w-[220px] px-3 inline-flex items-center gap-2 rounded-xl border border-gray-200/70 bg-slate-50/70 text-slate-700 hover:border-primary-300 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 transition-colors shrink-0"
+          className="h-[50px] min-w-0 md:min-w-[44px] lg:min-w-[150px] max-w-[180px] px-2 md:px-2.5 lg:px-3 inline-flex items-center gap-2 rounded-xl border border-gray-200/70 bg-slate-50/70 text-slate-700 hover:border-primary-300 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 transition-colors shrink-0"
           title={selectedLocationState}
         >
           <MapPin className="w-4 h-4 text-primary-600 flex-shrink-0" />
-          <span className="text-sm font-medium truncate">{selectedLocationState}</span>
+          <span className="hidden md:inline text-sm font-medium truncate">{selectedLocationState}</span>
           <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0 ml-auto hidden sm:block" />
         </button>
 
         <button
           onClick={onSearch}
           type="button"
-          className="h-[50px] px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 text-white text-sm font-semibold shadow-sm hover:bg-primary-700 active:bg-primary-800 transition-colors shrink-0"
+          className="h-[50px] px-3 lg:px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 text-white text-sm font-semibold shadow-sm hover:bg-primary-700 active:bg-primary-800 transition-colors shrink-0"
         >
           <Search className="w-4 h-4" />
-          <span className="hidden sm:inline">Search</span>
+          <span className="hidden md:inline">Search</span>
         </button>
       </div>
   

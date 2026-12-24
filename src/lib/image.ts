@@ -358,6 +358,64 @@ export function getAdMainImage(ad: unknown, adId?: number): string {
   return FALLBACK_IMAGE;
 }
 
+// =====================================================
+//  CARD IMAGE RESOLUTION (aspect-ratio aware)
+// =====================================================
+//
+// Marketplace masonry cards should show the MEDIUM derivative: it preserves the
+// original aspect ratio (scaleDown only, no cover-crop) and is display-sized
+// (~800px wide) without loading full-resolution originals. The 4:3 cover-cropped
+// thumbnail is intentionally NOT used for cards. Fall back to the original
+// (url) and finally the thumbnail for legacy/seeded images that have no
+// medium_url. Dimensions returned are the ORIGINAL upload dimensions, which
+// share the same aspect ratio as the medium derivative (scaling preserves AR).
+export interface ResolvedAdImage {
+  url: string;
+  width?: number;
+  height?: number;
+}
+
+function resolveCardImage(img: unknown, adId?: number): ResolvedAdImage | null {
+  if (!img) return null;
+  if (typeof img === 'string') {
+    const url = resolveSingleUrl(img, adId);
+    return url ? { url } : null;
+  }
+  if (typeof img !== 'object') return null;
+
+  const o = img as Record<string, unknown>;
+  // medium_url (AR preserved) > url/original > thumbnail_url (cropped, last resort).
+  const raw = (o.medium_url as string) ||
+    (o.url as string) ||
+    (o.display_url as string) ||
+    (o.full_url as string) ||
+    (o.thumbnail_url as string) ||
+    (o.thumbnail as string) ||
+    '';
+  const url = resolveSingleUrl(raw, adId);
+  if (!url) return null;
+
+  const width = typeof o.width === 'number' && o.width > 0 ? o.width : undefined;
+  const height = typeof o.height === 'number' && o.height > 0 ? o.height : undefined;
+  return { url, width, height };
+}
+
+export function getAdCardImage(ad: unknown, adId?: number): ResolvedAdImage | null {
+  if (!ad || typeof ad !== 'object') return null;
+
+  const { images, image, imageUrl } = extractImageObjects(ad);
+  const candidates: unknown[] = [];
+  if (Array.isArray(images) && images.length > 0) candidates.push(...images);
+  if (image) candidates.push(image);
+  if (imageUrl) candidates.push(imageUrl);
+
+  for (const candidate of candidates) {
+    const resolved = resolveCardImage(candidate, adId);
+    if (resolved && resolved.url) return resolved;
+  }
+  return null;
+}
+
 export function getAdImages(ad: unknown, adId?: number): string[] {
   if (!ad || typeof ad !== 'object') return [FALLBACK_IMAGE];
 

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {
   Bell, MessageSquare, User, ChevronDown, Check, BellOff,
-  LayoutDashboard, Package, CreditCard, Settings, LogOut,
+  LayoutDashboard, Package, Plus, CreditCard, Settings, LogOut,
   ThumbsUp, ThumbsDown, AlertTriangle, CheckCircle, Clock,
   Star, Shield, Ban, FileText, Megaphone, Heart, TrendingUp,
 } from 'lucide-react';
@@ -106,7 +106,6 @@ interface HeaderActionsProps {
   unreadMessagesCount: number;
   isLoggingOut: boolean;
   toggleLoginModal: () => void;
-  toggleRegisterModal: () => void;
   onMarkAllAsRead: () => void;
   onNotificationClick: (notif: any) => void;
   onMessageClick: (conversation: any) => void;
@@ -132,7 +131,6 @@ export default function HeaderActions({
   unreadMessagesCount,
   isLoggingOut,
   toggleLoginModal,
-  toggleRegisterModal,
   onMarkAllAsRead,
   onNotificationClick,
   onMessageClick,
@@ -408,14 +406,15 @@ export default function HeaderActions({
             >
               Login
             </button>
-            <button
-              onClick={toggleRegisterModal}
-              className="md:px-3 lg:px-4 md:py-2 lg:py-2 text-white hover:text-primary-100 font-medium transition-colors text-sm"
-            >
-              Register
-            </button>
           </>
         )}
+        <Link
+          href="/post-ad"
+          className="ml-2 inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-primary-700 hover:bg-primary-50 rounded-lg text-sm font-semibold shadow-sm transition-colors"
+        >
+          <Plus className="w-4 h-4" strokeWidth={2.5} />
+          Sell
+        </Link>
       </div>
   );
 }

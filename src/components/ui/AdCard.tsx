@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { MapPin } from 'lucide-react';
 import { Ad } from '@/types';
-import { formatPrice, getAdMainImage } from '@/lib/utils';
+import { formatPrice } from '@/lib/utils';
+import { getAdCardImage } from '@/lib/image';
 import { memo, useEffect, useState } from 'react';
 import { subscribeWatermark } from '@/lib/image';
 import { SafeImage } from './SafeImage';
@@ -37,7 +38,20 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
     return null;
   }
 
-  const imageUrl = getAdMainImage(ad);
+  // Prefer the medium derivative (aspect-ratio preserved, display-sized) via
+  // getAdCardImage; fall back to original/thumbnail for images lacking medium_url.
+  // width/height are the ORIGINAL dimensions (same aspect ratio as the medium).
+  const cardImage = getAdCardImage(ad);
+  const imageUrl = cardImage?.url || fallbackImage;
+  const imgWidth = cardImage?.width;
+  const imgHeight = cardImage?.height;
+  const hasDims = !!(imgWidth && imgHeight);
+  // Constrained (dims known): SafeImage reserves the aspect ratio and fills the
+  // box with object-contain (no crop). Without dims: keep the previous natural
+  // h-auto behaviour so legacy images without dimensions still render full-width.
+  const imageClassName = hasDims
+    ? "block group-hover:scale-[1.02]"
+    : "w-full h-auto block transition-all duration-300 group-hover:scale-[1.02]";
 
   const safeTitle = ad.title || 'Ad listing';
   const safeId = ad.id;
@@ -64,10 +78,12 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
         <SafeImage
           src={imageUrl || fallbackImage}
           alt={safeTitle}
-          className="w-full h-auto block transition-all duration-300 group-hover:scale-[1.02]"
+          className={imageClassName}
           containerClassName="w-full"
           loading={priority ? 'eager' : 'lazy'}
           objectFit="contain"
+          width={imgWidth}
+          height={imgHeight}
         />
         <div className="absolute top-1.5 left-1.5 z-10 flex flex-col gap-1">
           {boostType && <PremiumBadge boostType={boostType} badgeIcon={(ad as any).badge_icon} size="sm" />}
@@ -137,7 +153,11 @@ const AdCard = memo(AdCardComponent, (prevProps, nextProps) => {
   if (prevProps.ad.status !== nextProps.ad.status) return false;
   if (prevProps.ad.price !== nextProps.ad.price) return false;
   if (prevProps.ad.title !== nextProps.ad.title) return false;
-  if (pa.image_url !== na.image_url) return false;
+  // Re-render when the card image (medium URL + original dims) changes.
+  const prevCard = getAdCardImage(prevProps.ad);
+  const nextCard = getAdCardImage(nextProps.ad);
+  if ((prevCard?.url ?? null) !== (nextCard?.url ?? null)) return false;
+  if (prevCard?.width !== nextCard?.width || prevCard?.height !== nextCard?.height) return false;
   return true;
 });
 

@@ -36,7 +36,7 @@ export const AdCardSkeleton = memo(function AdCardSkeleton({ className = '', ind
 
 export const AdMasonrySkeleton = memo(function AdMasonrySkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div className="columns-2 sm:columns-3 md:columns-4 xl:columns-5 gap-3">
+    <div className="columns-2 sm:columns-3 md:columns-4 gap-3">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="break-inside-avoid mb-3">
           <AdCardSkeleton index={i} />

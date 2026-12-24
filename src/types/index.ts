@@ -134,6 +134,9 @@ export interface AdImage {
   image?: string;
   path?: string;
   file?: string;
+  /** Original upload dimensions (aspect ratio preserved). Optional for legacy data. */
+  width?: number;
+  height?: number;
 }
 
 export interface AdSpecification {

@@ -6,6 +6,9 @@ export interface NormalizedAdImage {
   url: string;
   thumbnail_url: string;
   medium_url: string;
+  /** Original upload dimensions (aspect ratio preserved). Optional for legacy data. */
+  width?: number;
+  height?: number;
   is_primary: boolean;
 }
 
@@ -229,6 +232,8 @@ function extractImages(src: unknown): NormalizedAdImage[] {
             url: imgUrl(img),
             thumbnail_url: imgThumbUrl(img),
             medium_url: imgMediumUrl(img),
+            width: typeof o.width === 'number' && o.width > 0 ? o.width : undefined,
+            height: typeof o.height === 'number' && o.height > 0 ? o.height : undefined,
             is_primary: o.is_primary === true,
           };
         }

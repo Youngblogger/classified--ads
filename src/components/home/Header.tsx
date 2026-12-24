@@ -84,7 +84,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
   const resolvedVariant = variant === 'home' || variant === 'homepage' ? 'homepage' : 'default';
   const router = useRouter();
   const { user, logout, isAuthenticated } = useAuthStore();
-  const { toggleLoginModal, toggleRegisterModal, toggleLocationModal } = useUIStore();
+  const { toggleLoginModal, toggleLocationModal } = useUIStore();
   const { selectedLocation } = useGlobalStore();
   
   const [searchQuery, setSearchQuery] = useState('');
@@ -494,9 +494,9 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
       <div className="shadow-header" style={{ backgroundColor: '#3db83a' }}>
         <div className="container-app">
           {/* ROW 1 — Main Header */}
-          <div className={cn('flex items-center gap-3 md:gap-5', resolvedVariant === 'homepage' ? 'h-[68px] md:h-[72px]' : 'h-16')}>
+          <div className={cn('flex flex-wrap items-center justify-start gap-3 md:gap-5 md:justify-between', resolvedVariant === 'homepage' ? 'min-h-[68px] md:min-h-[82px] md:flex-wrap lg:flex-nowrap' : 'h-16')}>
             {/* Logo */}
-            <Link href="/" className="flex-shrink-0">
+            <Link href="/" className="flex-shrink-0 order-1 md:order-1 lg:order-1">
               <Image 
                 src="/icons/iList-white.png" 
                 alt="iList" 
@@ -509,7 +509,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
 
             {/* Search */}
             {resolvedVariant === 'homepage' && (
-              <div className="hidden md:block flex-1 min-w-0 max-w-[1018px]">
+              <div className="hidden md:block flex-1 min-w-0 max-w-[1018px] pt-5 pb-2 order-2 md:order-3 lg:order-2 md:w-full md:basis-full lg:basis-auto">
                 <HeaderSearchBar
                   searchQuery={searchQuery}
                   setSearchQuery={setSearchQuery}
@@ -537,7 +537,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
             )}
 
             {/* Actions */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 order-3 md:order-2 lg:order-3">
               {resolvedVariant === 'default' && (
                 <button
                   onClick={() => onMenuToggle?.()}
@@ -565,7 +565,6 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                 unreadMessagesCount={unreadMessagesCount}
                 isLoggingOut={isLoggingOut}
                 toggleLoginModal={toggleLoginModal}
-                toggleRegisterModal={toggleRegisterModal}
                 onMarkAllAsRead={handleMarkAllAsRead}
                 onNotificationClick={handleNotificationClick}
                 onMessageClick={(conversation: any) => {

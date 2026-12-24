@@ -45,6 +45,8 @@ class AdListResource extends JsonResource
                 'url' => $image->url,
                 'thumbnail_url' => $image->thumbnail,
                 'medium_url' => $image->medium_url,
+                'width' => $image->width,
+                'height' => $image->height,
                 'is_primary' => (bool) $image->is_primary,
             ] : null,
             'images' => $images->take(5)->map(fn ($img) => [
@@ -52,6 +54,11 @@ class AdListResource extends JsonResource
                 'url' => $img->url,
                 'thumbnail_url' => $img->thumbnail,
                 'medium_url' => $img->medium_url,
+                // Original upload dimensions (aspect ratio preserved; NOT the
+                // 4:3 cover-cropped thumbnail dimensions). Additive field for
+                // frontend aspect-ratio reservation; existing consumers unaffected.
+                'width' => $img->width,
+                'height' => $img->height,
                 'is_primary' => (bool) $img->is_primary,
             ]),
             'image_url' => $image?->url ?? $image?->original_url,

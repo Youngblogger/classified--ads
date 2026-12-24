@@ -56,20 +56,32 @@ function SafeImageComponent({
   const aspectStyle = aspectRatio ? { aspectRatio } :
     (width && height ? { aspectRatio: `${width} / ${height}` } : undefined);
 
+  // When known dimensions are supplied, reserve the exact aspect ratio before
+  // load and size the img to fill that box with object-fit (no crop when the box
+  // matches the image). This prevents layout shift. Without dimensions we keep
+  // the previous natural (h-auto) behaviour for backward compatibility.
+  const constrained = !!(width && height) || !!aspectRatio;
+  const fitClass = objectFit === 'cover' ? 'object-cover' : objectFit === 'contain' ? 'object-contain' : 'object-fill';
+  const opacityClass = imgLoaded ? 'opacity-100' : 'opacity-0';
+
+  const imgClassName = constrained
+    ? `absolute inset-0 w-full h-full ${fitClass} ${className} transition-opacity duration-300 ${opacityClass}`
+    : `${className} transition-opacity duration-300 ${opacityClass} ${fitClass}`;
+
   return (
     <div className={`relative overflow-hidden ${containerClassName}`} style={aspectStyle}>
       {showBlur && (
         <img
           src={BLUR_DATA_URL}
           alt=""
-          className={`absolute inset-0 w-full h-full ${objectFit === 'cover' ? 'object-cover' : objectFit === 'contain' ? 'object-contain' : 'object-fill'}`}
+          className={`absolute inset-0 w-full h-full ${fitClass}`}
           aria-hidden="true"
         />
       )}
       <img
         src={imageSrc}
         alt={alt}
-        className={`${className} transition-opacity duration-300 ${imgLoaded ? 'opacity-100' : 'opacity-0'} ${objectFit === 'cover' ? 'object-cover' : objectFit === 'contain' ? 'object-contain' : 'object-fill'}`}
+        className={imgClassName}
         loading={priority ? 'eager' : loading}
         onError={handleError}
         onLoad={handleLoad}
