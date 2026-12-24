@@ -95,8 +95,8 @@ export default function HomePage() {
       <ErrorBoundary>
         <ResponsiveHeader />
       </ErrorBoundary>
-      <div className="flex flex-1 max-w-screen-2xl mx-auto w-full px-0 md:px-4 mt-0 md:mt-[166px] lg:mt-[118px]">
-        <ErrorBoundary>
+      <div className="flex flex-1 max-w-screen-2xl mx-auto w-full px-0 md:px-4 mt-0 md:mt-[150px] lg:mt-[82px]">
+        <ErrorBoundary fallback={<div className="hidden lg:block w-[330px] flex-shrink-0" />}>
           <EnterpriseSidebar />
         </ErrorBoundary>
         <main className="flex-1 min-w-0 w-full relative pt-0">

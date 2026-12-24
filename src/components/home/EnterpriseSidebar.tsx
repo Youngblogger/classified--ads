@@ -496,7 +496,7 @@ export default function EnterpriseSidebar() {
         className="hidden lg:block w-[330px] flex-shrink-0 self-start z-40"
         style={{
           position: 'sticky',
-          top: 'calc(104px + 8px)',
+          top: 'calc(104px + 0px)',
           marginLeft: 'calc(-1rem - max(0px, (100vw - 1536px) / 2) + 20px)',
         }}
       >
