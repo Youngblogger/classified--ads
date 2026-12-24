@@ -480,7 +480,7 @@ export default function EnterpriseSidebar() {
                     className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer border-b border-gray-50 last:border-b-0"
                   >
                     {renderIcon(cat)}
-                    <span className="flex-1 text-sm font-medium text-gray-800 truncate">{cat.name}</span>
+                    <span className="flex-1 text-[14px] font-medium text-gray-800 truncate">{cat.name}</span>
                     {hasChildren && <ChevronRight className="w-4 h-4 text-gray-300 flex-shrink-0" />}
                   </div>
                 );
@@ -493,10 +493,10 @@ export default function EnterpriseSidebar() {
       <aside
         ref={sidebarRef}
         onMouseLeave={handleCatLeave}
-        className="hidden lg:block w-[330px] flex-shrink-0 self-start z-40"
+        className="hidden lg:block w-[250px] flex-shrink-0 self-start z-40"
         style={{
           position: 'sticky',
-          top: 'calc(104px + 0px)',
+          top: 'calc(82px + 0px)',
           marginLeft: 'calc(-1rem - max(0px, (100vw - 1536px) / 2) + 20px)',
         }}
       >
