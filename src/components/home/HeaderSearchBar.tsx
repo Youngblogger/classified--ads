@@ -16,21 +16,60 @@ import type { ApiCategory } from './headerUtils';
 const RECENT_SEARCHES_KEY = 'ilist_recent_searches';
 const MAX_RECENT_SEARCHES = 5;
 
-const PLACEHOLDER_WORDS = [
-  'Cars',
-  'Mobile Phones',
-  'Properties',
-  'Laptops',
-  'Furniture',
-  'Vehicles',
-  'Sports',
-  'Health & Beauty',
-  'Tech Skills',
-  'Educational',
-  'Baby & Kids',
-  'Jobs',
-  'Fashion',
-  'Electronics',
+const PLACEHOLDER_EXAMPLES = [
+  'iPhones and smartphones',
+  'Android phones and accessories',
+  'Laptops and MacBooks',
+  'Desktop computers',
+  'Smart TVs and entertainment',
+  'Gaming consoles and accessories',
+  'Cameras and photography equipment',
+  'Tablets and iPads',
+  'Smartwatches and gadgets',
+  'Cars for sale',
+  'Tokunbo cars',
+  'Nigerian-used cars',
+  'SUVs and crossovers',
+  'Motorcycles and scooters',
+  'Trucks and commercial vehicles',
+  'Vehicle spare parts',
+  'Car accessories',
+  'Houses for sale',
+  'Apartments for rent',
+  'Land and plots for sale',
+  'Short-let apartments',
+  'Office spaces',
+  'Commercial properties',
+  'Self-contained apartments',
+  "Men's fashion",
+  "Women's fashion",
+  'Shoes and sneakers',
+  'Bags and accessories',
+  'Watches and jewellery',
+  'Beauty and skincare products',
+  "Children's clothing",
+  'Sofas and living room furniture',
+  'Beds and mattresses',
+  'Kitchen appliances',
+  'Refrigerators and freezers',
+  'Washing machines',
+  'Home decorations',
+  'Generators and inverters',
+  'Remote jobs',
+  'Full-time jobs',
+  'Part-time jobs',
+  'Freelance services',
+  'Web development services',
+  'Graphics design services',
+  'Professional services',
+  'Sports and fitness equipment',
+  'Musical instruments',
+  'Baby products',
+  'Books and educational materials',
+  'Agricultural equipment',
+  'Pets and pet accessories',
+  'Business equipment',
+  'Industrial machinery',
 ];
 
 interface HeaderSearchBarProps {
@@ -85,22 +124,25 @@ export default function HeaderSearchBar({
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [isPlaceholderVisible, setIsPlaceholderVisible] = useState(true);
   const [placeholderKey, setPlaceholderKey] = useState(0);
+  const [isFocused, setIsFocused] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
   useEffect(() => {
+    const prefersReduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || isFocused || searchQuery) return;
     const interval = setInterval(() => {
       setIsPlaceholderVisible(false);
       setTimeout(() => {
-        setPlaceholderIndex((prev) => (prev + 1) % PLACEHOLDER_WORDS.length);
-        setPlaceholderKey(prev => prev + 1);
+        setPlaceholderIndex((prev) => (prev + 1) % PLACEHOLDER_EXAMPLES.length);
+        setPlaceholderKey((prev) => prev + 1);
         setIsPlaceholderVisible(true);
       }, 300);
-    }, 3000);
+    }, 2700);
     return () => clearInterval(interval);
-  }, []);
+  }, [isFocused, searchQuery]);
 
   useEffect(() => {
     const saved = localStorage.getItem(RECENT_SEARCHES_KEY);
@@ -145,7 +187,8 @@ export default function HeaderSearchBar({
                 setSearchQuery(e.target.value);
                 setShowSearchDropdown(true);
               }}
-              onFocus={() => setShowSearchDropdown(true)}
+              onFocus={() => { setShowSearchDropdown(true); setIsFocused(true); }}
+              onBlur={() => setIsFocused(false)}
               onKeyDown={(e) => e.key === 'Enter' && onSearch()}
               className="w-full h-[50px] pl-11 pr-12 bg-slate-50/70 rounded-l-xl rounded-r-none border border-gray-200/70 hover:border-primary-300 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 transition-all duration-200"
               autoComplete="off"
@@ -153,23 +196,24 @@ export default function HeaderSearchBar({
               spellCheck="false"
               aria-label="Search listings"
             />
-            {!searchQuery && (
-              <span 
-                className="absolute left-11 top-1/2 -translate-y-1/2 text-[15px] font-medium text-slate-400 pointer-events-none pr-10 truncate max-w-[calc(100%-3rem)]"
-              >
-                Search:{' '}
-                {isMounted ? (
-                  <span 
-                    key={placeholderKey}
-                    className={`inline-block text-[15px] font-semibold text-slate-500 transition-opacity duration-300 ${
-                      isPlaceholderVisible ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  >
-                    {PLACEHOLDER_WORDS[placeholderIndex]}
-                  </span>
-                ) : null}
-              </span>
-            )}
+              {!searchQuery && (
+                <span 
+                  className="absolute left-11 top-1/2 -translate-y-1/2 text-[15px] font-medium text-slate-400 pointer-events-none pr-10 truncate max-w-[calc(100%-3rem)]"
+                >
+                  Find...{' '}
+                  {isMounted ? (
+                    <span 
+                      key={placeholderKey}
+                      aria-hidden="true"
+                      className={`inline-block text-[15px] font-semibold text-slate-500 transition-opacity duration-300 ${
+                        isPlaceholderVisible ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    >
+                      {PLACEHOLDER_EXAMPLES[placeholderIndex]}
+                    </span>
+                  ) : null}
+                </span>
+              )}
           </div>
           {isSearching && (
             <div className="absolute inset-y-0 right-3 flex items-center">
