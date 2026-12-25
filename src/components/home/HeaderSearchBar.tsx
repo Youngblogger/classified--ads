@@ -192,6 +192,7 @@ export default function HeaderSearchBar({
           type="button"
           onClick={onOpenLocationModal}
           className="h-[50px] min-w-0 md:min-w-[44px] lg:min-w-[150px] max-w-[180px] px-2 md:px-2.5 lg:px-3 inline-flex items-center gap-2 rounded-xl border border-gray-200/70 bg-slate-50/70 text-slate-700 hover:border-primary-300 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 transition-colors shrink-0"
+          aria-label={`Choose your location. Current location: ${selectedLocationState}`}
           title={selectedLocationState}
         >
           <MapPin className="w-4 h-4 text-primary-600 flex-shrink-0" />
@@ -203,6 +204,7 @@ export default function HeaderSearchBar({
           onClick={onSearch}
           type="button"
           className="h-[50px] px-3 lg:px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 text-white text-sm font-semibold shadow-sm hover:bg-primary-700 active:bg-primary-800 transition-colors shrink-0"
+          aria-label="Search listings"
         >
           <Search className="w-4 h-4" />
           <span className="hidden md:inline">Search</span>

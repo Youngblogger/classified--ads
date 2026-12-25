@@ -13,6 +13,7 @@ import AdSpecifications from '@/components/ads/AdSpecifications';
 import ReportAdModal from '@/components/ui/ReportAdModal';
 import BoostAdModal from '@/components/ui/BoostAdModal';
 import { SafeImage } from '@/components/ui/SafeImage';
+import Tooltip from '@/components/ui/Tooltip';
 import { DynamicChatModal } from '@/lib/dynamicImports';
 import { copyToClipboard } from '@/lib/share';
 import { useAuthStore } from '@/lib/store';
@@ -508,82 +509,104 @@ export default function AdDetailPage() {
 
                   {/* Mobile buttons */}
                   <div className="flex sm:hidden items-center gap-1">
-                    <button 
-                      onClick={() => setShowReportModal(true)}
-                      className="p-2 rounded-lg text-gray-500 hover:text-red-500 hover:bg-red-50 transition-colors"
-                      title="Report this ad"
-                    >
-                      <Flag className="w-5 h-5" />
-                    </button>
-                    <button 
-                      onClick={toggleFavorite} 
-                      className={`relative p-2 rounded-lg transition-all duration-300 ${
-                        isFavorited 
-                          ? 'text-red-500' 
-                          : 'text-gray-500 hover:text-red-500 hover:bg-red-50'
-                      } ${favoriteAnimating ? 'scale-125' : 'scale-100'}`}
-                    >
-                      <Heart 
-                        className={`w-5 h-5 transition-all duration-300 ${
-                          isFavorited ? 'fill-current' : ''
-                        } ${favoriteAnimating ? 'animate-heartbeat' : ''}`} 
-                      />
-                      {favoriteAnimating && (
-                        <>
-                          <span className="absolute inset-0 rounded-full bg-red-400 animate-ping opacity-75"></span>
-                          <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-bounce"></span>
-                          <span className="absolute -bottom-1 -left-1 w-2 h-2 bg-pink-400 rounded-full animate-bounce delay-75"></span>
-                        </>
-                      )}
-                    </button>
-                    <button 
-                      onClick={() => setShowSharePopup(!showSharePopup)} 
-                      className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50 transition-colors"
-                    >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                      </svg>
-                    </button>
+                    <Tooltip content="Report this ad">
+                      <button 
+                        onClick={() => setShowReportModal(true)}
+                        className="p-2 rounded-lg text-gray-500 hover:text-red-500 hover:bg-red-50 transition-colors"
+                        aria-label="Report this ad"
+                      >
+                        <Flag className="w-5 h-5" />
+                      </button>
+                    </Tooltip>
+                    <Tooltip content={isFavorited ? 'Remove from favourites' : 'Add to favourites'}>
+                      <button 
+                        onClick={toggleFavorite} 
+                        className={`relative p-2 rounded-lg transition-all duration-300 ${
+                          isFavorited 
+                            ? 'text-red-500' 
+                            : 'text-gray-500 hover:text-red-500 hover:bg-red-50'
+                        } ${favoriteAnimating ? 'scale-125' : 'scale-100'}`}
+                        aria-label={isFavorited ? 'Remove from favourites' : 'Add to favourites'}
+                        aria-pressed={isFavorited}
+                      >
+                        <Heart 
+                          className={`w-5 h-5 transition-all duration-300 ${
+                            isFavorited ? 'fill-current' : ''
+                          } ${favoriteAnimating ? 'animate-heartbeat' : ''}`} 
+                        />
+                        {favoriteAnimating && (
+                          <>
+                            <span className="absolute inset-0 rounded-full bg-red-400 animate-ping opacity-75"></span>
+                            <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-bounce"></span>
+                            <span className="absolute -bottom-1 -left-1 w-2 h-2 bg-pink-400 rounded-full animate-bounce delay-75"></span>
+                          </>
+                        )}
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Share this listing">
+                      <button 
+                        onClick={() => setShowSharePopup(!showSharePopup)} 
+                        className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50 transition-colors"
+                        aria-label="Share this listing"
+                        aria-haspopup="dialog"
+                        aria-expanded={showSharePopup}
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                        </svg>
+                      </button>
+                    </Tooltip>
                   </div>
 
                   {/* Desktop buttons */}
                   <div className="hidden sm:flex items-center gap-2">
-                    <button 
-                      onClick={() => setShowReportModal(true)}
-                      className="p-2 sm:p-3 rounded-full bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-500 transition-colors"
-                      title="Report this ad"
-                    >
-                      <Flag className="w-4 h-4 sm:w-5 sm:h-5" />
-                    </button>
-                    <button 
-                      onClick={toggleFavorite} 
-                      className={`relative p-2 sm:p-3 rounded-full transition-all duration-300 ${
-                        isFavorited 
-                          ? 'bg-red-100 text-red-500' 
-                          : 'bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-500'
-                      } ${favoriteAnimating ? 'scale-125' : 'scale-100'}`}
-                    >
-                      <Heart 
-                        className={`w-5 h-5 sm:w-6 sm:h-6 transition-all duration-300 ${
-                          isFavorited ? 'fill-current' : ''
-                        } ${favoriteAnimating ? 'animate-heartbeat' : ''}`} 
-                      />
-                      {favoriteAnimating && (
-                        <>
-                          <span className="absolute inset-0 rounded-full bg-red-400 animate-ping opacity-75"></span>
-                          <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-bounce"></span>
-                          <span className="absolute -bottom-1 -left-1 w-2 h-2 bg-pink-400 rounded-full animate-bounce delay-75"></span>
-                        </>
-                      )}
-                    </button>
-                    <button 
-                      onClick={() => setShowSharePopup(!showSharePopup)} 
-                      className="p-2 sm:p-3 rounded-full bg-gray-100 text-gray-500 hover:bg-primary-50 hover:text-primary-600 transition-colors"
-                    >
-                      <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                      </svg>
-                    </button>
+                    <Tooltip content="Report this ad">
+                      <button 
+                        onClick={() => setShowReportModal(true)}
+                        className="p-2 sm:p-3 rounded-full bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-500 transition-colors"
+                        aria-label="Report this ad"
+                      >
+                        <Flag className="w-4 h-4 sm:w-5 sm:h-5" />
+                      </button>
+                    </Tooltip>
+                    <Tooltip content={isFavorited ? 'Remove from favourites' : 'Add to favourites'}>
+                      <button 
+                        onClick={toggleFavorite} 
+                        className={`relative p-2 sm:p-3 rounded-full transition-all duration-300 ${
+                          isFavorited 
+                            ? 'bg-red-100 text-red-500' 
+                            : 'bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-500'
+                        } ${favoriteAnimating ? 'scale-125' : 'scale-100'}`}
+                        aria-label={isFavorited ? 'Remove from favourites' : 'Add to favourites'}
+                        aria-pressed={isFavorited}
+                      >
+                        <Heart 
+                          className={`w-5 h-5 sm:w-6 sm:h-6 transition-all duration-300 ${
+                            isFavorited ? 'fill-current' : ''
+                          } ${favoriteAnimating ? 'animate-heartbeat' : ''}`} 
+                        />
+                        {favoriteAnimating && (
+                          <>
+                            <span className="absolute inset-0 rounded-full bg-red-400 animate-ping opacity-75"></span>
+                            <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-bounce"></span>
+                            <span className="absolute -bottom-1 -left-1 w-2 h-2 bg-pink-400 rounded-full animate-bounce delay-75"></span>
+                          </>
+                        )}
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Share this listing">
+                      <button 
+                        onClick={() => setShowSharePopup(!showSharePopup)} 
+                        className="p-2 sm:p-3 rounded-full bg-gray-100 text-gray-500 hover:bg-primary-50 hover:text-primary-600 transition-colors"
+                        aria-label="Share this listing"
+                        aria-haspopup="dialog"
+                        aria-expanded={showSharePopup}
+                      >
+                        <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                        </svg>
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
 

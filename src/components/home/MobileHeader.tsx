@@ -123,7 +123,11 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
             </button>
 
             {(authState === 'authenticated' || (hasHydrated && isAuthenticated)) && (
-              <button onClick={() => router.push('/dashboard/notifications')} className="relative p-2 rounded-lg active:bg-white/10 transition-colors">
+              <button
+                onClick={() => router.push('/dashboard/notifications')}
+                className="relative p-2 rounded-lg active:bg-white/10 transition-colors"
+                aria-label="Notifications"
+              >
                 <Bell className="w-5 h-5 text-white" />
               </button>
             )}

@@ -11,6 +11,7 @@ import {
 import { cn } from '@/lib/utils';
 import { safeSlice } from '@/lib/safe-data';
 import { getFullAvatarUrl } from './headerUtils';
+import Tooltip from '@/components/ui/Tooltip';
 
 const NOTIFICATION_ICONS: Record<string, any> = {
   ad_approved: ThumbsUp,
@@ -130,17 +131,22 @@ export default function HeaderActions({
           <>
             {/* Notifications Bell with Tabs */}
             <div className="relative" ref={notificationRef}>
-              <button 
-                onClick={() => setNotificationOpen(!notificationOpen)}
-                className="p-2.5 rounded-xl relative hover:bg-white/10 transition-colors"
-              >
-                <Bell className="w-5 h-5 text-white" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-medium">
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
-                )}
-              </button>
+              <Tooltip content="Notifications">
+                <button
+                  onClick={() => setNotificationOpen(!notificationOpen)}
+                  className="p-2.5 rounded-xl relative hover:bg-white/10 transition-colors"
+                  aria-label="Notifications"
+                  aria-haspopup="true"
+                  aria-expanded={notificationOpen}
+                >
+                  <Bell className="w-5 h-5 text-white" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-medium">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+              </Tooltip>
 
               {notificationOpen && (
                 <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-dropdown border border-slate-100 animate-fade-in z-[9999]">
@@ -214,10 +220,14 @@ export default function HeaderActions({
       
             {/* User Menu */}
             <div className="relative" ref={profileRef}>
-              <button
-                onClick={() => setProfileMenuOpen(!profileMenuOpen)}
-                className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-white/10 transition-colors"
-              >
+              <Tooltip content="My Account">
+                <button
+                  onClick={() => setProfileMenuOpen(!profileMenuOpen)}
+                  className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-white/10 transition-colors"
+                  aria-label="My Account"
+                  aria-haspopup="true"
+                  aria-expanded={profileMenuOpen}
+                >
                 <div className="relative w-9 h-9 rounded-full overflow-hidden bg-white/20 flex items-center justify-center ring-2 ring-white/45 shadow-sm transition-transform duration-200 hover:scale-[1.04]">
                   {(() => {
                     const avatarUrl = getFullAvatarUrl(user);
@@ -243,7 +253,8 @@ export default function HeaderActions({
                 </div>
                 <span className="hidden md:inline text-sm font-medium text-white/95 max-w-[130px] truncate">{user?.name?.slice(0, 6)}</span>
                 <ChevronDown className="hidden md:block w-3.5 h-3.5 text-white/75" />
-              </button>
+                </button>
+              </Tooltip>
 
               {profileMenuOpen && (
                 <div
@@ -306,15 +317,18 @@ export default function HeaderActions({
             </button>
           </>
         )}
-        <Link
-          href="/post-ad"
-          className="group ml-2 inline-flex items-center gap-2 px-4 py-2 bg-white text-primary-700 hover:text-primary-800 rounded-full text-sm font-bold shadow-[0_2px_10px_rgba(0,0,0,0.10)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.14)] ring-1 ring-white/70 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
-        >
-          <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary-600 text-white shadow-sm transition-transform duration-200 group-hover:scale-110">
-            <Plus className="w-3 h-3" strokeWidth={3} />
-          </span>
-          Sell
-        </Link>
+        <Tooltip content="Post an Advertisement">
+          <Link
+            href="/post-ad"
+            aria-label="Post an Advertisement"
+            className="group ml-2 inline-flex items-center gap-2 px-4 py-2 bg-white text-primary-700 hover:text-primary-800 rounded-full text-sm font-bold shadow-[0_2px_10px_rgba(0,0,0,0.10)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.14)] ring-1 ring-white/70 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
+          >
+            <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary-600 text-white shadow-sm transition-transform duration-200 group-hover:scale-110">
+              <Plus className="w-3 h-3" strokeWidth={3} />
+            </span>
+            Sell
+          </Link>
+        </Tooltip>
       </div>
   );
 }

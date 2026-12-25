@@ -542,6 +542,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
                 <button
                   onClick={() => onMenuToggle?.()}
                   className="lg:hidden p-2 rounded-xl text-white"
+                  aria-label="Open menu"
                 >
                   <Menu className="w-6 h-6" />
                 </button>

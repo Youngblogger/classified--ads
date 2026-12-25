@@ -8,6 +8,7 @@ import { useAuthStore, useUIStore } from '@/lib/store';
 import { useAuthContext } from '@/components/providers/AuthProvider';
 import { saveRedirectPath } from '@/lib/require-auth';
 import ResponsiveHeader from '@/components/home/ResponsiveHeader';
+import Tooltip from '@/components/ui/Tooltip';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -206,15 +207,18 @@ export default function DashboardLayout({
         <div className="flex flex-col h-full">
           {/* Home Button (hidden on mobile - logo is in fixed header) */}
           <div className="hidden lg:flex items-center justify-between h-16 px-6 border-b border-gray-200">
-            <Link href="/" className="flex items-center gap-2">
+            <Link href="/" className="flex items-center gap-2" aria-label="Go to homepage">
               <Image src="/icons/iList-white.png" alt="iList" width={100} height={32} className="h-8 w-auto" priority />
             </Link>
-            <button
-              className="lg:hidden p-1 rounded-md text-gray-500 hover:text-gray-700"
-              onClick={() => setSidebarOpen(false)}
-            >
-              <CloseIcon className="w-5 h-5" />
-            </button>
+            <Tooltip content="Close menu">
+              <button
+                className="lg:hidden p-1 rounded-md text-gray-500 hover:text-gray-700"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close menu"
+              >
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </Tooltip>
           </div>
 
           {/* Navigation */}
@@ -226,6 +230,7 @@ export default function DashboardLayout({
                   key={item.name}
                   href={item.href}
                   onClick={() => setSidebarOpen(false)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${
                     isActive
                       ? 'bg-primary-50 text-primary-700'

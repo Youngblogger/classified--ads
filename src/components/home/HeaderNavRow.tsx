@@ -6,6 +6,7 @@ import { Menu, LayoutGrid, ChevronDown } from 'lucide-react';
 import { http } from '@/lib/http-client';
 import { getCategoryIcon } from '@/lib/categoryIcons';
 import { cn } from '@/lib/utils';
+import Tooltip from '@/components/ui/Tooltip';
 
 interface HeaderNavRowProps {
   variant: 'homepage' | 'default';
@@ -62,20 +63,23 @@ export default function HeaderNavRow({ variant }: HeaderNavRowProps) {
       className="md:flex lg:hidden items-center justify-between gap-4 h-11 border-t border-white/15"
     >
       <div className="relative" ref={dropdownRef}>
-        <button
-          type="button"
-          onClick={() => setCategoriesOpen((prev) => !prev)}
-          aria-expanded={categoriesOpen}
-          aria-haspopup="true"
-          className={cn(
-            'inline-flex items-center gap-2 px-2.5 py-1.5 -ml-2.5 rounded-lg text-sm font-medium transition-colors',
-            categoriesOpen ? 'bg-white/15 text-white' : 'text-white/90 hover:text-white hover:bg-white/10'
-          )}
-        >
-          <Menu className="w-4 h-4" />
-          All Categories
-          <ChevronDown className={cn('w-3.5 h-3.5 text-white/70 transition-transform', categoriesOpen && 'rotate-180')} />
-        </button>
+        <Tooltip content="Browse All Categories">
+          <button
+            type="button"
+            onClick={() => setCategoriesOpen((prev) => !prev)}
+            aria-expanded={categoriesOpen}
+            aria-haspopup="true"
+            aria-label="Browse All Categories"
+            className={cn(
+              'inline-flex items-center gap-2 px-2.5 py-1.5 -ml-2.5 rounded-lg text-sm font-medium transition-colors',
+              categoriesOpen ? 'bg-white/15 text-white' : 'text-white/90 hover:text-white hover:bg-white/10'
+            )}
+          >
+            <Menu className="w-4 h-4" />
+            All Categories
+            <ChevronDown className={cn('w-3.5 h-3.5 text-white/70 transition-transform', categoriesOpen && 'rotate-180')} />
+          </button>
+        </Tooltip>
 
         {categoriesOpen && (
           <div className="absolute left-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-dropdown border border-slate-100 p-2 z-[9999] animate-fade-in">
