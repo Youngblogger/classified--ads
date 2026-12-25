@@ -95,14 +95,14 @@ export default function HomePage() {
       <ErrorBoundary>
         <ResponsiveHeader />
       </ErrorBoundary>
-      <div className="flex flex-1 max-w-screen-2xl mx-auto w-full px-0 md:px-4 mt-0 md:mt-[150px] lg:mt-[82px]">
+      <div className="flex flex-1 max-w-screen-2xl mx-auto w-full px-0 md:px-4 mt-0 md:mt-0 lg:mt-0">
         <ErrorBoundary fallback={<div className="hidden lg:block w-[330px] flex-shrink-0" />}>
           <EnterpriseSidebar />
         </ErrorBoundary>
         <main className="flex-1 min-w-0 w-full relative pt-0">
           <ErrorBoundary>
           {/* Desktop Hero */}
-          <section className="hidden md:block w-full overflow-visible">
+          <section className="hidden md:block w-full overflow-visible mt-[79px]">
             <div className="relative rounded-b-[5px]" style={{ backgroundColor: '#173a38', marginRight: 'calc(-1rem + min(0px, (1536px - 100vw) / 2))' }}>
               <div className="relative py-6">
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -171,7 +171,7 @@ export default function HomePage() {
           </section>
 
           {/* Mobile Hero */}
-          <section className="block md:hidden">
+          <section className="block md:hidden mt-[79px]">
             <div className="relative overflow-hidden rounded-b-[5px] mb-4" style={{ backgroundColor: '#173a38' }}>
               <div className="relative py-4">
                 <h1 className="text-lg font-bold text-white px-4">

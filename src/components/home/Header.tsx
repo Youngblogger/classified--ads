@@ -491,10 +491,10 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
 
   return (
     <header className="fixed top-0 left-0 right-0 z-[100] w-full pt-[7px]" style={{ backgroundColor: '#3db83a' }}>
-      <div className="shadow-header" style={{ backgroundColor: '#3db83a' }}>
+      <div className="shadow-header pb-0" style={{ backgroundColor: '#3db83a' }}>
         <div className="container-app">
           {/* ROW 1 — Main Header */}
-          <div className={cn('flex flex-wrap items-center justify-start gap-3 md:gap-5 md:justify-between', resolvedVariant === 'homepage' ? 'min-h-[68px] md:min-h-[82px] md:flex-wrap lg:flex-nowrap' : 'h-16')}>
+          <div className={cn('flex flex-wrap items-center justify-start gap-3 md:gap-5 md:justify-between', resolvedVariant === 'homepage' ? 'min-h-[60px] md:min-h-[74px] md:flex-wrap lg:flex-nowrap' : 'h-16')}>
             {/* Logo */}
             <Link href="/" className="flex-shrink-0 order-1 md:order-1 lg:order-1">
               <Image 
@@ -509,7 +509,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
 
             {/* Search */}
             {resolvedVariant === 'homepage' && (
-              <div className="hidden md:block flex-1 min-w-0 max-w-[1018px] pt-[2px] pb-2 order-2 md:order-3 lg:order-2 md:w-full md:basis-full lg:basis-auto">
+              <div className="hidden md:block flex-1 min-w-0 max-w-[1018px] pt-[2px] pb-[15px] order-2 md:order-3 lg:order-2 md:w-full md:basis-full lg:basis-auto">
                 <HeaderSearchBar
                   searchQuery={searchQuery}
                   setSearchQuery={setSearchQuery}
