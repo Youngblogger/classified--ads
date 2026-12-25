@@ -509,7 +509,7 @@ export default function AdDetailPage() {
 
                   {/* Mobile buttons */}
                   <div className="flex sm:hidden items-center gap-1">
-                    <Tooltip content="Report this ad">
+                    <Tooltip content="Report">
                       <button 
                         onClick={() => setShowReportModal(true)}
                         className="p-2 rounded-lg text-gray-500 hover:text-red-500 hover:bg-red-50 transition-colors"
@@ -518,7 +518,7 @@ export default function AdDetailPage() {
                         <Flag className="w-5 h-5" />
                       </button>
                     </Tooltip>
-                    <Tooltip content={isFavorited ? 'Remove from favourites' : 'Add to favourites'}>
+                    <Tooltip content={isFavorited ? 'Remove saved' : 'Save ad'}>
                       <button 
                         onClick={toggleFavorite} 
                         className={`relative p-2 rounded-lg transition-all duration-300 ${
@@ -543,7 +543,7 @@ export default function AdDetailPage() {
                         )}
                       </button>
                     </Tooltip>
-                    <Tooltip content="Share this listing">
+                    <Tooltip content="Share">
                       <button 
                         onClick={() => setShowSharePopup(!showSharePopup)} 
                         className="p-2 rounded-lg text-gray-500 hover:text-primary-600 hover:bg-primary-50 transition-colors"
@@ -560,7 +560,7 @@ export default function AdDetailPage() {
 
                   {/* Desktop buttons */}
                   <div className="hidden sm:flex items-center gap-2">
-                    <Tooltip content="Report this ad">
+                    <Tooltip content="Report">
                       <button 
                         onClick={() => setShowReportModal(true)}
                         className="p-2 sm:p-3 rounded-full bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-500 transition-colors"
@@ -569,7 +569,7 @@ export default function AdDetailPage() {
                         <Flag className="w-4 h-4 sm:w-5 sm:h-5" />
                       </button>
                     </Tooltip>
-                    <Tooltip content={isFavorited ? 'Remove from favourites' : 'Add to favourites'}>
+                    <Tooltip content={isFavorited ? 'Remove saved' : 'Save ad'}>
                       <button 
                         onClick={toggleFavorite} 
                         className={`relative p-2 sm:p-3 rounded-full transition-all duration-300 ${
@@ -594,7 +594,7 @@ export default function AdDetailPage() {
                         )}
                       </button>
                     </Tooltip>
-                    <Tooltip content="Share this listing">
+                    <Tooltip content="Share">
                       <button 
                         onClick={() => setShowSharePopup(!showSharePopup)} 
                         className="p-2 sm:p-3 rounded-full bg-gray-100 text-gray-500 hover:bg-primary-50 hover:text-primary-600 transition-colors"

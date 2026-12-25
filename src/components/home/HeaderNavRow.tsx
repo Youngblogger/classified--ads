@@ -63,7 +63,7 @@ export default function HeaderNavRow({ variant }: HeaderNavRowProps) {
       className="md:flex lg:hidden items-center justify-between gap-4 h-11 border-t border-white/15"
     >
       <div className="relative" ref={dropdownRef}>
-        <Tooltip content="Browse All Categories">
+        <Tooltip content="Categories">
           <button
             type="button"
             onClick={() => setCategoriesOpen((prev) => !prev)}

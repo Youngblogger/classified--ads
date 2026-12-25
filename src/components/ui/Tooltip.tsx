@@ -186,14 +186,16 @@ export default function Tooltip({
           id={id}
           role="tooltip"
           className={[
-            'pointer-events-none fixed z-[10050] max-w-[240px] rounded-[6px] bg-[#1f2937] px-2.5 py-1.5 text-[12px] font-medium leading-snug text-white shadow-[0_8px_20px_rgba(0,0,0,0.22)]',
-            'transition-opacity duration-150 ease-out',
-            open && coords ? 'opacity-100' : 'opacity-0',
-            className,
-          ].join(' ')}
+'pointer-events-none fixed z-[10050] whitespace-nowrap rounded-[6px] bg-[#1f2937] px-2.5 py-1.5 text-[12px] font-medium leading-snug text-white shadow-[0_8px_20px_rgba(0,0,0,0.22)]',
+          'transition-opacity duration-150 ease-out',
+          open && coords ? 'opacity-100' : 'opacity-0',
+          className,
+        ].join(' ')}
           style={{
             top: coords?.top ?? -9999,
             left: coords?.left ?? -9999,
+            width: 'max-content',
+            maxWidth: 'min(240px, calc(100vw - 16px))',
           }}
         >
           <span>{content}</span>
