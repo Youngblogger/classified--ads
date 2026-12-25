@@ -481,6 +481,7 @@ export function useDiscoveryFeed(params: Record<string, any> = {}, pageSize: num
 }
 export function useAdDetail(slug: string) {
   const { data, error, isLoading } = useSWR(
+    slug ? `ads/${slug}` : null,
     fetchFromLaravel,
     {
       revalidateOnFocus: false,
