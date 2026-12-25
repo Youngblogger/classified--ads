@@ -7,7 +7,7 @@ export default function MasonryGrid({ children, className = '' }: { children: Re
   if (items.length === 0) return null;
 
   return (
-    <div className={`columns-2 sm:columns-3 md:columns-4 gap-3 ${className}`}>
+    <div className={`columns-2 sm:columns-3 md:columns-3 lg:columns-4 gap-3 ${className}`}>
       {items.map((child, i) => (
         <div key={i} className="break-inside-avoid mb-3">
           {child}

@@ -490,7 +490,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-[100] w-full" style={{ backgroundColor: '#3db83a' }}>
+    <header className="fixed top-0 left-0 right-0 z-[100] w-full pt-[7px]" style={{ backgroundColor: '#3db83a' }}>
       <div className="shadow-header" style={{ backgroundColor: '#3db83a' }}>
         <div className="container-app">
           {/* ROW 1 — Main Header */}
@@ -509,7 +509,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
 
             {/* Search */}
             {resolvedVariant === 'homepage' && (
-              <div className="hidden md:block flex-1 min-w-0 max-w-[1018px] pt-5 pb-2 order-2 md:order-3 lg:order-2 md:w-full md:basis-full lg:basis-auto">
+              <div className="hidden md:block flex-1 min-w-0 max-w-[1018px] pt-[2px] pb-2 order-2 md:order-3 lg:order-2 md:w-full md:basis-full lg:basis-auto">
                 <HeaderSearchBar
                   searchQuery={searchQuery}
                   setSearchQuery={setSearchQuery}
