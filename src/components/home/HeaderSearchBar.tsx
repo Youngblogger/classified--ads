@@ -185,7 +185,7 @@ export default function HeaderSearchBar({
     >
         <div className="relative flex w-full items-center gap-0 bg-white rounded-[15px]" ref={searchRef}>
           <div className="hidden md:flex items-center relative" ref={dropdownRef}>
-            <button type="button" onClick={() => setCategoriesOpen((p) => !p)} className="h-[50px] min-w-[100px] shrink-0 px-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
+            <button type="button" onClick={() => setCategoriesOpen((p) => !p)} className="h-[50px] min-w-[70px] shrink-0 px-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
               All Categories <ChevronDown className="w-4 h-4" />
             </button>
             {categoriesOpen && (
@@ -211,7 +211,7 @@ export default function HeaderSearchBar({
               onFocus={() => { setShowSearchDropdown(true); setIsFocused(true); }}
               onBlur={() => setIsFocused(false)}
               onKeyDown={(e) => e.key === 'Enter' && onSearch()}
-              className="w-full h-[50px] pl-11 pr-12 bg-slate-50/70 rounded-l-xl rounded-r-none border border-gray-200/70 hover:border-primary-300 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 transition-all duration-200"
+               className="w-full h-[50px] pl-9 pr-12 bg-slate-50/70 rounded-l-xl rounded-r-none border border-gray-200/70 hover:border-primary-300 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 transition-all duration-200"
               autoComplete="off"
               autoCorrect="off"
               spellCheck="false"
@@ -219,7 +219,7 @@ export default function HeaderSearchBar({
             />
               {!searchQuery && (
                 <span 
-                  className="absolute left-11 top-1/2 -translate-y-1/2 text-[15px] font-medium text-slate-400 pointer-events-none pr-10 truncate max-w-[calc(100%-3rem)]"
+                  className="absolute left-9 top-1/2 -translate-y-1/2 text-[15px] font-medium text-slate-400 pointer-events-none pr-10 truncate max-w-[calc(100%-3rem)]"
                 >
                   Find...{' '}
                   {isMounted ? (
