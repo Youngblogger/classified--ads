@@ -500,9 +500,9 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
               <Image 
                 src="/icons/iList-white.png" 
                 alt="iList" 
-                width={120} 
-                height={40} 
-                className="h-9 md:h-10 w-auto" 
+                width={96} 
+                height={28} 
+                className="h-5 md:h-6 w-auto" 
                 priority
               />
             </Link>

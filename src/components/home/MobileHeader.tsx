@@ -9,7 +9,7 @@ import { useGlobalStore, useUIStore, useAuthStore } from '@/lib/store';
 import { useAuthContext } from '@/components/providers/AuthProvider';
 
 import { api, authApi } from '@/lib/api';
-import { getUserAvatarUrl } from '@/lib/utils';
+import { getFullAvatarUrl } from './headerUtils';
 import { useScrollDirection } from '@/hooks/useScrollDirection';
 import MobileSearchPage from '@/components/ui/MobileSearchPage';
 
@@ -105,7 +105,7 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
             )}
             {/* Logo */}
             <Link href="/" className="flex-shrink-0">
-              <Image src="/icons/iList-white.png" alt="iList" width={28} height={28} className="h-7 w-auto" priority />
+              <Image src="/icons/iList-white.png" alt="iList" width={96} height={28} className="h-5 w-auto" priority sizes="70px" />
             </Link>
           </div>
 
@@ -145,15 +145,25 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
                   className="p-1.5 rounded-lg active:bg-white/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                   aria-label={authState === 'authenticated' || isAuthenticated ? 'Profile menu' : 'Log in'}
                 >
-                  <div className="w-8 h-8 rounded-full overflow-hidden bg-white/20 flex items-center justify-center ring-2 ring-white/30">
+                  <div className="relative w-9 h-9 rounded-full overflow-hidden bg-white/20 flex items-center justify-center ring-2 ring-white/50 shadow-sm transition-transform duration-200 hover:scale-[1.04] active:scale-[0.98]">
                     {(authState === 'authenticated' || isAuthenticated) ? (
                       <>
                         {(() => {
-                          const avatarUrl = getUserAvatarUrl(user);
+                          const avatarUrl = getFullAvatarUrl(user);
                           return avatarUrl ? (
-                            <Image src={avatarUrl} alt="" fill className="rounded-full object-cover" referrerPolicy="no-referrer" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} sizes="36px" />
+                            <Image
+                              src={avatarUrl}
+                              alt={user?.name || 'Profile'}
+                              fill
+                              sizes="36px"
+                              className="object-cover"
+                              referrerPolicy="no-referrer"
+                              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                            />
                           ) : (
-                            <span className="text-white font-semibold text-sm">{user?.name?.charAt(0)?.toUpperCase() || 'U'}</span>
+                            <span className="text-white font-semibold text-sm tracking-tight">
+                              {user?.name?.split(' ').map((n: string) => n.charAt(0)).join('').slice(0, 2).toUpperCase() || 'U'}
+                            </span>
                           );
                         })()}
                       </>
