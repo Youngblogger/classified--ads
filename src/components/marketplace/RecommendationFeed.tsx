@@ -154,12 +154,12 @@ export default function RecommendationFeed() {
           ref={scrollRef}
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
-          className="flex gap-3 overflow-x-auto pb-1 scrollbar-hide px-8"
+          className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide px-8"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {isLoading ? (
             Array.from({ length: 5 }).map((_, i) => (
-              <div key={`skel-${i}`} className="flex-shrink-0 w-[105px] sm:w-[150px] bg-white rounded-2xl border border-gray-100 overflow-hidden animate-pulse">
+              <div key={`skel-${i}`} className="flex-shrink-0 w-[105px] sm:w-[150px] bg-white rounded-[7px] border border-gray-100 overflow-hidden animate-pulse">
                 <div className="h-[95px] sm:h-[140px] bg-gray-200" />
                 <div className="p-2.5 space-y-2">
                   <div className="h-3 bg-gray-200 rounded w-3/4" />
