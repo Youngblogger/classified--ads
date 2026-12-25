@@ -60,7 +60,7 @@ export default function HeaderNavRow({ variant }: HeaderNavRowProps) {
   return (
     <nav
       aria-label="Marketplace navigation"
-      className="md:flex lg:hidden items-center justify-between gap-4 h-11 border-t border-white/15"
+      className="hidden items-center justify-between gap-4 h-11 border-t border-white/15"
     >
       <div className="relative" ref={dropdownRef}>
         <Tooltip content="Categories">

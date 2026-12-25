@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { http } from '@/lib/http-client';
 import {
   Search, MapPin, X, ChevronDown, Loader2, Clock, TrendingUp,
   ArrowRight, Package,
@@ -121,10 +122,18 @@ export default function HeaderSearchBar({
 }: HeaderSearchBarProps) {
   const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
-  const [placeholderIndex, setPlaceholderIndex] = useState(0);
-  const [isPlaceholderVisible, setIsPlaceholderVisible] = useState(true);
   const [placeholderKey, setPlaceholderKey] = useState(0);
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [isFocused, setIsFocused] = useState(false);
+  const [isPlaceholderVisible, setIsPlaceholderVisible] = useState(true);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [navCategories, setNavCategories] = useState<any[]>([]);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    http.get('/categories').then((res) => {
+      if (Array.isArray(res.data?.data)) setNavCategories(res.data.data.slice(0, 12));
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     setIsMounted(true);
@@ -174,9 +183,21 @@ export default function HeaderSearchBar({
     <div
       className="w-full bg-[#3db83a] border border-[#3db83a] rounded-[16px] shadow-[0_4px_16px_rgba(15,23,42,0.08)] p-px transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.10)]"
     >
-      <div className="relative flex w-full items-center gap-0 bg-white rounded-[15px]" ref={searchRef}>
+        <div className="relative flex w-full items-center gap-0 bg-white rounded-[15px]" ref={searchRef}>
+          <div className="hidden md:flex items-center relative" ref={dropdownRef}>
+            <button type="button" onClick={() => setCategoriesOpen((p) => !p)} className="h-[50px] min-w-[100px] shrink-0 px-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
+              All Categories <ChevronDown className="w-4 h-4" />
+            </button>
+            {categoriesOpen && (
+              <div className="absolute left-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-lg border border-slate-100 p-2 z-[9999]">
+                {navCategories.map((c: any) => (
+                  <a key={c.id} href={`/ads?category=${encodeURIComponent(c.slug)}`} className="block px-3 py-2 text-sm text-slate-700 hover:bg-primary-50">{c.name}</a>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="relative group flex-1 min-w-[300px] md:flex-none md:w-[340px] md:ml-auto lg:flex-1 lg:w-auto lg:ml-0">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
             <Search className="w-5 h-5 text-slate-400 group-focus-within:text-primary-600 transition-colors" />
           </div>
           <div className="relative w-full">
