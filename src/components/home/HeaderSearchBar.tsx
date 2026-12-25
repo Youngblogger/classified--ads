@@ -175,7 +175,7 @@ export default function HeaderSearchBar({
       className="w-full bg-[#3db83a] border border-[#3db83a] rounded-[16px] shadow-[0_4px_16px_rgba(15,23,42,0.08)] p-px transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.10)]"
     >
       <div className="relative flex w-full items-center gap-0 bg-white rounded-[15px]" ref={searchRef}>
-        <div className="relative group flex-1 min-w-[300px]">
+          <div className="relative group flex-1 min-w-[300px] md:flex-none md:w-[340px] md:ml-auto lg:flex-1 lg:w-auto lg:ml-0">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
             <Search className="w-5 h-5 text-slate-400 group-focus-within:text-primary-600 transition-colors" />
           </div>
