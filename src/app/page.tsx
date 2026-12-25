@@ -171,7 +171,7 @@ export default function HomePage() {
           </section>
 
           {/* Mobile Hero */}
-          <section className="block md:hidden mt-[120px]">
+          <section className="block md:hidden mt-[120px] pt-[10px]">
             <div className="relative overflow-hidden rounded-b-[5px] mb-4" style={{ backgroundColor: '#173a38' }}>
               <div className="relative py-4">
                 <h1 className="text-lg font-bold text-white px-4 whitespace-nowrap">
