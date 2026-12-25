@@ -107,7 +107,7 @@ export default function HomePage() {
               <div className="relative py-6">
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                   <div className="pl-6">
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white">
+                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white whitespace-nowrap">
                       Find Anything,{' '}
                       <span className="text-accent-400">Sell Everything</span>
                     </h1>
@@ -174,7 +174,7 @@ export default function HomePage() {
           <section className="block md:hidden mt-[79px]">
             <div className="relative overflow-hidden rounded-b-[5px] mb-4" style={{ backgroundColor: '#173a38' }}>
               <div className="relative py-4">
-                <h1 className="text-lg font-bold text-white px-4">
+                <h1 className="text-lg font-bold text-white px-4 whitespace-nowrap">
                   Find Anything,{' '}
                   <span className="text-accent-400">Sell Everything</span>
                 </h1>
