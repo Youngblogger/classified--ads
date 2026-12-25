@@ -326,7 +326,7 @@ export default function HeaderActions({
             <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary-600 text-white shadow-sm transition-transform duration-200 group-hover:scale-110">
               <Plus className="w-3 h-3" strokeWidth={3} />
             </span>
-            Sell
+            SELL
           </Link>
         </Tooltip>
       </div>

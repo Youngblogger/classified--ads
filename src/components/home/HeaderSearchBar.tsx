@@ -132,7 +132,7 @@ export default function HeaderSearchBar({
     <div
       className="w-full bg-[#3db83a] border border-[#3db83a] rounded-[16px] shadow-[0_4px_16px_rgba(15,23,42,0.08)] p-px transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.10)]"
     >
-      <div className="relative flex w-full items-center gap-2 bg-white rounded-[15px]" ref={searchRef}>
+      <div className="relative flex w-full items-center gap-0 bg-white rounded-[15px]" ref={searchRef}>
         <div className="relative group flex-1 min-w-[300px]">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
             <Search className="w-5 h-5 text-slate-400 group-focus-within:text-primary-600 transition-colors" />
@@ -147,7 +147,7 @@ export default function HeaderSearchBar({
               }}
               onFocus={() => setShowSearchDropdown(true)}
               onKeyDown={(e) => e.key === 'Enter' && onSearch()}
-              className="w-full h-[50px] pl-11 pr-12 bg-slate-50/70 rounded-xl border border-gray-200/70 hover:border-primary-300 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 transition-all duration-200"
+              className="w-full h-[50px] pl-11 pr-12 bg-slate-50/70 rounded-l-xl rounded-r-none border border-gray-200/70 hover:border-primary-300 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 transition-all duration-200"
               autoComplete="off"
               autoCorrect="off"
               spellCheck="false"
@@ -191,7 +191,7 @@ export default function HeaderSearchBar({
         <button
           type="button"
           onClick={onOpenLocationModal}
-          className="h-[50px] min-w-0 md:min-w-[44px] lg:min-w-[150px] max-w-[180px] px-2 md:px-2.5 lg:px-3 inline-flex items-center gap-2 rounded-xl border border-gray-200/70 bg-slate-50/70 text-slate-700 hover:border-primary-300 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 transition-colors shrink-0"
+          className="h-[50px] min-w-0 md:min-w-[44px] lg:min-w-[150px] max-w-[180px] px-2 md:px-2.5 lg:px-3 inline-flex items-center gap-2 rounded-none border border-gray-200/70 bg-slate-50/70 text-slate-700 hover:border-primary-300 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 transition-colors shrink-0"
           aria-label={`Choose your location. Current location: ${selectedLocationState}`}
           title={selectedLocationState}
         >
@@ -203,7 +203,7 @@ export default function HeaderSearchBar({
         <button
           onClick={onSearch}
           type="button"
-          className="h-[50px] px-3 lg:px-5 inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 text-white text-sm font-semibold shadow-sm hover:bg-primary-700 active:bg-primary-800 transition-colors shrink-0"
+          className="h-[50px] px-3 lg:px-5 inline-flex items-center justify-center gap-2 rounded-none bg-primary-600 text-white text-sm font-semibold shadow-sm hover:bg-primary-700 active:bg-primary-800 transition-colors shrink-0"
           aria-label="Search listings"
         >
           <Search className="w-4 h-4" />

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { ChevronDown } from 'lucide-react';
 
 interface LoadMoreButtonProps {
   onClick: () => void;
@@ -30,19 +29,24 @@ function DancingBalls() {
 }
 
 export default function LoadMoreButton({ onClick, loading, hasMore }: LoadMoreButtonProps) {
-  const btnRef = useRef<HTMLDivElement>(null);
-  const triggeredRef = useRef(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadingRef = useRef(false);
+  const onClickRef = useRef(onClick);
 
-  // Auto-trigger when button scrolls into view (like Jiji.ng)
   useEffect(() => {
-    const el = btnRef.current;
-    if (!el || !hasMore || loading || triggeredRef.current) return;
+    onClickRef.current = onClick;
+  }, [onClick]);
+
+  // Auto-load when the sentinel enters the viewport (with preload margin).
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore) return;
 
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && hasMore && !loading && !triggeredRef.current) {
-          triggeredRef.current = true;
-          onClick();
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !loadingRef.current) {
+          loadingRef.current = true;
+          onClickRef.current();
         }
       },
       { rootMargin: '300px', threshold: 0 }
@@ -50,15 +54,27 @@ export default function LoadMoreButton({ onClick, loading, hasMore }: LoadMoreBu
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMore, loading, onClick]);
+  }, [hasMore]);
 
-  // Reset trigger when loading finishes
+  // Keep loading while the sentinel stays in view after a page finishes.
   useEffect(() => {
-    if (!loading) {
-      const timer = setTimeout(() => { triggeredRef.current = false; }, 1000);
-      return () => clearTimeout(timer);
+    if (loading) {
+      loadingRef.current = true;
+      return;
     }
-  }, [loading]);
+    if (!loadingRef.current) return;
+
+    loadingRef.current = false;
+    if (!hasMore) return;
+
+    requestAnimationFrame(() => {
+      const el = sentinelRef.current;
+      if (el && el.getBoundingClientRect().top < window.innerHeight + 300 && !loadingRef.current) {
+        loadingRef.current = true;
+        onClickRef.current();
+      }
+    });
+  }, [loading, hasMore]);
 
   if (!hasMore) {
     return (
@@ -73,36 +89,8 @@ export default function LoadMoreButton({ onClick, loading, hasMore }: LoadMoreBu
   }
 
   return (
-    <div ref={btnRef} className="flex justify-center py-8 animate-fade-in">
-      <button
-        onClick={onClick}
-        disabled={loading}
-        className="
-          group relative inline-flex items-center justify-center gap-2
-          min-w-[190px] h-[48px] px-10
-          bg-white
-          text-[#1f8f3a] font-semibold text-[15px]
-          rounded-full
-          border border-transparent
-          [background:linear-gradient(#fff,#fff)_padding-box,linear-gradient(90deg,#3DB83A_0%,#00B53F_50%,#7ED957_100%)_border-box]
-          shadow-[0_2px_10px_rgba(61,184,58,0.10)]
-          hover:shadow-[0_6px_18px_rgba(61,184,58,0.18)] hover:-translate-y-[1px]
-          active:translate-y-0 active:scale-[0.98]
-          disabled:hover:translate-y-0 disabled:hover:shadow-[0_2px_10px_rgba(61,184,58,0.10)] disabled:cursor-default
-          transition-all duration-200 ease-out
-          cursor-pointer
-        "
-        aria-busy={loading}
-      >
-        {loading ? (
-          <DancingBalls />
-        ) : (
-          <>
-            <span className="tracking-[0.01em]">Show more</span>
-            <ChevronDown className="w-4 h-4 text-[#3DB83A] group-hover:translate-y-0.5 transition-transform duration-200" />
-          </>
-        )}
-      </button>
+    <div ref={sentinelRef} className="flex min-h-20 items-center justify-center py-8 animate-fade-in">
+      {loading ? <DancingBalls /> : <span className="sr-only">Scroll to load more ads</span>}
     </div>
   );
 }

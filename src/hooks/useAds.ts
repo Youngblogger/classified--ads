@@ -462,7 +462,8 @@ export function useDiscoveryFeed(params: Record<string, any> = {}, pageSize: num
   }, [data]);
 
   const total = data?.[0]?.meta?.total || 0;
-  const hasMore = ads.length < total;
+  const lastPage = data?.[data.length - 1];
+  const hasMore = ads.length < total && (lastPage?.data?.length ?? 0) > 0;
   const isLoadingMore: boolean = !!(isLoading || (size > 0 && data && typeof data[size - 1] === 'undefined'));
 
   return {

@@ -33,7 +33,7 @@ const tabs = [
   },
   {
     key: 'sell',
-    label: 'Sell',
+    label: 'SELL',
     href: '/post-ad',
     icon: Plus,
     activeIcon: Plus,
@@ -139,7 +139,7 @@ export default function BottomNav({ onPostAdClick }: BottomNavProps) {
                   <div className="flex items-center justify-center w-6 h-6 rounded border border-gray-900 active:scale-90 transition-transform duration-150">
                     <Icon size={12} className="text-gray-900" strokeWidth={3} />
                   </div>
-                  <span className="text-[9px] font-medium text-gray-900 mt-0.5">Sell</span>
+                  <span className="text-[9px] font-medium text-gray-900 mt-0.5">SELL</span>
                 </button>
               );
             }
