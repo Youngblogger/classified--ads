@@ -130,6 +130,16 @@ export default function HeaderSearchBar({
   const [navCategories, setNavCategories] = useState<any[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (!categoriesOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setCategoriesOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [categoriesOpen]);
+  useEffect(() => {
     http.get('/categories').then((res) => {
       if (Array.isArray(res.data?.data)) setNavCategories(res.data.data.slice(0, 12));
     }).catch(() => {});
@@ -185,7 +195,7 @@ export default function HeaderSearchBar({
     >
         <div className="relative flex w-full items-center gap-0 bg-white rounded-[15px]" ref={searchRef}>
           <div className="hidden md:flex items-center relative" ref={dropdownRef}>
-            <button type="button" onClick={() => setCategoriesOpen((p) => !p)} className="h-[50px] min-w-[70px] shrink-0 px-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
+            <button type="button" onClick={() => setCategoriesOpen((p) => !p)} className="h-[50px] min-w-[70px] shrink-0 px-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-l-xl">
               All Categories <ChevronDown className="w-4 h-4" />
             </button>
             {categoriesOpen && (
