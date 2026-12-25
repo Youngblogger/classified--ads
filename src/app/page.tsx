@@ -12,7 +12,7 @@ import MasonryGrid from '@/components/ui/MasonryGrid';
 import LoadMoreButton from '@/components/ui/LoadMoreButton';
 
 import { useAuthStore } from '@/lib/store';
-import { useInfiniteAds, useCategories, useDiscoveryFeed } from '@/hooks/useAds';
+import { useCategories, useDiscoveryFeed } from '@/hooks/useAds';
 import { useRealtimeHomepage } from '@/hooks/useRealtime';
 import AdCard from '@/components/ui/AdCard';
 import { safeArray } from '@/lib/safe-data';

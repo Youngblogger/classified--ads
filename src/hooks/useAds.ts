@@ -424,7 +424,7 @@ export function useInfiniteAds(params: Record<string, any> = {}, pageSize: numbe
     isValidating,
     isError: !!error,
     error,
-    loadMore: () => setSize(size + 1),
+    loadMore: () => setSize((s) => s + 1),
     mutate,
   };
 }
@@ -475,7 +475,7 @@ export function useDiscoveryFeed(params: Record<string, any> = {}, pageSize: num
     isValidating,
     isError: !!error,
     error,
-    loadMore: () => setSize(size + 1),
+    loadMore: () => setSize((s) => s + 1),
     mutate,
   };
 }
@@ -662,7 +662,8 @@ export function useSearchInfinite(params: Record<string, any> = {}, pageSize: nu
     [data]
   );
   const total = data?.[0]?.meta?.total || 0;
-  const hasMore = ads.length < total;
+  const lastPage = data?.[data.length - 1];
+  const hasMore = ads.length < total && (lastPage?.data?.length ?? 0) > 0;
   const isLoadingMore: boolean = !!(isLoading || (size > 0 && data && typeof data[size - 1] === 'undefined'));
   const fallbackLevel: number = data?.[0]?.meta?.fallback_level ?? 0;
   const searchQuery: string = data?.[0]?.meta?.query || '';
@@ -671,7 +672,7 @@ export function useSearchInfinite(params: Record<string, any> = {}, pageSize: nu
   return {
     ads, total, hasMore, isLoading, isLoadingMore, isValidating,
     isError: !!error, error, fallbackLevel, searchQuery, searchEngine,
-    loadMore: () => setSize(size + 1), mutate,
+    loadMore: () => setSize((s) => s + 1), mutate,
   };
 }
 

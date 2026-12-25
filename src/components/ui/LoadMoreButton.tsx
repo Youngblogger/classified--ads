@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface LoadMoreButtonProps {
   onClick: () => void;
@@ -8,20 +8,18 @@ interface LoadMoreButtonProps {
   hasMore: boolean;
 }
 
+const MIN_LOADER_VISIBLE_MS = 600;
+
 function DancingBalls() {
-  const colors = ['#3DB83A', '#00B53F', '#7ED957']; // mixed to match the iList logo greens
+  const colors = ['#3DB83A', '#00B53F', '#7ED957'];
 
   return (
-    <div className="flex items-center justify-center gap-1.5 h-6" aria-label="Loading more" role="status">
+    <div className="flex h-10 items-center justify-center gap-1.5" role="status" aria-label="Loading more ads">
       {colors.map((color, i) => (
         <span
           key={i}
-          className="w-2.5 h-2.5 rounded-full animate-bounce shadow-[0_0_0_2px_rgba(61,184,58,0.10)]"
-          style={{
-            backgroundColor: color,
-            animationDelay: `${i * 0.15}s`,
-            animationDuration: '0.6s',
-          }}
+          className="h-2.5 w-2.5 rounded-full jiji-bouncing-ball"
+          style={{ backgroundColor: color, animationDelay: `${i * 0.2}s` }}
         />
       ))}
     </div>
@@ -32,10 +30,35 @@ export default function LoadMoreButton({ onClick, loading, hasMore }: LoadMoreBu
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const loadingRef = useRef(false);
   const onClickRef = useRef(onClick);
+  const [showBalls, setShowBalls] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     onClickRef.current = onClick;
   }, [onClick]);
+
+  useEffect(() => {
+    if (loading) {
+      setShowBalls(true);
+      if (hideTimer.current) {
+        clearTimeout(hideTimer.current);
+        hideTimer.current = null;
+      }
+      return;
+    }
+
+    if (!showBalls) return;
+
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => {
+      hideTimer.current = null;
+      setShowBalls(false);
+    }, MIN_LOADER_VISIBLE_MS);
+
+    return () => {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
+  }, [loading, showBalls]);
 
   // Auto-load when the sentinel enters the viewport (with preload margin).
   useEffect(() => {
@@ -90,7 +113,7 @@ export default function LoadMoreButton({ onClick, loading, hasMore }: LoadMoreBu
 
   return (
     <div ref={sentinelRef} className="flex min-h-20 items-center justify-center py-8 animate-fade-in">
-      {loading ? <DancingBalls /> : <span className="sr-only">Scroll to load more ads</span>}
+      {loading || showBalls ? <DancingBalls /> : <span className="sr-only">Scroll to load more ads</span>}
     </div>
   );
 }
