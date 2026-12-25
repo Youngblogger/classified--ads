@@ -490,7 +490,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-[100] w-full pt-[7px]" style={{ backgroundColor: '#3db83a' }}>
+    <header className="fixed top-0 left-0 right-0 z-[100] w-full pt-[12px]" style={{ backgroundColor: '#3db83a' }}>
       <div className="shadow-header pb-0" style={{ backgroundColor: '#3db83a' }}>
         <div className="container-app">
           {/* ROW 1 — Main Header */}
