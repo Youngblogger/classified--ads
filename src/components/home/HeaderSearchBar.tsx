@@ -196,7 +196,7 @@ export default function HeaderSearchBar({
               </div>
             )}
           </div>
-          <div className="relative group flex-1 min-w-[300px] md:flex-none md:w-[340px] md:ml-auto lg:flex-1 lg:w-auto lg:ml-0">
+          <div className="relative group flex-1 min-w-[300px] md:flex-1 md:min-w-0 md:ml-0 lg:flex-1 lg:w-auto lg:ml-0">
             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
             <Search className="w-5 h-5 text-slate-400 group-focus-within:text-primary-600 transition-colors" />
           </div>
