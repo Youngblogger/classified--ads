@@ -38,9 +38,9 @@ function RecommendCard({ item }: { item: any }) {
   return (
     <Link
       href={`/ad/${encodeURIComponent(item.slug || `ad-${item.id}`)}`}
-      className="group flex-shrink-0 w-[105px] sm:w-[150px] snap-start bg-white rounded-2xl border border-gray-100 hover:border-primary-200 hover:shadow-lg hover:shadow-primary-500/5 transition-all duration-300 overflow-hidden"
+      className="group flex-shrink-0 w-[105px] sm:w-[150px] snap-start bg-white rounded-[7px] border border-gray-100 hover:border-primary-200 hover:shadow-lg hover:shadow-primary-500/5 transition-all duration-300 overflow-hidden"
     >
-      <div className="relative aspect-square overflow-hidden bg-gray-50">
+      <div className="relative h-[95px] sm:h-[140px] overflow-hidden bg-gray-50">
         <Image
           src={imageUrl}
           alt={item.title || 'Ad'}
@@ -71,8 +71,8 @@ function RecommendCard({ item }: { item: any }) {
           </div>
         </div>
       </div>
-      <div className="p-2.5">
-        <h3 className="text-[11px] font-semibold text-gray-900 line-clamp-1 leading-snug min-h-[1.2em]">
+      <div className="px-2.5 py-1.5">
+        <h3 className="text-[11px] font-bold text-gray-900 line-clamp-1 leading-snug">
           {item.title || 'Ad listing'}
         </h3>
         <div className="flex items-center gap-1 mt-0.5 text-[10px] text-gray-400">
@@ -98,7 +98,7 @@ export default function RecommendationFeed() {
   const step = useCallback(() => {
     const el = scrollRef.current;
     if (!el || paused) { rafRef.current = requestAnimationFrame(step); return; }
-    el.scrollLeft += 2;
+    el.scrollLeft += 0.5;
     if (el.scrollLeft >= el.scrollWidth / 2) {
       el.scrollLeft = 0;
     }
@@ -123,7 +123,7 @@ export default function RecommendationFeed() {
 
   return (
     <section className="w-full mb-6">
-      <div className="flex items-center justify-between mb-3 px-1">
+      <div className="flex items-center justify-between mb-1.5 px-1">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-primary-50">
             <Sparkles className="w-4 h-4 text-primary-600" />
@@ -160,7 +160,7 @@ export default function RecommendationFeed() {
           {isLoading ? (
             Array.from({ length: 5 }).map((_, i) => (
               <div key={`skel-${i}`} className="flex-shrink-0 w-[105px] sm:w-[150px] bg-white rounded-2xl border border-gray-100 overflow-hidden animate-pulse">
-                <div className="aspect-square bg-gray-200" />
+                <div className="h-[95px] sm:h-[140px] bg-gray-200" />
                 <div className="p-2.5 space-y-2">
                   <div className="h-3 bg-gray-200 rounded w-3/4" />
                   <div className="h-2 bg-gray-200 rounded w-1/2" />
