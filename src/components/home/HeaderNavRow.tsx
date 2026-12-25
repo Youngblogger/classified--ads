@@ -82,7 +82,7 @@ export default function HeaderNavRow({ variant }: HeaderNavRowProps) {
         </Tooltip>
 
         {categoriesOpen && (
-          <div className="absolute left-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-dropdown border border-slate-100 p-2 z-[9999] animate-fade-in">
+          <div className="absolute left-0 top-full mt-1.5 w-[316px] bg-white rounded-xl shadow-dropdown border border-slate-100 p-2 z-[9999] animate-fade-in">
             <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Browse categories</p>
             <Link
               href="/ads"

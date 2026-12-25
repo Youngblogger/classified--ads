@@ -199,7 +199,7 @@ export default function HeaderSearchBar({
               All Categories <ChevronDown className="w-4 h-4" />
             </button>
             {categoriesOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-lg border border-slate-100 p-2 z-[9999]">
+              <div className="absolute left-0 top-full mt-1.5 w-[316px] bg-white rounded-xl shadow-lg border border-slate-100 p-2 z-[9999]">
                 {navCategories.map((c: any) => (
                   <a key={c.id} href={`/ads?category=${encodeURIComponent(c.slug)}`} className="block px-3 py-2 text-sm text-slate-700 hover:bg-primary-50">{c.name}</a>
                 ))}
