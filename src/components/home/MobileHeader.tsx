@@ -225,8 +225,6 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
         </div>
       </header>
 
-      <div className="h-[140px]" />
-
       {/* Mobile Search Page */}
       <MobileSearchPage isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
     </>

@@ -102,7 +102,7 @@ export default function HomePage() {
         <main className="flex-1 min-w-0 w-full relative pt-0">
           <ErrorBoundary>
           {/* Desktop Hero */}
-          <section className="hidden md:block w-full overflow-visible mt-0 md:mt-0 lg:mt-0">
+          <section className="hidden md:block w-full overflow-visible mt-[74px] lg:mt-[74px]">
             <div className="relative rounded-b-[5px] rounded-br-[5px]" style={{ backgroundColor: '#173a38' }}>
               <div className="relative py-6">
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -171,7 +171,7 @@ export default function HomePage() {
           </section>
 
           {/* Mobile Hero */}
-          <section className="block md:hidden mt-[-6px]">
+          <section className="block md:hidden mt-[120px]">
             <div className="relative overflow-hidden rounded-b-[5px] mb-4" style={{ backgroundColor: '#173a38' }}>
               <div className="relative py-4">
                 <h1 className="text-lg font-bold text-white px-4 whitespace-nowrap">
