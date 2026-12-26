@@ -282,7 +282,7 @@ export default function HomePage() {
                     }
                     return true;
                   }).map((ad: any) => (
-                    <AdCard key={`ad-${ad.id}`} ad={ad} />
+                    <AdCard key={`ad-${ad.id}`} ad={ad} priority={true} />
                   ))}
                 </MasonryGrid>
                 {!isLoading && !adsError && (
