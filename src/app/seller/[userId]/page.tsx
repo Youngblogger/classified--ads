@@ -128,14 +128,16 @@ export default function SellerProfilePage() {
     try {
       const response = await followApi.toggleFollow(sellerId);
       const result = (response.data as any)?.status;
-      if (result === 'followed') {
-        setIsFollowing(true);
-        setFollowersCount(c => Math.max(c, 1));
-        toast.success(`You're now following ${formatSellerName(seller?.seller)}`);
-      } else if (result === 'unfollowed') {
-        setIsFollowing(false);
-        setFollowersCount(c => Math.max(0, c - 1));
-        toast.success(`Unfollowed ${formatSellerName(seller?.seller)}`);
+      const payload = (response.data as any)?.data ?? {};
+      if (result === 'followed' || result === 'unfollowed') {
+        const followed = result === 'followed';
+        setIsFollowing(followed);
+        // The optimistic update already applied the delta; only overwrite with the
+        // authoritative server count when provided to avoid double-applying it.
+        if (typeof payload.followers_count === 'number') {
+          setFollowersCount(payload.followers_count);
+        }
+        toast.success(followed ? `You're now following ${formatSellerName(seller?.seller)}` : `Unfollowed ${formatSellerName(seller?.seller)}`);
       } else {
         setIsFollowing(prevFollowing);
         setFollowersCount(prevCount);

@@ -54,14 +54,9 @@ test.describe('Authentication — Registration', () => {
 
     await page.getByRole('button', { name: /Create Account|Sign Up|Register/i }).click();
 
-    // Should show validation error
-    await page.waitForTimeout(1000);
-    const hasError = await page.getByText(/first and last name/i).isVisible();
-    if (!hasError) {
-      test.skip(true, 'Validation error message not found - checking API directly instead');
-    } else {
-      await expect(page.getByText(/first and last name/i)).toBeVisible({ timeout: 5000 });
-    }
+    // Client-side validation should reject missing first/last name with a clear message
+    await expect(page.getByText(/first and last name/i)).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText(/first and last name/i)).toContainText('first and last name');
   });
 });
 

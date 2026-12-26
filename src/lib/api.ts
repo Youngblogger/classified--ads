@@ -675,11 +675,9 @@ export const followApi = {
     }
     const d = res?.data?.data || res?.data;
     return sbResponse({
-      data: {
-        followers_count: d?.followers_count || 0,
-        following_count: d?.following_count || 0,
-        is_following: d?.is_following || false,
-      },
+      followers_count: d?.followers_count || 0,
+      following_count: d?.following_count || 0,
+      is_following: d?.is_following || false,
     });
   },
   getFollowingFeed: async (page = 1) => {

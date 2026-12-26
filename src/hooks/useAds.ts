@@ -253,14 +253,14 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     const params = Object.fromEntries(new URLSearchParams(endpoint.replace('ads/similar?', '')));
     const adId = params.ad_id;
     const limit = parseInt(params.limit || '8', 10);
-    if (adId) {
-      try {
-        const res = await http.get('/ads/similar', { params: { ad_id: adId, limit } as any });
-        const ads = res?.data?.data || [];
-        if (Array.isArray(ads) && ads.length > 0) {
-          return { data: normalizeAds(ads), meta: null };
-        }
-      } catch {}
+    if (!adId) {
+      return { data: [], meta: null };
+    }
+    const res = await http.get('/ads/similar', { params: { ad_id: adId, limit } as any });
+    throwIfHttpError(res, endpoint);
+    const ads = res?.data?.data || [];
+    if (Array.isArray(ads) && ads.length > 0) {
+      return { data: normalizeAds(ads), meta: null };
     }
     return { data: [], meta: null };
   }
@@ -350,14 +350,6 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     const q = new URLSearchParams(endpoint.replace('search/suggestions?', '')).get('q') || '';
     const res = await http.get('/search/suggestions', { params: { q } as any });
     return res?.data || { categories: [], ads: [] };
-  }
-
-  if (endpoint.startsWith('ads/similar?')) {
-    const params = Object.fromEntries(new URLSearchParams(endpoint.replace('ads/similar?', '')));
-    const res = await http.get('/ads/similar', { params: params as any });
-    const laravelData = normalizeAds(res?.data?.data || []);
-    if (laravelData.length > 0) return { data: laravelData };
-    return { data: [] };
   }
 
   return { data: [], meta: null };

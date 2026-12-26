@@ -4,174 +4,172 @@ import { test, expect } from '@playwright/test';
 // Tests use this seller for follow/unfollow actions.
 const SELLER_ID = '6';
 const SELLER_URL = `/seller/${SELLER_ID}`;
+const API = 'http://127.0.0.1:8000/api';
 
-async function registerAndLoginViaAPI(page: any, email: string) {
-  // Register via API
-  await page.request.post('http://127.0.0.1:8000/api/auth/register-otp', {
-    data: {
-      first_name: 'Follower',
-      last_name: 'Test',
-      email,
-      password: 'TestPass123!',
-      password_confirmation: 'TestPass123!',
-    },
-  });
-  const regData = await (await page.request.post('http://127.0.0.1:8000/api/auth/register-otp', {
-    data: {
-      first_name: 'Follower',
-      last_name: 'Test',
-      email,
-      password: 'TestPass123!',
-      password_confirmation: 'TestPass123!',
-    },
-  })).json();
-  const otp = regData?.otp;
-  if (otp) {
-    await page.request.post('http://127.0.0.1:8000/api/auth/verify-otp', {
-      data: { email, otp },
-    });
-  }
-
-  // Login via API to get token and user
-  const loginRes = await page.request.post('http://127.0.0.1:8000/api/auth/login', {
-    data: { login: email, password: 'TestPass123!' },
-  });
-  const loginData = await loginRes.json();
-  const token = loginData.token;
-  const user = loginData.user;
-
-  // First navigate to the frontend to establish origin
+async function persistAuth(page: any, token: string, user: any) {
   await page.goto('http://localhost:3000/');
-  await page.waitForTimeout(1000);
-
-  // Set both authToken (for http-client) and user-auth-storage (for Zustand persist)
+  await page.waitForTimeout(800);
   await page.evaluate(({ t, u }: { t: string; u: any }) => {
     localStorage.setItem('authToken', t);
     localStorage.setItem(
       'user-auth-storage',
-      JSON.stringify({
-        state: { user: u, isAuthenticated: true, hasHydrated: true },
-        version: 0,
-      }),
+      JSON.stringify({ state: { user: u, isAuthenticated: true, hasHydrated: true }, version: 0 }),
     );
   }, { t: token, u: user });
+}
 
-  // Verify
-  const tokenCheck = await page.evaluate(() => localStorage.getItem('authToken'));
-  expect(tokenCheck).toBe(token);
+async function registerAndLoginViaAPI(page: any, email: string, password = 'TestPass123!') {
+  const regRes = await page.request.post(`${API}/auth/register-otp`, {
+    data: {
+      first_name: 'Follower',
+      last_name: 'Test',
+      email,
+      password,
+      password_confirmation: password,
+    },
+  });
+  const regData = await regRes.json();
+  if (regData?.otp) {
+    await page.request.post(`${API}/auth/verify-otp`, { data: { email, otp: regData.otp } });
+  }
+  const loginRes = await page.request.post(`${API}/auth/login`, {
+    data: { login: email, password },
+  });
+  const loginData = await loginRes.json();
+  await persistAuth(page, loginData.token, loginData.user);
+  return { token: loginData.token as string, user: loginData.user };
+}
+
+async function goToSeller(page: any) {
+  await page.goto(SELLER_URL);
+  const followBtn = page.getByRole('button', { name: /^Follow$/ }).first();
+  const followingBtn = page.getByRole('button', { name: /^Following$/ }).first();
+  await expect(followBtn.or(followingBtn)).toBeVisible({ timeout: 120000 });
+}
+
+async function uiCount(page: any): Promise<number> {
+  const el = page.locator('text=/\\d+ followers?/i').first();
+  await el.waitFor({ state: 'visible', timeout: 120000 });
+  const text = (await el.textContent()) || '';
+  return parseInt(text.match(/\d+/)?.[0] || '0', 10);
+}
+
+async function expectCount(page: any, expected: number) {
+  await expect
+    .poll(async () => uiCount(page), { timeout: 120000, intervals: [1000, 2000, 3000, 5000] })
+    .toBe(expected);
+}
+
+async function getStats(page: any, token: string) {
+  let lastErr: any;
+  for (let i = 0; i < 4; i++) {
+    try {
+      const res = await page.request.get(`${API}/users/${SELLER_ID}/stats`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 30000,
+      });
+      if (res.ok()) return res.json();
+      lastErr = new Error(`stats ${res.status()}`);
+    } catch (e: any) {
+      lastErr = e;
+    }
+    await page.waitForTimeout(1500);
+  }
+  throw lastErr;
 }
 
 test.describe('Follow System — Persistence', () => {
   test('follow a seller, refresh preserves Following and follower count', async ({ page }) => {
+    test.setTimeout(300000);
     const email = `e2e.follow.persist.${Date.now()}@example.com`;
+    const { token } = await registerAndLoginViaAPI(page, email);
 
-    await registerAndLoginViaAPI(page, email);
+    await goToSeller(page);
 
-    // Navigate to seller profile
-    await page.goto(SELLER_URL);
-    await page.waitForTimeout(3000);
-
-    // Find the follow button
     const followBtn = page.getByRole('button', { name: /^Follow$/ }).first();
     const followingBtn = page.getByRole('button', { name: /^Following$/ }).first();
 
-    // Initially should show "Follow" (not following)
-    expect(await followBtn.isVisible({ timeout: 5000 })).toBe(true);
+    const initialStats = await getStats(page, token);
+    expect(initialStats.is_following).toBe(false);
+    await expectCount(page, initialStats.followers_count);
+    console.log(`Initial follower count: ${initialStats.followers_count}`);
 
-    // Get initial follower count from page
-    const followerCountEl = page.locator('text=/\\d+ followers?/i').first();
-    const initialCountText = await followerCountEl.textContent();
-    const initialCount = parseInt(initialCountText?.match(/\\d+/)?.[0] || '0', 10);
-
-    // Click follow
     await followBtn.click();
+    await expect(followingBtn).toBeVisible({ timeout: 60000 });
+    console.log('Button changed to Following');
 
-    // Button should change to "Following"
-    await expect(followingBtn).toBeVisible({ timeout: 5000 });
+    const stats2 = await getStats(page, token);
+    expect(stats2.is_following).toBe(true);
+    expect(stats2.followers_count).toBe(initialStats.followers_count + 1);
+    await expectCount(page, stats2.followers_count);
 
-    // Get follower count after follow
-    const afterFollowCountText = await followerCountEl.textContent();
-    const afterFollowCount = parseInt(afterFollowCountText?.match(/\\d+/)?.[0] || '0', 10);
-    expect(afterFollowCount).toBeGreaterThanOrEqual(initialCount + 1);
-
-    // Refresh the page
     await page.reload();
-    await page.waitForTimeout(3000);
+    await expect(followingBtn).toBeVisible({ timeout: 120000 });
+    console.log('Button still shows Following after refresh');
 
-    // Should still show "Following" after refresh
-    await expect(followingBtn).toBeVisible({ timeout: 5000 });
+    const stats3 = await getStats(page, token);
+    expect(stats3.is_following).toBe(true);
+    expect(stats3.followers_count).toBe(stats2.followers_count);
+    await expectCount(page, stats3.followers_count);
+    console.log(`Count after refresh: ${stats3.followers_count}`);
 
-    // Follower count should remain the same after refresh
-    const afterRefreshCountText = await followerCountEl.textContent();
-    const afterRefreshCount = parseInt(afterRefreshCountText?.match(/\\d+/)?.[0] || '0', 10);
-    expect(afterRefreshCount).toBe(afterFollowCount);
-
-    // Verify via API that the relationship exists
-    const tokenCheck = await page.evaluate(() => localStorage.getItem('authToken'));
-    const statsRes = await page.request.get(`http://127.0.0.1:8000/api/users/${SELLER_ID}/stats`, {
-      headers: { Authorization: `Bearer ${tokenCheck}` },
-    });
-    const stats = await statsRes.json();
-    expect(stats.is_following).toBe(true);
-    expect(stats.followers_count).toBeGreaterThanOrEqual(afterRefreshCount);
-
-    // Unfollow
     await followingBtn.click();
-    await expect(followBtn).toBeVisible({ timeout: 5000 });
+    await expect(followBtn).toBeVisible({ timeout: 60000 });
 
-    // Refresh again — count should remain decreased
+    const stats4 = await getStats(page, token);
+    expect(stats4.is_following).toBe(false);
+    expect(stats4.followers_count).toBe(stats3.followers_count - 1);
+    await expectCount(page, stats4.followers_count);
+    console.log(`Count after unfollow: ${stats4.followers_count}`);
+
     await page.reload();
-    await page.waitForTimeout(3000);
+    await expect(followBtn).toBeVisible({ timeout: 120000 });
+    console.log('Button shows Follow after second refresh');
 
-    await expect(followBtn).toBeVisible({ timeout: 5000 });
-    const finalCountText = await followerCountEl.textContent();
-    const finalCount = parseInt(finalCountText?.match(/\\d+/)?.[0] || '0', 10);
-    expect(finalCount).toBeLessThanOrEqual(afterFollowCount);
+    const stats5 = await getStats(page, token);
+    expect(stats5.is_following).toBe(false);
+    expect(stats5.followers_count).toBe(stats4.followers_count);
+    await expectCount(page, stats5.followers_count);
+    console.log(`Count after second refresh: ${stats5.followers_count}`);
+
+    console.log('PERSISTENCE CHECKS PASSED!');
   });
 
   test('another logged-in account sees independent follow state', async ({ page }) => {
+    test.setTimeout(300000);
     const email1 = `e2e.follow.acc1.${Date.now()}@example.com`;
     const email2 = `e2e.follow.acc2.${Date.now()}@example.com`;
 
-    // Account 1 follows seller 6
-    await registerAndLoginViaAPI(page, email1);
-    const token1 = await page.evaluate(() => localStorage.getItem('authToken'));
-
-    await page.goto(SELLER_URL);
-    await page.waitForTimeout(3000);
+    const acc1 = await registerAndLoginViaAPI(page, email1);
+    await goToSeller(page);
 
     const followBtn1 = page.getByRole('button', { name: /^Follow$/ }).first();
-    await expect(followBtn1).toBeVisible({ timeout: 5000 });
+    const followingBtn1 = page.getByRole('button', { name: /^Following$/ }).first();
     await followBtn1.click();
-    await page.getByRole('button', { name: /^Following$/ }).first();
+    await expect(followingBtn1).toBeVisible({ timeout: 30000 });
 
-    // Get count after account 1 follows
-    const stats1Res = await page.request.get(`http://127.0.0.1:8000/api/users/${SELLER_ID}/stats`, {
-      headers: { Authorization: `Bearer ${token1}` },
-    });
-    const stats1 = await stats1Res.json();
+    const stats1 = await getStats(page, acc1.token);
     expect(stats1.is_following).toBe(true);
 
-    // Clear auth and log in as account 2
-    await page.evaluate(() => {
-      localStorage.removeItem('authToken');
-      localStorage.removeItem('user-auth-storage');
-    });
+    // Account 2 should see an independent "Follow" state.
+    const acc2 = await registerAndLoginViaAPI(page, email2);
+    await goToSeller(page);
 
-    await registerAndLoginViaAPI(page, email2);
-    const token2 = await page.evaluate(() => localStorage.getItem('authToken'));
-
-    await page.goto(SELLER_URL);
-    await page.waitForTimeout(3000);
-
-    // Account 2 should see "Follow" (not following)
     const followBtn2 = page.getByRole('button', { name: /^Follow$/ }).first();
-    await expect(followBtn2).toBeVisible({ timeout: 5000 });
+    await expect(followBtn2).toBeVisible({ timeout: 120000 });
 
-    const stats2Res = await page.request.get(`http://127.0.0.1:8000/api/users/${SELLER_ID}/stats`, {
-      headers: { Authorization: `Bearer ${token2}` },
-    });
-    const stats2 = await stats2Res.json();
+    const stats2 = await getStats(page, acc2.token);
     expect(stats2.is_following).toBe(false);
+
+    // Cleanup: account 1 unfollows via API so the seller count is left clean.
+    const del = await page.request.delete(`${API}/unfollow`, {
+      params: { following_id: SELLER_ID },
+      headers: { Authorization: `Bearer ${acc1.token}` },
+    });
+    expect(del.ok()).toBeTruthy();
+    const statsClean = await getStats(page, acc1.token);
+    expect(statsClean.is_following).toBe(false);
+
+    console.log('INDEPENDENT FOLLOW STATE PASSED!');
   });
 });

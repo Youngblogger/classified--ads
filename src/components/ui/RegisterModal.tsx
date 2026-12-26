@@ -249,7 +249,7 @@ export default function RegisterModal() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleSubmit} noValidate className="space-y-3">
               <div>
                 <label className="block text-sm font-semibold text-gray-800 mb-1.5">Email Address *</label>
                 <div className="relative">
