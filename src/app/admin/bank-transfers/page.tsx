@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { api, adminApi } from '@/lib/api';
+import { formatSellerName } from '@/lib/name-format';
 import toast from 'react-hot-toast';
 import { 
   Search, 
@@ -355,7 +356,7 @@ export default function BankTransfersPage() {
                   <tr key={transfer.id} className={`hover:bg-gray-50 ${transfer.is_suspicious ? 'bg-orange-50' : ''}`}>
                     <td className="px-6 py-4">
                       <div>
-                        <p className="font-medium text-gray-900">{transfer.user?.name || 'Unknown'}</p>
+                        <p className="font-medium text-gray-900">{formatSellerName(transfer.user) || 'Unknown'}</p>
                         <p className="text-sm text-gray-500">{transfer.user?.email}</p>
                       </div>
                     </td>
@@ -452,7 +453,7 @@ export default function BankTransfersPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm text-gray-500">User</label>
-                    <p className="font-medium">{selectedTransfer.user?.name}</p>
+                    <p className="font-medium">{formatSellerName(selectedTransfer.user)}</p>
                     <p className="text-sm text-gray-500">{selectedTransfer.user?.email}</p>
                   </div>
                   <div>

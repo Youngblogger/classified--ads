@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { User, AuthState } from '@/types';
 import { setCookie } from './cookies';
 import { normalizeReviewerName } from './reviewerName';
+import { formatDisplayName } from './name-format';
 
 interface AuthStore extends AuthState {
   hasHydrated: boolean;
@@ -94,8 +95,9 @@ export const useAuthStore = create<AuthStore>()(
         if (persistedState.user) {
           let user = { ...persistedState.user };
           let changed = false;
-          if (normalizeReviewerName(user.name) !== user.name) {
-            user.name = normalizeReviewerName(user.name);
+          const formattedName = formatDisplayName(user);
+          if (formattedName && formattedName !== user.name && formattedName !== 'Anonymous User') {
+            user.name = formattedName;
             changed = true;
           }
           if (changed) useAuthStore.setState({ user });

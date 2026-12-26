@@ -25,7 +25,9 @@ class AuthOtpController extends Controller
         \Illuminate\Support\Facades\Log::info('Register request data: ', $request->all());
         
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
+            'first_name' => 'nullable|string|max:100',
+            'last_name' => 'nullable|string|max:100',
+            'name' => 'nullable|string|max:255',
             'email' => 'required|email',
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'referral_code' => 'nullable|string|max:20',
@@ -61,10 +63,24 @@ class AuthOtpController extends Controller
             $existingUser->delete();
         }
 
+        $firstName = $request->input('first_name');
+        $lastName = $request->input('last_name');
+        $name = $request->input('name');
+
+        if ($firstName || $lastName) {
+            $displayName = trim(($firstName ?? '') . ' ' . ($lastName ?? ''));
+        } elseif ($name) {
+            $displayName = $name;
+        } else {
+            $displayName = 'User';
+        }
+
         $user = User::create([
-            'name' => $request->name,
+            'name' => $displayName,
+            'first_name' => $firstName ?: null,
+            'last_name' => $lastName ?: null,
             'email' => $request->email,
-            'password' => $request->password,
+            'password' => Hash::make($request->password),
             'role' => 'user',
             'status' => 'active',
             'verified' => false,
@@ -165,6 +181,9 @@ class AuthOtpController extends Controller
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
+                'first_name' => $user->first_name,
+                'last_name' => $user->last_name,
+                'display_name' => $user->display_name,
                 'email' => $user->email,
                 'verified' => true,
             ],

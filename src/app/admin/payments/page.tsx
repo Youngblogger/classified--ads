@@ -16,6 +16,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
+import { formatSellerName } from '@/lib/name-format';
 import toast from 'react-hot-toast';
 
 interface Payment {
@@ -321,7 +322,7 @@ export default function PaymentsPage() {
                   <tr key={payment.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
                       <div>
-                        <p className="text-sm font-medium text-gray-900">{payment.user?.name || 'Unknown'}</p>
+                        <p className="text-sm font-medium text-gray-900">{formatSellerName(payment.user) || 'Unknown'}</p>
                         <p className="text-xs text-gray-500">{payment.user?.email || 'N/A'}</p>
                       </div>
                     </td>

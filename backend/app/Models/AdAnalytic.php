@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 class AdAnalytic extends Model
 {
@@ -61,9 +62,31 @@ class AdAnalytic extends Model
         }
     }
 
-    public static function recordView(int $adId): void
+    public static function recordView(int $adId, ?int $userId = null, ?string $guestKey = null): bool
     {
-        self::incrementStat($adId, 'views');
+        $visitorId = $userId !== null
+            ? "user:{$userId}"
+            : ($guestKey ? "guest:{$guestKey}" : null);
+
+        if (!$visitorId) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($adId, $visitorId) {
+            if (!AdViewEvent::record($adId, $visitorId)) {
+                return false;
+            }
+
+            DB::table('ads')->where('id', $adId)->increment('views');
+            self::incrementStat($adId, 'views');
+
+            return true;
+        });
+    }
+
+    public static function getTotalViews(int $adId): int
+    {
+        return (int) self::where('ad_id', $adId)->sum('views');
     }
 
     public static function recordUniqueView(int $adId): void

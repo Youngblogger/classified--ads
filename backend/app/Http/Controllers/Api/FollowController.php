@@ -247,12 +247,12 @@ class FollowController extends Controller
             ], 200);
         }
 
-        $isFollowing = $authUser ? Follow::isFollowing((int) $authUser->id, $followingId) : false;
+$isFollowing = $authUser ? Follow::isFollowing((int) $authUser->id, $followingId) : false;
 
         return response()->json([
             'is_following' => $isFollowing,
             'followers_count' => Follow::getFollowersCount($followingId),
-            'following_count' => Follow::getFollowingCount($followingId),
+            'following_count' => $authUser ? Follow::getFollowingCount((int) $authUser->id) : 0,
         ]);
     }
 

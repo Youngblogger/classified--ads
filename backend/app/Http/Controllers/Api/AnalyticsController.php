@@ -8,8 +8,11 @@ use App\Models\AdAnalytic;
 use App\Models\Store;
 use App\Models\StoreAnalytic;
 use App\Models\AnalyticsEvent;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AnalyticsController extends Controller
 {
@@ -456,11 +459,31 @@ class AnalyticsController extends Controller
             ], 404);
         }
 
-        AdAnalytic::recordView($adId);
+        $userId = $request->user()?->id;
+        if (!$userId && ($token = $request->bearerToken())) {
+            $personalToken = PersonalAccessToken::findToken($token);
+            if ($personalToken && $personalToken->tokenable instanceof User) {
+                $userId = $personalToken->tokenable->id;
+            }
+        }
+        $visitorKey = $request->header('X-Visitor-Id') ?: $request->input('visitor_id');
+
+        if (!$userId && (!$visitorKey || !preg_match('/^[A-Za-z0-9_-]{8,64}$/', (string) $visitorKey))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'A valid visitor_id is required for anonymous views.',
+            ], 422);
+        }
+
+        $counted = AdAnalytic::recordView($adId, $userId, $visitorKey);
+
+        Cache::forget('ad_detail_slug_' . $ad->slug);
 
         return response()->json([
             'success' => true,
-            'message' => 'View recorded',
+            'message' => $counted ? 'View recorded' : 'Duplicate view ignored',
+            'counted' => $counted,
+            'views' => AdAnalytic::getTotalViews($adId),
         ]);
     }
 

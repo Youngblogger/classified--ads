@@ -41,7 +41,7 @@ class AdAnalyticsRecordViewTest extends TestCase
     {
         $ad = $this->makeAd();
 
-        AdAnalytic::recordView($ad->id);
+        AdAnalytic::recordView($ad->id, null, 'guest-1');
 
         $record = AdAnalytic::where('ad_id', $ad->id)->first();
 
@@ -54,14 +54,18 @@ class AdAnalyticsRecordViewTest extends TestCase
     {
         $ad = $this->makeAd();
 
-        AdAnalytic::recordView($ad->id);
-        AdAnalytic::recordView($ad->id);
-        AdAnalytic::recordView($ad->id);
+        AdAnalytic::recordView($ad->id, null, 'guest-1');
+        AdAnalytic::recordView($ad->id, null, 'guest-1');
+        AdAnalytic::recordView($ad->id, null, 'guest-1');
 
-        $records = AdAnalytic::where('ad_id', $ad->id)->get();
+        $this->assertCount(1, AdAnalytic::where('ad_id', $ad->id)->get());
+        $this->assertSame(1, (int) AdAnalytic::where('ad_id', $ad->id)->sum('views'));
 
-        $this->assertCount(1, $records);
-        $this->assertSame(3, (int) $records->first()->views);
+        AdAnalytic::recordView($ad->id, null, 'guest-2');
+        AdAnalytic::recordView($ad->id, null, 'guest-3');
+
+        $this->assertCount(1, AdAnalytic::where('ad_id', $ad->id)->get());
+        $this->assertSame(3, (int) AdAnalytic::where('ad_id', $ad->id)->sum('views'));
     }
 
     public function test_view_increment_preserves_other_analytics_fields(): void
@@ -69,7 +73,7 @@ class AdAnalyticsRecordViewTest extends TestCase
         $ad = $this->makeAd();
 
         AdAnalytic::recordFavorite($ad->id);
-        AdAnalytic::recordView($ad->id);
+        AdAnalytic::recordView($ad->id, null, 'guest-1');
 
         $record = AdAnalytic::where('ad_id', $ad->id)->first();
 

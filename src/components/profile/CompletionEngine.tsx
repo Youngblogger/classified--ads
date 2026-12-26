@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { CheckCircle, AlertCircle, Award, Camera, MapPin, Smartphone, Mail, Phone, User as UserIcon, Star, Upload, Shield } from 'lucide-react';
 import type { User } from '@/types';
+import { formatDisplayName } from '@/lib/name-format';
 
 interface CompletionItem {
   key: string;
@@ -28,7 +29,7 @@ interface CompletionEngineProps {
 export default function CompletionEngine({ user }: CompletionEngineProps) {
   const { pct, missing, done, tier } = useMemo(() => {
     const items: CompletionItem[] = [
-      { key: 'name', label: 'Full name', done: !!(user?.name && user.name.length > 2), pct: 15, icon: UserIcon, action: 'Add your full name in Profile Info', reward: '15% trust boost' },
+      { key: 'name', label: 'Full name', done: !!(formatDisplayName(user).length > 2 && formatDisplayName(user) !== 'Anonymous User'), pct: 15, icon: UserIcon, action: 'Add your full name in Profile Info', reward: '15% trust boost' },
       { key: 'email', label: 'Email verified', done: !!(user?.email_verified_at || user?.verified), pct: 20, icon: Mail, action: 'Verify your email address', reward: '20% completion + badge' },
       { key: 'phone', label: 'Phone number', done: !!user?.phone, pct: 15, icon: Phone, action: 'Add phone number in Profile Info', reward: '15% + SMS alerts' },
       { key: 'avatar', label: 'Profile photo', done: !!(user?.avatar || user?.avatar_url || user?.full_avatar_url), pct: 15, icon: Camera, action: 'Upload profile photo in Photo tab', reward: '15% + higher trust' },

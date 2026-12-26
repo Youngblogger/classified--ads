@@ -9,6 +9,7 @@ import { useSocket } from '@/hooks/useSocket';
 import { messagesApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { getAdImageUrl } from '@/lib/utils';
+import { getUserInitials } from '@/lib/name-format';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const BACKEND_URL = API_URL.replace('/api', '');
@@ -866,7 +867,7 @@ export default function ChatModal({
                         <Image src={getImageUrl(user.full_avatar_url || user.avatar_url || user.google_avatar || '') || ''} alt="" fill sizes="32px" className="object-cover" />
                       ) : (
                         <div className="absolute inset-0 flex items-center justify-center text-xs text-[#00a884] font-medium">
-                          {user?.name?.[0]?.toUpperCase() || 'U'}
+                          {getUserInitials(user) || 'U'}
                         </div>
                       )}
                     </div>

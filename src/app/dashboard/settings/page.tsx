@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { getAdImageUrl } from '@/lib/utils';
+import { formatSellerName, getUserInitials } from '@/lib/name-format';
 import { useAuthStore } from '@/lib/store';
 import { api } from '@/lib/api';
 import { nigeriaLocations } from '@/lib/nigeriaLocations';
@@ -213,13 +214,13 @@ function OverviewSection({ user, setUser }: { user: any; setUser: any }) {
         <div className="flex flex-row items-start gap-4 sm:gap-6">
           <div className="relative w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-full bg-gradient-to-br from-primary-100 to-primary-200 flex items-center justify-center overflow-hidden ring-4 ring-primary-50 flex-shrink-0">
             {avatarUrl ? (
-              <Image src={avatarUrl} alt={`${user?.name || 'User'}'s profile photo`} fill className="object-cover" sizes="(max-width: 640px) 64px, (max-width: 1024px) 80px, 96px" />
+              <Image src={avatarUrl} alt={`${user ? formatSellerName(user) : 'User'}'s profile photo`} fill className="object-cover" sizes="(max-width: 640px) 64px, (max-width: 1024px) 80px, 96px" />
             ) : (
-              <span className="text-xl sm:text-2xl lg:text-3xl font-bold text-primary-600">{getInitials(user?.name || '')}</span>
+              <span className="text-xl sm:text-2xl lg:text-3xl font-bold text-primary-600">{getUserInitials(user) || '??'}</span>
             )}
           </div>
           <div className="flex-1 min-w-0 text-left">
-            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 truncate">{user?.name || 'User'}</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 truncate">{user ? formatSellerName(user) : 'User'}</h1>
             <p className="text-sm sm:text-base text-gray-500 truncate">{user?.email}</p>
             <div className="flex flex-wrap items-center justify-start gap-2 mt-3">
               {isVerified && (
@@ -527,7 +528,7 @@ function PhotoSection({ user, setUser, token }: { user: any; setUser: any; token
             {(preview || currentUrl) ? (
               <Image src={preview || currentUrl} alt="Profile photo preview" fill className="object-cover" sizes="128px" />
             ) : (
-              <span className="text-4xl font-bold text-primary-600">{getInitials(user?.name || '')}</span>
+              <span className="text-4xl font-bold text-primary-600">{getUserInitials(user) || '??'}</span>
             )}
             {compressing && (
               <div className="absolute inset-0 bg-black/40 flex items-center justify-center rounded-full">

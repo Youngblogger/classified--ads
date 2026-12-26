@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { adminApi } from '@/lib/api';
+import { formatSellerName, getUserInitials } from '@/lib/name-format';
 import toast from 'react-hot-toast';
 
 interface User {
@@ -201,7 +202,7 @@ export default function UsersPage() {
 
   // Client-side search filter (applied to loaded users)
   const filteredUsers = users.filter(user => {
-    const matchesSearch = user.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    const matchesSearch = formatSellerName(user).toLowerCase().includes(searchTerm.toLowerCase()) ||
                          user.email?.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesSearch;
   });
@@ -227,10 +228,6 @@ export default function UsersPage() {
   const truncateEmail = (email: string, maxLength: number = 20) => {
     if (email.length <= maxLength) return email;
     return email.substring(0, maxLength) + '...';
-  };
-
-  const getUserInitials = (name: string) => {
-    return name?.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'U';
   };
 
   const getAvatarUrl = (user: User) => {
@@ -404,7 +401,7 @@ export default function UsersPage() {
                           {avatarUrl ? (
                             <Image
                               src={avatarUrl}
-                              alt={user.name}
+                              alt={formatSellerName(user)}
                               width={44}
                               height={44}
                               className="rounded-full object-cover ring-2 ring-gray-100"
@@ -413,13 +410,13 @@ export default function UsersPage() {
                           ) : (
                             <div className="w-11 h-11 rounded-full bg-gradient-to-br from-sky-500 to-purple-500 flex items-center justify-center ring-2 ring-gray-100">
                               <span className="text-white text-sm font-semibold">
-                                {getUserInitials(user.name)}
+                                {getUserInitials(user)}
                               </span>
                             </div>
                           )}
                           <div>
                             <div className="flex items-center gap-2">
-                              <p className="text-sm font-semibold text-gray-900">{user.name}</p>
+                              <p className="text-sm font-semibold text-gray-900">{formatSellerName(user)}</p>
                               {user.verified && (
                                 <CheckCircle className="w-4 h-4 text-sky-500" />
                               )}

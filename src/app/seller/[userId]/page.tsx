@@ -16,6 +16,7 @@ import FraudRiskIndicator from '@/components/verification/FraudRiskIndicator';
 import { sellerReviewsApi, followApi } from '@/lib/api';
 import { http } from '@/lib/http-client';
 import { normalizeAds } from '@/lib/normalize-ad';
+import { formatSellerName } from '@/lib/name-format';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/lib/store';
 import type { SellerProfile, SellerReview } from '@/types';
@@ -81,7 +82,7 @@ export default function SellerProfilePage() {
     if (!isAuthenticated) return;
     try {
       const response = await followApi.getUserStats(sellerId);
-      const d = (response.data as any)?.data ?? {};
+      const d = response.data as any;
       setIsFollowing(d.is_following ?? false);
       setFollowersCount(d.followers_count ?? 0);
       setFollowingCount(d.following_count ?? 0);
@@ -130,11 +131,11 @@ export default function SellerProfilePage() {
       if (result === 'followed') {
         setIsFollowing(true);
         setFollowersCount(c => Math.max(c, 1));
-        toast.success(`You're now following ${seller?.seller?.name}`);
+        toast.success(`You're now following ${formatSellerName(seller?.seller)}`);
       } else if (result === 'unfollowed') {
         setIsFollowing(false);
         setFollowersCount(c => Math.max(0, c - 1));
-        toast.success(`Unfollowed ${seller?.seller?.name}`);
+        toast.success(`Unfollowed ${formatSellerName(seller?.seller)}`);
       } else {
         setIsFollowing(prevFollowing);
         setFollowersCount(prevCount);
@@ -209,7 +210,7 @@ export default function SellerProfilePage() {
                     {avatarUrl && !avatarError ? (
                       <Image
                         src={avatarUrl}
-                        alt={seller.seller?.name || 'Seller'}
+                        alt={formatSellerName(seller?.seller) || 'Seller'}
                         width={96}
                         height={96}
                         className="rounded-full object-cover mx-auto"
@@ -219,7 +220,7 @@ export default function SellerProfilePage() {
                     ) : (
                       <div className="w-24 h-24 rounded-full bg-[#4B5320]/10 flex items-center justify-center mx-auto">
                         <span className="text-3xl font-bold text-[#4B5320]">
-                          {seller.seller?.name?.charAt(0)?.toUpperCase() || 'S'}
+                          {formatSellerName(seller?.seller)?.charAt(0)?.toUpperCase() || 'S'}
                         </span>
                       </div>
                     )}
@@ -230,7 +231,7 @@ export default function SellerProfilePage() {
                     )}
                   </div>
                   <h1 className="text-xl font-bold text-dark mt-4 flex items-center justify-center gap-1.5">
-                    {seller.seller?.name}
+                    {formatSellerName(seller?.seller)}
                     {(seller.seller?.is_verified_seller || seller.seller?.verified) && (
                       <BadgeCheck className="w-5 h-5 text-[#1d9bf0]" strokeWidth={2.5} style={{ filter: 'drop-shadow(0 0 3px rgba(29,155,240,0.5))' }} />
                     )}
@@ -455,7 +456,7 @@ export default function SellerProfilePage() {
         isOpen={showReviewModal}
         onClose={() => setShowReviewModal(false)}
         sellerId={Number(sellerId)}
-        sellerName={seller?.seller?.name || 'this seller'}
+        sellerName={formatSellerName(seller?.seller) || 'this seller'}
         onSuccess={() => setRefreshKey(k => k + 1)}
       />
     </div>

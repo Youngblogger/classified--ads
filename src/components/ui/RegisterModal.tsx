@@ -13,6 +13,8 @@ import toast from 'react-hot-toast';
 export default function RegisterModal() {
   const { isRegisterModalOpen, toggleLoginModal, closeAllModals } = useUIStore();
   const [email, setEmail] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -30,7 +32,13 @@ export default function RegisterModal() {
     e.preventDefault();
     setError('');
 
-    if (!password || !confirmPassword) {
+      if (!firstName.trim() || !lastName.trim()) {
+        setError('Please enter your first and last name');
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (!password || !confirmPassword) {
       setError('Please fill in all required fields');
       return;
     }
@@ -56,8 +64,8 @@ export default function RegisterModal() {
       if (typeof window !== 'undefined') {
         sessionStorage.clear();
       }
-      const displayName = email ? email.split('@')[0] : 'User';
-      const result = await authApi.registerLaravel(displayName, email || '', password, pendingPhone || undefined);
+      const displayName = `${firstName.trim()} ${lastName.trim()}`.trim() || 'User';
+      const result = await authApi.registerLaravel(displayName, email || '', password, pendingPhone || undefined, undefined, firstName.trim(), lastName.trim());
       const regData: any = result?.data?.data;
 
       if (regData?.requires_verification) {
@@ -107,6 +115,8 @@ export default function RegisterModal() {
 
   const resetForm = () => {
     setEmail('');
+    setFirstName('');
+    setLastName('');
     setPassword('');
     setConfirmPassword('');
     setAgreeTerms(false);
@@ -253,6 +263,30 @@ export default function RegisterModal() {
                     required
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-800 mb-1.5">First Name *</label>
+                <input
+                  type="text"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  placeholder="Enter your first name"
+                  className="w-full px-4 py-3 text-sm font-medium border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 transition-all text-gray-900 placeholder:text-sm placeholder:font-normal placeholder:text-gray-400 bg-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-800 mb-1.5">Last Name *</label>
+                <input
+                  type="text"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  placeholder="Enter your last name"
+                  className="w-full px-4 py-3 text-sm font-medium border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-4 focus:ring-primary-100 focus:border-primary-500 transition-all text-gray-900 placeholder:text-sm placeholder:font-normal placeholder:text-gray-400 bg-white"
+                  required
+                />
               </div>
 
               <div>

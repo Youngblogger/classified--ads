@@ -96,7 +96,7 @@ export default function StoreProfilePage() {
       if (isAuthenticated && data.user_id !== authUser?.id) {
         try {
           const followRes = await storeApi.checkFollow(data.id);
-          setIsFollowing((followRes.data as any)?.data?.is_following || (followRes.data as any)?.data?.following || false);
+          setIsFollowing((followRes.data as any)?.is_following || (followRes.data as any)?.following || false);
         } catch {}
       }
     } catch (err: any) {

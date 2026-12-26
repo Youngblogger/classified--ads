@@ -40,6 +40,25 @@ function getAuthToken(): string | null {
   return null;
 }
 
+function getVisitorId(): string | null {
+  if (typeof window === 'undefined') return null;
+
+  const key = 'ad_view_visitor_id';
+  try {
+    let visitorId = localStorage.getItem(key);
+    if (!visitorId) {
+      visitorId =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `guest-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      localStorage.setItem(key, visitorId);
+    }
+    return visitorId;
+  } catch {
+    return null;
+  }
+}
+
 function getAdminToken(): string | null {
   if (typeof window === 'undefined') return null;
 
@@ -93,6 +112,8 @@ async function request<T = any>(
     'Accept': 'application/json',
     ...config?.headers,
   };
+  const visitorId = getVisitorId();
+  if (visitorId) headers['X-Visitor-Id'] = visitorId;
 
   const token = isAdminRequest(pathOrUrl, config) ? getAdminToken() : getAuthToken();
   if (token) {

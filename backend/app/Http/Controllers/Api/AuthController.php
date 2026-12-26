@@ -76,7 +76,9 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
+            'first_name' => 'nullable|string|max:100',
+            'last_name' => 'nullable|string|max:100',
+            'name' => 'nullable|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
             'phone' => 'nullable|string|max:20',
@@ -89,8 +91,24 @@ class AuthController extends Controller
 
         $referralCode = $request->input('referral_code');
 
+        $firstName = $request->input('first_name');
+        $lastName = $request->input('last_name');
+        $name = $request->input('name');
+
+        // Build display name from first_name/last_name if provided,
+        // otherwise fall back to the legacy name field
+        if ($firstName || $lastName) {
+            $displayName = trim(($firstName ?? '') . ' ' . ($lastName ?? ''));
+        } elseif ($name) {
+            $displayName = $name;
+        } else {
+            $displayName = 'User';
+        }
+
         $user = User::create([
-            'name' => $request->name,
+            'name' => $displayName,
+            'first_name' => $firstName ?: null,
+            'last_name' => $lastName ?: null,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'phone' => $request->phone,
@@ -178,6 +196,9 @@ class AuthController extends Controller
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
+                'first_name' => $user->first_name,
+                'last_name' => $user->last_name,
+                'display_name' => $user->display_name,
                 'email' => $user->email,
                 'phone' => $user->phone,
                 'avatar' => $user->avatar,
@@ -211,6 +232,8 @@ class AuthController extends Controller
     public function updateProfile(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'first_name' => 'nullable|string|max:100',
+            'last_name' => 'nullable|string|max:100',
             'name' => 'nullable|string|max:255',
             'review_display_name' => 'nullable|string|max:30',
             'phone' => 'nullable|string|max:30',
@@ -224,7 +247,16 @@ class AuthController extends Controller
 
         $user = $request->user();
         
-        if ($request->has('name')) {
+        if ($request->has('first_name')) {
+            $user->first_name = $request->first_name;
+        }
+        if ($request->has('last_name')) {
+            $user->last_name = $request->last_name;
+        }
+        // Rebuild name from first/last if either was provided
+        if ($request->has('first_name') || $request->has('last_name')) {
+            $user->name = trim(($user->first_name ?? '') . ' ' . ($user->last_name ?? ''));
+        } elseif ($request->has('name')) {
             $user->name = $request->name;
         }
         if ($request->has('review_display_name')) {
@@ -415,6 +447,8 @@ class AuthController extends Controller
                 
                 $email = $payload['email'];
                 $name = $payload['name'] ?? $payload['email'];
+                $firstName = $payload['given_name'] ?? null;
+                $lastName = $payload['family_name'] ?? null;
                 $googleAvatar = $payload['picture'] ?? null;
                 $googleId = $payload['sub'] ?? null;
                 
@@ -422,8 +456,14 @@ class AuthController extends Controller
                 $user = User::where('email', $email)->first();
                 
                 if (!$user) {
+                    $displayName = $name;
+                    if ($firstName || $lastName) {
+                        $displayName = trim(($firstName ?? '') . ' ' . ($lastName ?? ''));
+                    }
                     $user = User::create([
-                        'name' => $name,
+                        'name' => $displayName,
+                        'first_name' => $firstName ?: null,
+                        'last_name' => $lastName ?: null,
                         'email' => $email,
                         'password' => Hash::make(bin2hex(random_bytes(16))),
                         'google_avatar' => $googleAvatar,
@@ -440,6 +480,25 @@ class AuthController extends Controller
                     }
                     if (!$user->verified) {
                         $updateData['verified'] = true;
+                    }
+                    // Update first/last name from Google if not already set
+                    if (!$user->first_name && $firstName) {
+                        $updateData['first_name'] = $firstName;
+                    }
+                    if (!$user->last_name && $lastName) {
+                        $updateData['last_name'] = $lastName;
+                    }
+                    $existingNameIsEmailDerived = !$user->name || $user->name === $email || $user->name === strstr($email, '@', true);
+                    $googleDisplayName = null;
+                    if ($firstName && $lastName) {
+                        $googleDisplayName = trim($firstName . ' ' . $lastName);
+                    } elseif (isset($name) && $name && $name !== $email) {
+                        $googleDisplayName = $name;
+                    }
+                    if ($existingNameIsEmailDerived && $googleDisplayName) {
+                        $updateData['name'] = $googleDisplayName;
+                    } elseif (!$user->name && isset($name) && $name) {
+                        $updateData['name'] = $name;
                     }
                     if (!empty($updateData)) {
                         $user->update($updateData);
@@ -524,6 +583,8 @@ class AuthController extends Controller
 
             $googleUser = json_decode($userResponse->getBody()->getContents(), true);
             $email = $googleUser['email'] ?? null;
+            $firstName = $googleUser['given_name'] ?? null;
+            $lastName = $googleUser['family_name'] ?? null;
             if (!$email) {
                 return response()->json(['message' => 'Google account email is required'], 422);
             }
@@ -533,8 +594,14 @@ class AuthController extends Controller
             $googleAvatar = $googleUser['picture'] ?? null;
 
             if (!$user) {
+                $displayName = $googleUser['name'] ?? $email;
+                if ($firstName || $lastName) {
+                    $displayName = trim(($firstName ?? '') . ' ' . ($lastName ?? ''));
+                }
                 $user = User::create([
-                    'name' => $googleUser['name'] ?? 'Google User',
+                    'name' => $displayName,
+                    'first_name' => $firstName ?: null,
+                    'last_name' => $lastName ?: null,
                     'email' => $email,
                     'password' => Hash::make(bin2hex(random_bytes(16))),
                     'google_avatar' => $googleAvatar,
@@ -551,6 +618,24 @@ class AuthController extends Controller
                 }
                 if (!$user->verified) {
                     $updateData['verified'] = true;
+                }
+                if (!$user->first_name && $firstName) {
+                    $updateData['first_name'] = $firstName;
+                }
+                if (!$user->last_name && $lastName) {
+                    $updateData['last_name'] = $lastName;
+                }
+                $existingNameIsEmailDerived = !$user->name || $user->name === $email || $user->name === strstr($email, '@', true);
+                $googleDisplayName = null;
+                if ($firstName && $lastName) {
+                    $googleDisplayName = trim($firstName . ' ' . $lastName);
+                } elseif (isset($googleUser['name']) && $googleUser['name'] && $googleUser['name'] !== $email) {
+                    $googleDisplayName = $googleUser['name'];
+                }
+                if ($existingNameIsEmailDerived && $googleDisplayName) {
+                    $updateData['name'] = $googleDisplayName;
+                } elseif (!$user->name && isset($googleUser['name'])) {
+                    $updateData['name'] = $googleUser['name'];
                 }
                 if (!empty($updateData)) {
                     $user->update($updateData);
@@ -653,18 +738,44 @@ class AuthController extends Controller
             // Find or create user
             $user = User::where('email', $facebookUser['email'])->first();
             $facebookAvatar = $facebookUser['picture']['data']['url'] ?? null;
+            $facebookName = $facebookUser['name'] ?? null;
+            $facebookFirstName = null;
+            $facebookLastName = null;
+            if ($facebookName) {
+                $nameParts = preg_split('/\s+/', trim($facebookName), 2);
+                $facebookFirstName = $nameParts[0] ?? null;
+                $facebookLastName = $nameParts[1] ?? null;
+            }
 
             if (!$user) {
                 $user = User::create([
-                    'name' => $facebookUser['name'] ?? 'Facebook User',
+                    'name' => $facebookName ?: 'Facebook User',
+                    'first_name' => $facebookFirstName ?: null,
+                    'last_name' => $facebookLastName ?: null,
                     'email' => $facebookUser['email'],
                     'password' => Hash::make(bin2hex(random_bytes(16))),
                     'facebook_avatar' => $facebookAvatar,
                 ]);
             } else {
+                $updateData = [];
                 // Update Facebook avatar if changed
                 if ($facebookAvatar && $user->facebook_avatar !== $facebookAvatar) {
-                    $user->update(['facebook_avatar' => $facebookAvatar]);
+                    $updateData['facebook_avatar'] = $facebookAvatar;
+                }
+                if (!$user->first_name && $facebookFirstName) {
+                    $updateData['first_name'] = $facebookFirstName;
+                }
+                if (!$user->last_name && $facebookLastName) {
+                    $updateData['last_name'] = $facebookLastName;
+                }
+                $existingNameIsEmailDerived = !$user->name || $user->name === $facebookUser['email'] || $user->name === strstr($facebookUser['email'], '@', true);
+                if ($existingNameIsEmailDerived && $facebookName) {
+                    $updateData['name'] = $facebookName;
+                } elseif (!$user->name && $facebookName) {
+                    $updateData['name'] = $facebookName;
+                }
+                if (!empty($updateData)) {
+                    $user->update($updateData);
                 }
             }
 

@@ -12,6 +12,7 @@ import SellerReviewCard from '@/components/reviews/SellerReviewCard';
 import type { SellerReview } from '@/types';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
 import BusinessVerifiedBadge from '@/components/verification/BusinessVerifiedBadge';
+import { formatSellerName, getUserInitials } from '@/lib/name-format';
 
 interface Review {
   id: number;
@@ -289,7 +290,7 @@ export default function SellerReviewsPage() {
                       return (
                         <Image 
                           src={avatarSrc} 
-                          alt={seller.name || 'Seller'} 
+                          alt={formatSellerName(seller) || 'Seller'} 
                           fill
                           sizes="80px"
                           className="object-cover"
@@ -299,7 +300,7 @@ export default function SellerReviewsPage() {
                     }
                     return (
                       <span className="text-primary-600 font-bold text-2xl">
-                        {seller.name?.charAt(0)?.toUpperCase() || 'S'}
+                        {getUserInitials(seller) || 'S'}
                       </span>
                     );
                   })()
@@ -308,7 +309,7 @@ export default function SellerReviewsPage() {
                 )}
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-dark flex items-center gap-2">{seller?.name || 'Seller'}
+                <h1 className="text-2xl font-bold text-dark flex items-center gap-2">{formatSellerName(seller) || 'Seller'}
                   {(seller as any)?.is_verified_seller && <VerifiedSellerBadge size="md" />}
                   {(seller as any)?.is_verified_business && <BusinessVerifiedBadge size="md" />}
                 </h1>

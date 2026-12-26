@@ -10,6 +10,7 @@ import { useAuthContext } from '@/components/providers/AuthProvider';
 
 import { api, authApi } from '@/lib/api';
 import { getFullAvatarUrl } from './headerUtils';
+import { formatSellerName, getUserInitials } from '@/lib/name-format';
 import { useScrollDirection } from '@/hooks/useScrollDirection';
 import MobileSearchPage from '@/components/ui/MobileSearchPage';
 
@@ -153,7 +154,7 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
                           return avatarUrl ? (
                             <Image
                               src={avatarUrl}
-                              alt={user?.name || 'Profile'}
+                              alt={user ? formatSellerName(user) : 'Profile'}
                               fill
                               sizes="36px"
                               className="object-cover"
@@ -162,7 +163,7 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
                             />
                           ) : (
                             <span className="text-white font-semibold text-sm tracking-tight">
-                              {user?.name?.split(' ').map((n: string) => n.charAt(0)).join('').slice(0, 2).toUpperCase() || 'U'}
+                              {user ? getUserInitials(user) : 'U'}
                             </span>
                           );
                         })()}

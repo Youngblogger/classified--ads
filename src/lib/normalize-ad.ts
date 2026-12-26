@@ -15,6 +15,8 @@ export interface NormalizedAdImage {
 export interface NormalizedAdUser {
   id: number | string | null;
   name: string;
+  first_name: string;
+  last_name: string;
   full_name: string;
   username: string;
   email: string;
@@ -408,6 +410,8 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
     return {
       id: userId,
       name: String(u.name || u.full_name || u.username || ''),
+      first_name: String(u.first_name || ''),
+      last_name: String(u.last_name || ''),
       full_name: String(u.full_name || u.name || ''),
       username: String(u.username || ''),
       email: String(u.email || ''),
@@ -435,6 +439,8 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
     return {
       id: profileId,
       name: String(p.full_name || p.username || ''),
+      first_name: String(p.first_name || ''),
+      last_name: String(p.last_name || ''),
       full_name: String(p.full_name || ''),
       username: String(p.username || ''),
       email: String(p.email || ''),
@@ -466,6 +472,8 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
     return {
       id: fallbackId,
       name: fallbackName || 'Unknown Seller',
+      first_name: String(ad.first_name || ''),
+      last_name: String(ad.last_name || ''),
       full_name: String(ad.full_name || fallbackName || ''),
       username: String(ad.username || ''),
       email: String(ad.email || ''),
@@ -677,6 +685,8 @@ export function mapDbAdToUiAd(dbAd: Record<string, unknown>): NormalizedAd | nul
     user: userObj ? {
       id: (userObj.id as number | string | null) ?? null,
       name: String(userObj.name || userObj.full_name || userObj.username || ''),
+      first_name: String(userObj.first_name || ''),
+      last_name: String(userObj.last_name || ''),
       full_name: String(userObj.full_name || userObj.name || ''),
       username: String(userObj.username || ''),
       email: String(userObj.email || ''),

@@ -3,6 +3,8 @@ export interface User {
   id: number;
   supabase_user_id?: string;
   name: string;
+  first_name?: string;
+  last_name?: string;
   full_name?: string;
   username?: string;
   review_display_name?: string;

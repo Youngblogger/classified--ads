@@ -12,6 +12,7 @@ import PremiumBadge from './PremiumBadge';
 import PromotedBadge from './PromotedBadge';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
 import { getBoostCardClasses } from '@/lib/boost-config';
+import { formatSellerName } from '@/lib/name-format';
 
 interface AdCardProps {
   ad: Ad;
@@ -125,7 +126,7 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
               {(ad as any).user?.is_verified && (
                 <VerifiedSellerBadge size="sm" />
               )}
-              <span className="truncate">{ad.user.name}</span>
+              <span className="truncate">{formatSellerName(ad.user)}</span>
             </div>
           )}
         </div>

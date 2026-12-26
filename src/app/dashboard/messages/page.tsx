@@ -9,6 +9,7 @@ import { useSocket } from '@/hooks/useSocket';
 import { useAuthStore } from '@/lib/store';
 import { getAdImageUrl, getAdMainImage } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import { formatSellerName, getUserInitials } from '@/lib/name-format';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -843,7 +844,7 @@ export default function MessagesPage() {
                       {otherUserAvatar ? (
                         <Image
                           src={getAvatarUrl(otherUserAvatar)}
-                          alt={otherUser?.name || 'User'}
+                          alt={formatSellerName(otherUser) || 'User'}
                           width={48}
                           height={48}
                           className="object-cover"
@@ -852,7 +853,7 @@ export default function MessagesPage() {
                       ) : (
                         <div className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center bg-primary-100">
                           <span className="text-primary-600 font-semibold text-sm sm:text-base">
-                            {otherUser?.name?.[0]?.toUpperCase() || 'U'}
+                            {getUserInitials(otherUser) || 'U'}
                           </span>
                         </div>
                       )}
@@ -863,7 +864,7 @@ export default function MessagesPage() {
                   </div>
                   <div className="flex-1 min-w-0 text-left">
                     <div className="flex items-center justify-between mb-0.5 sm:mb-1">
-                      <p className="font-medium text-gray-900 text-sm sm:text-base truncate">{otherUser?.name || 'Unknown'}</p>
+                      <p className="font-medium text-gray-900 text-sm sm:text-base truncate">{formatSellerName(otherUser) || 'Unknown'}</p>
                       <span className="text-[10px] sm:text-xs text-gray-400">{formatMessageTime(conv.updated_at) || conv.time || ''}</span>
                     </div>
                     <p className="text-xs sm:text-sm text-gray-500 truncate">
@@ -906,7 +907,7 @@ export default function MessagesPage() {
                       {otherUserAvatar ? (
                         <Image
                           src={getAvatarUrl(otherUserAvatar)}
-                          alt={otherUser?.name || 'User'}
+                          alt={formatSellerName(otherUser) || 'User'}
                           width={40}
                           height={40}
                           className="object-cover"
@@ -914,7 +915,7 @@ export default function MessagesPage() {
                         />
                       ) : (
                         <div className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center bg-primary-100 text-primary-600 font-semibold text-sm sm:text-base">
-                          {otherUser?.name?.[0]?.toUpperCase() || 'U'}
+                          {getUserInitials(otherUser) || 'U'}
                         </div>
                       )}
                     </div>
@@ -923,7 +924,7 @@ export default function MessagesPage() {
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-gray-900 text-sm sm:text-base truncate">{otherUser?.name || 'Unknown'}</p>
+                    <p className="font-medium text-gray-900 text-sm sm:text-base truncate">{formatSellerName(otherUser) || 'Unknown'}</p>
                     {selectedConversation.ad && (
                       <div className="hidden sm:flex items-center gap-2 text-xs sm:text-sm text-gray-500">
                         <span className="truncate">{selectedConversation.ad.title}</span>
@@ -1031,7 +1032,7 @@ export default function MessagesPage() {
                           <Image src={getAvatarUrl(senderAvatar)} alt="" width={32} height={32} className="object-cover w-full h-full" unoptimized />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-[10px] sm:text-xs text-gray-500 font-medium">
-                            {msg.sender?.name?.[0]?.toUpperCase() || 'U'}
+                            {getUserInitials(msg.sender) || 'U'}
                           </div>
                         )}
                       </div>
@@ -1203,7 +1204,7 @@ export default function MessagesPage() {
                           <Image src={getStorageUrl(user.avatar_url || user.google_avatar) || ''} alt="" width={32} height={32} className="object-cover w-full h-full" unoptimized />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-[10px] sm:text-xs text-primary-600 font-medium">
-                            {user?.name?.[0]?.toUpperCase() || 'U'}
+                            {getUserInitials(user) || 'U'}
                           </div>
                         )}
                       </div>

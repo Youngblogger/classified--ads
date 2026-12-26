@@ -14,6 +14,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
+import { formatSellerName, getUserInitials } from '@/lib/name-format';
 import toast from 'react-hot-toast';
 import { formatTransactionDescription } from '@/lib/transaction-utils';
 
@@ -129,7 +130,7 @@ export default function WalletsPage() {
   };
 
   const filteredWallets = wallets.filter(wallet =>
-    (wallet.user?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (formatSellerName(wallet.user) || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
     (wallet.user?.email || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -274,11 +275,11 @@ export default function WalletsPage() {
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-500 to-purple-500 flex items-center justify-center">
                             <span className="text-white text-sm font-medium">
-                              {(wallet.user?.name || 'U').split(' ').map(n => n[0]).join('')}
+                              {getUserInitials(wallet.user)}
                             </span>
                           </div>
                           <div>
-                            <p className="text-sm font-medium text-gray-900">{wallet.user?.name || 'Unknown'}</p>
+                            <p className="text-sm font-medium text-gray-900">{formatSellerName(wallet.user) || 'Unknown'}</p>
                             <p className="text-xs text-gray-500">{wallet.user?.email || 'N/A'}</p>
                           </div>
                         </div>

@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useAdminAuthStore } from '@/lib/admin-store';
 import { adminApiClient } from '@/lib/api';
+import { formatSellerName } from '@/lib/name-format';
 import toast from 'react-hot-toast';
 import { Shield, Building2, CheckCircle, XCircle, Clock, Filter, Search, ChevronLeft, ChevronRight, FileText, Download, Loader2, X, AlertTriangle, User, Phone, Mail, IdCard, Eye } from 'lucide-react';
 
@@ -358,7 +359,7 @@ export default function VerificationsPage() {
                     <td className="px-4 py-3 text-sm text-gray-500">{(personalPage - 1) * 15 + idx + 1}</td>
                     <td className="px-4 py-3">
                       <a href={`/admin/users/${v.user.id}`} className="group">
-                        <p className="font-medium text-gray-900 group-hover:text-sky-600">{v.user?.name || 'Unknown'}</p>
+                        <p className="font-medium text-gray-900 group-hover:text-sky-600">{formatSellerName(v.user) || 'Unknown'}</p>
                         <p className="text-sm text-gray-500">{v.user?.email}</p>
                       </a>
                     </td>
@@ -412,7 +413,7 @@ export default function VerificationsPage() {
                               Approve
                             </button>
                             <button
-                              onClick={() => openRejectModal('personal', v.id, v.user?.name || 'Unknown')}
+                              onClick={() => openRejectModal('personal', v.id, formatSellerName(v.user) || 'Unknown')}
                               disabled={actionLoading === v.id}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition-all disabled:opacity-50"
                             >
@@ -696,7 +697,7 @@ export default function VerificationsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-sm text-gray-500">User</p>
-                  <p className="font-medium text-gray-900">{docVerification.user?.name}</p>
+                  <p className="font-medium text-gray-900">{formatSellerName(docVerification.user)}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Email</p>

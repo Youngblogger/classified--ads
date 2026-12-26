@@ -23,6 +23,8 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'first_name',
+        'last_name',
         'review_display_name',
         'email',
         'password',
@@ -320,6 +322,36 @@ class User extends Authenticatable
             ?? $this->attributes['name']
             ?? null;
         return \App\Services\ReviewerNameUtility::normalize($value);
+    }
+
+    public function getFirstNameAttribute(): ?string
+    {
+        return $this->attributes['first_name'] ?? null;
+    }
+
+    public function getLastNameAttribute(): ?string
+    {
+        return $this->attributes['last_name'] ?? null;
+    }
+
+    public function getDisplayNameAttribute(): string
+    {
+        $first = $this->attributes['first_name'] ?? null;
+        $last = $this->attributes['last_name'] ?? null;
+
+        if ($first && $last) {
+            return trim(\App\Services\ReviewerNameUtility::normalize($first . ' ' . $last));
+        }
+
+        if ($first && !$last) {
+            return \App\Services\ReviewerNameUtility::normalize($first);
+        }
+
+        if (!$first && $last) {
+            return \App\Services\ReviewerNameUtility::normalize($last);
+        }
+
+        return $this->review_display_name;
     }
 
     public function businessVerification()

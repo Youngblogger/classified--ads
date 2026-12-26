@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { adminApi } from '@/lib/api';
+import { formatSellerName } from '@/lib/name-format';
 
 
 import { getAdImageUrl } from '@/lib/utils';
@@ -270,7 +271,7 @@ export default function AdsApprovalPage() {
 
   const filteredAds = ads.filter(ad =>
     ad.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    ad.user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    formatSellerName(ad.user).toLowerCase().includes(searchTerm.toLowerCase()) ||
     ad.category.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -503,7 +504,7 @@ export default function AdsApprovalPage() {
                     <div>
                       <h3 className="text-lg font-semibold text-gray-900">{ad.title}</h3>
                       <p className="text-sm text-gray-500 mt-1">
-                        Posted by {ad.user.name} • {formatDate(ad.created_at)}
+                         Posted by {formatSellerName(ad.user)} • {formatDate(ad.created_at)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

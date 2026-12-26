@@ -9,6 +9,7 @@ import ReviewCard from '@/components/reviews/ReviewCard';
 import WriteReviewModal from '@/components/reviews/WriteReviewModal';
 import { Star, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
 import axios from 'axios';
+import { formatSellerName } from '@/lib/name-format';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -60,7 +61,7 @@ export default function AdReviewsPage() {
       const adData = response.data.data || response.data;
       setAdId(adData.id);
       if (adData.user) {
-        setSellerInfo({ id: adData.user.id, name: adData.user.name });
+        setSellerInfo({ id: adData.user.id, name: formatSellerName(adData.user) });
       }
     } catch (error) {
       console.error('Error fetching ad:', error);

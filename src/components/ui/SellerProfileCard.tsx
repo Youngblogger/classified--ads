@@ -10,6 +10,7 @@ import { followApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
 import BusinessVerifiedBadge from '@/components/verification/BusinessVerifiedBadge';
+import { formatSellerName, getUserInitials } from '@/lib/name-format';
 
 interface SellerProfileCardProps {
   seller: {
@@ -254,7 +255,7 @@ export default function SellerProfileCard({
           }
         })();
 
-        toast.success(followed ? `Following ${seller.name}` : `Unfollowed ${seller.name}`);
+        toast.success(followed ? `Following ${formatSellerName(seller)}` : `Unfollowed ${formatSellerName(seller)}`);
       } else {
         setIsFollowing(previousState);
         setFollowersCount(previousCount);
@@ -281,11 +282,11 @@ export default function SellerProfileCard({
       <div className="flex items-start gap-2 sm:gap-3">
         {/* Profile Image */}
         {sellerId ? (
-          <Link href={`/seller/${sellerId}`} className="relative flex-shrink-0" style={{ width: currentSizes.image, height: currentSizes.image }} aria-label={`View ${seller.name || 'seller'}'s profile`}>
+          <Link href={`/seller/${sellerId}`} className="relative flex-shrink-0" style={{ width: currentSizes.image, height: currentSizes.image }} aria-label={`View ${formatSellerName(seller) || 'seller'}'s profile`}>
             {profileImage && !imgError ? (
               <Image
                 src={profileImage}
-                alt={seller.name}
+                alt={formatSellerName(seller)}
                 fill
                 sizes="56px"
                 className="rounded-full object-cover border-2 border-gray-100"
@@ -293,7 +294,7 @@ export default function SellerProfileCard({
               />
             ) : null}
             {(!profileImage || imgError) && (
-              <SellerInitials name={seller.name || 'U'} size={currentSizes.image} />
+              <SellerInitials name={getUserInitials(seller) || 'U'} size={currentSizes.image} />
             )}
           </Link>
         ) : (
@@ -301,7 +302,7 @@ export default function SellerProfileCard({
             {profileImage && !imgError ? (
               <Image
                 src={profileImage}
-                alt={seller.name}
+                alt={formatSellerName(seller)}
                 fill
                 sizes="56px"
                 className="rounded-full object-cover border-2 border-gray-100"
@@ -309,7 +310,7 @@ export default function SellerProfileCard({
               />
             ) : null}
             {(!profileImage || imgError) && (
-              <SellerInitials name={seller.name || 'U'} size={currentSizes.image} />
+              <SellerInitials name={getUserInitials(seller) || 'U'} size={currentSizes.image} />
             )}
           </div>
         )}
@@ -325,14 +326,14 @@ export default function SellerProfileCard({
                   className="font-bold text-dark truncate hover:text-primary-600 hover:underline"
                   style={{ fontSize: currentSizes.name }}
                 >
-                  {seller.name || 'Unknown Seller'}
+                  {formatSellerName(seller) || 'Unknown Seller'}
                 </Link>
               ) : (
                 <span
                   className="font-bold text-dark truncate"
                   style={{ fontSize: currentSizes.name }}
                 >
-                  {seller.name || 'Unknown Seller'}
+                  {formatSellerName(seller) || 'Unknown Seller'}
                 </span>
               )}
               {((seller as any).is_verified_seller || seller.verified) && <VerifiedSellerBadge size={size === 'sm' ? 'sm' : 'md'} />}

@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { MapPin, ImageIcon, Heart } from 'lucide-react';
 import { favoritesApi } from '@/lib/api';
 import { formatPrice, getAdImageUrl } from '@/lib/utils';
+import { formatSellerName } from '@/lib/name-format';
 import { EmptyState } from '@/components/ui/EmptyState';
 import PremiumBadge from '@/components/ui/PremiumBadge';
 import { getBoostCardClasses, getBoostConfig } from '@/lib/boost-config';
@@ -236,7 +237,7 @@ export default function FavoritesPage() {
                   </div>
                   {item.ad.user && (
                     <div className="flex items-center gap-1">
-                      <span>By {item.ad.user.name}</span>
+                      <span>By {formatSellerName(item.ad.user)}</span>
                       {item.ad.user.is_verified_seller && <VerifiedSellerBadge size="sm" />}
                       {item.ad.user.is_verified_business && <BusinessVerifiedBadge size="sm" />}
                     </div>

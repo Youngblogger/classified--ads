@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Zap, Search, Clock, CheckCircle, XCircle, Calendar, Loader2 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
+import { formatSellerName } from '@/lib/name-format';
 import toast from 'react-hot-toast';
 
 interface Boost {
@@ -187,7 +188,7 @@ export default function BoostsPage() {
                       <p className="text-xs text-gray-500">{boost.ad?.category?.name || ''}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="text-sm text-gray-900">{boost.user?.name || `User #${boost.user_id}`}</p>
+                      <p className="text-sm text-gray-900">{formatSellerName(boost.user) || `User #${boost.user_id}`}</p>
                     </td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-1 text-xs font-medium rounded-full capitalize ${getBoostTypeColor(boost.boost_type)}`}>

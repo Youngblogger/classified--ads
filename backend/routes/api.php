@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 use App\Http\Controllers\Api\AdController;
 use App\Http\Controllers\Api\AdImageController;

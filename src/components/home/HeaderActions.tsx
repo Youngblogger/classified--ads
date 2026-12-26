@@ -11,6 +11,7 @@ import {
 import { cn } from '@/lib/utils';
 import { safeSlice } from '@/lib/safe-data';
 import { getFullAvatarUrl } from './headerUtils';
+import { formatSellerName, getUserInitials } from '@/lib/name-format';
 import Tooltip from '@/components/ui/Tooltip';
 
 const NOTIFICATION_ICONS: Record<string, any> = {
@@ -234,7 +235,7 @@ export default function HeaderActions({
                     return avatarUrl ? (
                       <Image 
                         src={avatarUrl} 
-                        alt={user?.name || 'User'} 
+                        alt={user ? formatSellerName(user) : 'User'} 
                         fill
                         sizes="36px"
                         className="object-cover"
@@ -246,12 +247,12 @@ export default function HeaderActions({
                       />
                     ) : (
                       <span className="text-white font-semibold text-sm tracking-tight">
-                        {user?.name?.split(' ').map((n: string) => n.charAt(0)).join('').slice(0, 2).toUpperCase() || 'U'}
+                        {user ? getUserInitials(user) : 'U'}
                       </span>
                     );
                   })()}
                 </div>
-                <span className="hidden md:inline text-sm font-medium text-white/95 max-w-[130px] truncate">{user?.name?.slice(0, 6)}</span>
+                <span className="hidden md:inline text-sm font-medium text-white/95 max-w-[130px] truncate">{user ? formatSellerName(user) : ''}</span>
                 <ChevronDown className="hidden md:block w-3.5 h-3.5 text-white/75" />
                 </button>
               </Tooltip>

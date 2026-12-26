@@ -48,7 +48,7 @@ class ReviewerNameUtility
         }
 
         // Length checks
-        if (mb_strlen($name) < 2 || mb_strlen($name) > 30) {
+        if (mb_strlen($name) < 2) {
             return 'Anonymous User';
         }
 
@@ -83,5 +83,75 @@ class ReviewerNameUtility
         }
 
         return false;
+    }
+
+    /**
+     * Format a display name with proper capitalization.
+     * Preserves hyphens and apostrophes within names (e.g., O'Connor, Mary-Jane).
+     * Handles concatenated names by attempting to split at common boundaries.
+     */
+    public static function formatDisplayName(?string $name): string
+    {
+        if ($name === null || $name === '') {
+            return '';
+        }
+
+        // Clean using existing normalize logic
+        $name = strip_tags($name);
+        $name = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $name);
+        $name = preg_replace('/[\x{80}-\x{9F}\x{AD}\x{200B}-\x{200F}\x{2028}-\x{202F}\x{FEFF}]/u', '', $name);
+        $name = trim($name);
+        $name = preg_replace('/\s+/', ' ', $name);
+
+        if ($name === '' || $name === ' ') {
+            return '';
+        }
+
+        if (self::isPlaceholderName($name)) {
+            return '';
+        }
+
+        if (self::isUuidLike($name)) {
+            return '';
+        }
+
+        // Split into words on spaces
+        $words = explode(' ', $name);
+        $formattedWords = [];
+
+        foreach ($words as $word) {
+            if ($word === '') continue;
+            $formattedWords[] = self::capitalizeWord($word);
+        }
+
+        return implode(' ', $formattedWords);
+    }
+
+    /**
+     * Capitalize a single word, preserving internal hyphens and apostrophes.
+     * e.g. "o'connor" → "O'Connor", "mary-jane" → "Mary-Jane", "UTHMAN" → "Uthman"
+     */
+    private static function capitalizeWord(string $word): string
+    {
+        $result = '';
+        $newWord = true;
+        $len = mb_strlen($word);
+
+        for ($i = 0; $i < $len; $i++) {
+            $char = mb_substr($word, $i, 1);
+
+            if ($newWord && preg_match('/[a-zA-Z]/u', $char)) {
+                $result .= mb_strtoupper($char);
+                $newWord = false;
+            } elseif (in_array($char, ["'", '-'], true)) {
+                $result .= $char;
+                $newWord = true;
+            } else {
+                $result .= mb_strtolower($char);
+                $newWord = false;
+            }
+        }
+
+        return $result;
     }
 }

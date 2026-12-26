@@ -174,14 +174,12 @@ class AdController extends Controller
                 return response()->json(['error' => 'Ad not found'], 404);
             }
 
-            $ad->increment('views');
+$userId = $request->user()?->id;
+              if ($userId) {
+                  app(RecentlyViewedService::class)->trackView($userId, $ad->id);
+              }
 
-            $userId = $request->user()?->id;
-            if ($userId) {
-                app(RecentlyViewedService::class)->trackView($userId, $ad->id);
-            }
-
-            $response = new AdDetailResource($ad);
+              $response = new AdDetailResource($ad);
 
             $responseData = $response->toArray($request);
             CacheService::put($cacheKey, $responseData, 60);

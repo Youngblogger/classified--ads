@@ -22,6 +22,7 @@ import {
   X
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
+import { formatSellerName } from '@/lib/name-format';
 import toast from 'react-hot-toast';
 
 interface Review {
@@ -392,7 +393,7 @@ export default function ReviewsManagementPage() {
                         )}
                       </div>
                       <div>
-                        <p className="font-medium text-gray-900">{review.user?.name || 'Anonymous'}</p>
+                        <p className="font-medium text-gray-900">{formatSellerName(review.user) || 'Anonymous'}</p>
                         <p className="text-sm text-gray-500">
                           {formatDate(review.created_at)}
                         </p>
@@ -539,7 +540,7 @@ export default function ReviewsManagementPage() {
                   )}
                 </div>
                 <div>
-                  <p className="font-semibold text-gray-900">{selectedReview.user?.name || 'Anonymous'}</p>
+                  <p className="font-semibold text-gray-900">{formatSellerName(selectedReview.user) || 'Anonymous'}</p>
                   <p className="text-sm text-gray-500">{selectedReview.user?.email}</p>
                   <p className="text-sm text-gray-400 mt-1">{formatDate(selectedReview.created_at)}</p>
                 </div>
@@ -641,7 +642,7 @@ export default function ReviewsManagementPage() {
               )}
 
               <div className="bg-gray-50 p-4 rounded-lg">
-                <p className="text-sm text-gray-500">Review by: <span className="font-medium text-gray-900">{selectedReview.user?.name}</span></p>
+                <p className="text-sm text-gray-500">Review by: <span className="font-medium text-gray-900">{formatSellerName(selectedReview.user)}</span></p>
                 <p className="text-sm text-gray-500 mt-1">Rating: {renderStars(selectedReview.rating)}</p>
                 <p className="text-sm text-gray-500 mt-1 line-clamp-2">&quot;{selectedReview.comment}&quot;</p>
               </div>

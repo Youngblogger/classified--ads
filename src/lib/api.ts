@@ -71,9 +71,19 @@ export const authApi = {
     );
   },
 
-  registerLaravel: async (name: string, email: string, password: string, phone?: string, referralCode?: string) => {
+  registerLaravel: async (
+    name: string,
+    email: string,
+    password: string,
+    phone?: string,
+    referralCode?: string,
+    firstName?: string,
+    lastName?: string,
+  ) => {
     const response = await http.post<any>('/auth/register-otp', {
       name,
+      first_name: firstName,
+      last_name: lastName,
       email,
       password,
       password_confirmation: password,
@@ -102,9 +112,16 @@ export const authApi = {
     );
   },
 
-  register: async (name: string, email: string, password: string, phone?: string) => {
+  register: async (
+    name: string,
+    email: string,
+    password: string,
+    phone?: string,
+    firstName?: string,
+    lastName?: string,
+  ) => {
     // Laravel-only registration (Phase 1). Uses OTP verification flow.
-    return authApi.registerLaravel(name, email, password, phone);
+    return authApi.registerLaravel(name, email, password, phone, undefined, firstName, lastName);
   },
   logout: async () => {
     if (typeof window !== 'undefined') {
@@ -135,7 +152,14 @@ export const authApi = {
     return sbError({ message: 'Not authenticated', status: response.status });
   },
 
-  updateProfile: async (data: { name?: string; phone?: string; location?: string; avatar?: File }) => {
+  updateProfile: async (data: {
+    name?: string;
+    first_name?: string;
+    last_name?: string;
+    phone?: string;
+    location?: string;
+    avatar?: File;
+  }) => {
     if (data.avatar) {
       const form = new FormData();
       form.append('avatar', data.avatar);
@@ -146,6 +170,8 @@ export const authApi = {
     }
     const payload: any = {};
     if (data.name) payload.name = data.name;
+    if (data.first_name !== undefined) payload.first_name = data.first_name;
+    if (data.last_name !== undefined) payload.last_name = data.last_name;
     if (data.phone) payload.phone = data.phone;
     if (data.location) payload.location = data.location;
     if (Object.keys(payload).length === 0) {
@@ -383,7 +409,13 @@ export const adsApi = {
     if (res?.status < 200 || res?.status >= 300) {
       return sbError({ message: res?.data?.error || 'Failed to record view', status: res?.status });
     }
-    return sbResponse({ data: { message: 'View counted' } });
+    return sbResponse({
+      data: {
+        message: (res?.data as any)?.message || 'View counted',
+        views: (res?.data as any)?.views,
+        counted: (res?.data as any)?.counted,
+      },
+    });
   },
 
   getMyAds: async (params?: Record<string, any>) => {

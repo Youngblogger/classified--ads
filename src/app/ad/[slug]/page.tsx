@@ -23,6 +23,7 @@ import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
 import BusinessVerifiedBadge from '@/components/verification/BusinessVerifiedBadge';
 import toast from 'react-hot-toast';
 import { formatPrice, getAdGalleryUrls, getAdImageUrl, FALLBACK_IMAGE } from '@/lib/utils';
+import { formatSellerName } from '@/lib/name-format';
 import { adsApi } from '@/lib/api';
 import { subscribeWatermark } from '@/lib/image';
 import { normalizeAd } from '@/lib/normalize-ad';
@@ -227,9 +228,19 @@ export default function AdDetailPage() {
     if (viewRecordedRef.current === key) return;
     viewRecordedRef.current = key;
 
-    // Optimistic increment for immediate UI feedback; backend is source of truth on next fetch.
-    setAd((prev) => (prev && String(prev.id) === key ? { ...prev, views: (Number(prev.views) || 0) + 1 } : prev));
-    adsApi.incrementViews(ad.id).catch(() => {});
+    // Record a real view when an ad detail page is opened. The backend is the
+    // source of truth and applies 24-hour deduplication per visitor/ad.
+    void (async () => {
+      try {
+        const result = await adsApi.incrementViews(ad.id);
+        const views = (result as any)?.data?.data?.views;
+        if (typeof views === 'number') {
+          setAd((prev) => (prev && String(prev.id) === key ? { ...prev, views } : prev));
+        }
+      } catch {
+        // View counting is non-blocking.
+      }
+    })();
   }, [ad?.id]);
 
   useEffect(() => {
@@ -832,7 +843,7 @@ export default function AdDetailPage() {
           adId={Number(ad.id)}
           adTitle={ad.title}
           sellerId={ad.user?.id ?? ad.user_id ?? 0}
-          sellerName={ad.user.name || ad.sellerName || 'Seller'}
+          sellerName={formatSellerName(ad.user) || ad.sellerName || 'Seller'}
           sellerVerified={ad.user.verified || false}
           isVerifiedSeller={ad.user.is_verified_seller || false}
           sellerRating={ad.user.rating_avg ?? undefined}
