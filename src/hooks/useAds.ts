@@ -485,7 +485,7 @@ export function useAdDetail(slug: string) {
     fetchFromLaravel,
     {
       revalidateOnFocus: false,
-      dedupingInterval: 60000,
+      dedupingInterval: 15000,
       refreshInterval: 120000,
       keepPreviousData: true,
       errorRetryCount: 0,
