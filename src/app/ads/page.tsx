@@ -109,7 +109,7 @@ function AdsPageContent() {
   }, [selectedLocation, locationSlug, lgaParam]);
   
   // Fetch taxonomy through the same-origin backend proxy
-  const { categories } = useCategories();
+  const { categories, mutate: catMutate, isError: catError } = useCategories();
   const { locations } = useLocations();
 
   // Build flat lookup for categories (id -> cat) and parent lookup (id -> parent_id)

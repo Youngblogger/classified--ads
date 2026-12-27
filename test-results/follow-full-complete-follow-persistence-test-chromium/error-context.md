@@ -12,14 +12,9 @@
 # Error details
 
 ```
-TimeoutError: apiRequestContext.post: Timeout 15000ms exceeded.
+TimeoutError: page.goto: Timeout 30000ms exceeded.
 Call log:
-  - → POST http://127.0.0.1:8000/api/auth/register-otp
-    - user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36
-    - accept: */*
-    - accept-encoding: gzip,deflate,br
-    - content-type: application/json
-    - content-length: 159
+  - navigating to "http://localhost:3000/seller/6", waiting until "load"
 
 ```
 
@@ -32,8 +27,7 @@ Call log:
   4   | const SELLER_URL = `/seller/${SELLER_ID}`;
   5   | 
   6   | async function registerAndLoginViaAPI(page: any, email: string) {
-> 7   |   const regRes = await page.request.post('http://127.0.0.1:8000/api/auth/register-otp', {
-      |                                     ^ TimeoutError: apiRequestContext.post: Timeout 15000ms exceeded.
+  7   |   const regRes = await page.request.post('http://127.0.0.1:8000/api/auth/register-otp', {
   8   |     data: {
   9   |       first_name: 'Follower',
   10  |       last_name: 'Test',
@@ -69,7 +63,8 @@ Call log:
   40  |     );
   41  |   }, { t: token, u: user });
   42  | 
-  43  |   await page.goto(SELLER_URL);
+> 43  |   await page.goto(SELLER_URL);
+      |              ^ TimeoutError: page.goto: Timeout 30000ms exceeded.
   44  |   return { token, user };
   45  | }
   46  | 
@@ -134,4 +129,40 @@ Call log:
   105 |   await page.reload();
   106 |   await expect(followingBtn).toBeVisible({ timeout: 90000 });
   107 |   console.log('Button still shows Following after refresh');
+  108 | 
+  109 |   const stats3 = await getStats(page, token);
+  110 |   expect(stats3.is_following).toBe(true);
+  111 |   expect(stats3.followers_count).toBe(stats2.followers_count);
+  112 |   await expectCount(page, stats3.followers_count);
+  113 |   console.log(`Count after refresh: ${stats3.followers_count}`);
+  114 | 
+  115 |   console.log('Unfollowing...');
+  116 |   await followingBtn.click();
+  117 |   await expect(followBtn).toBeVisible({ timeout: 20000 });
+  118 |   console.log('Button changed back to Follow');
+  119 | 
+  120 |   const stats4 = await getStats(page, token);
+  121 |   expect(stats4.is_following).toBe(false);
+  122 |   expect(stats4.followers_count).toBe(stats3.followers_count - 1);
+  123 |   await expectCount(page, stats4.followers_count);
+  124 |   console.log(`Count after unfollow: ${stats4.followers_count}`);
+  125 | 
+  126 |   console.log('Refreshing again...');
+  127 |   await page.reload();
+  128 |   await expect(followBtn).toBeVisible({ timeout: 90000 });
+  129 |   console.log('Button shows Follow after second refresh');
+  130 | 
+  131 |   const stats5 = await getStats(page, token);
+  132 |   expect(stats5.is_following).toBe(false);
+  133 |   expect(stats5.followers_count).toBe(stats4.followers_count);
+  134 |   await expectCount(page, stats5.followers_count);
+  135 |   console.log(`Count after second refresh: ${stats5.followers_count}`);
+  136 | 
+  137 |   console.log('ALL CHECKS PASSED!', {
+  138 |     initialCount,
+  139 |     followedTo: stats2.followers_count,
+  140 |     afterRefresh: stats3.followers_count,
+  141 |     unfollowedTo: stats4.followers_count,
+  142 |     final: stats5.followers_count,
+  143 |   });
 ```

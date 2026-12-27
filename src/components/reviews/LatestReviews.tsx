@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import ReviewCard from './ReviewCard';
 import WriteAdReviewModal from './WriteAdReviewModal';
@@ -35,40 +35,33 @@ interface LatestReviewsProps {
 export default function LatestReviews({ adId, adSlug, sellerId, refreshKey = 0 }: LatestReviewsProps) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showWriteReview, setShowWriteReview] = useState(false);
   const { isAuthenticated, user } = useAuthStore();
   const { toggleLoginModal } = useUIStore();
 
   const isAdOwner = user && sellerId && sellerId > 0 && user.id === sellerId;
 
-  useEffect(() => {
-    const fetchReviews = async () => {
-      try {
-        const response = await axios.get(`${API_URL}/ads/${adId}/reviews/latest`, {
-          params: { limit: 3 }
-        });
-        setReviews(response.data?.data || response.data || []);
-      } catch (error) {
-        console.error('Error fetching latest reviews:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const fetchReviews = useCallback(async () => {
+    setError(null);
+    try {
+      const response = await axios.get(`${API_URL}/ads/${adId}/reviews/latest`, {
+        params: { limit: 3 }
+      });
+      setReviews(response.data?.data || response.data || []);
+    } catch (err: any) {
+      console.error('Error fetching latest reviews:', err);
+      setError(err?.message || 'Failed to load reviews');
+    } finally {
+      setLoading(false);
+    }
+  }, [adId]);
 
+  useEffect(() => {
     fetchReviews();
-  }, [adId, refreshKey]);
+  }, [adId, refreshKey, fetchReviews]);
 
   const handleReport = () => {
-    const fetchReviews = async () => {
-      try {
-        const response = await axios.get(`${API_URL}/ads/${adId}/reviews/latest`, {
-          params: { limit: 3 }
-        });
-        setReviews(response.data?.data || response.data || []);
-      } catch (error) {
-        console.error('Error fetching latest reviews:', error);
-      }
-    };
     fetchReviews();
   };
 
@@ -112,7 +105,21 @@ export default function LatestReviews({ adId, adSlug, sellerId, refreshKey = 0 }
         )}
       </div>
       
-      {reviews.length === 0 ? (
+      {error ? (
+        <div className="text-center py-4">
+          <p className="text-red-500 text-sm">{error}</p>
+          <button
+            onClick={() => {
+              setLoading(true);
+              setError(null);
+              handleReport();
+            }}
+            className="text-primary-600 text-sm hover:text-primary-700 font-medium"
+          >
+            Retry
+          </button>
+        </div>
+      ) : reviews.length === 0 ? (
         <div className="text-center py-4">
           <p className="text-gray-500 text-sm">No reviews yet</p>
         </div>

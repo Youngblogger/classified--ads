@@ -52,7 +52,7 @@ function handleImgError(e: React.SyntheticEvent<HTMLImageElement>) {
 
 export default function HomePage() {
   const { isAuthenticated, user } = useAuthStore();
-  const { categories: supabaseCategories, isLoading: catLoading } = useCategories();
+  const { categories: supabaseCategories, isLoading: catLoading, isError: catError, mutate: catMutate } = useCategories();
   useRealtimeHomepage();
   const ITEMS_PER_PAGE = 24;
 
@@ -137,7 +137,17 @@ export default function HomePage() {
 
             {/* Desktop Category Grid */}
             <div className="mb-6">
-              {catLoading ? (
+              {catError ? (
+                <div className="text-center py-4 text-sm text-red-600">
+                  Failed to load categories.{' '}
+                  <button
+                    onClick={async () => { await catMutate(); }}
+                    className="text-primary-600 hover:text-primary-700 font-medium"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : catLoading ? (
                 <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
                   {Array.from({ length: 12 }).map((_, i) => (
                       <div key={i} className="block text-center bg-white rounded-lg p-1 border border-gray-100 animate-pulse">
@@ -202,7 +212,17 @@ export default function HomePage() {
 
             {/* Mobile Category Grid */}
             <div className="mb-2">
-              {catLoading ? (
+              {catError ? (
+                <div className="text-center py-2 text-sm text-red-600">
+                  Failed to load categories.{' '}
+                  <button
+                    onClick={async () => { await catMutate(); }}
+                    className="text-primary-600 hover:text-primary-700 font-medium"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : catLoading ? (
                 <div className="grid grid-cols-4 gap-2">
                   {Array.from({ length: 12 }).map((_, i) => (
                     <div key={i} className="flex flex-col items-center gap-1 bg-white rounded-lg py-2 px-1.5 border border-gray-100 animate-pulse">

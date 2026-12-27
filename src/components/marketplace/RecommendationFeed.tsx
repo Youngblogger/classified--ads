@@ -88,10 +88,20 @@ function RecommendCard({ item }: { item: any }) {
 }
 
 export default function RecommendationFeed() {
-  const { recommendations, isLoading } = useRecommendations(10);
+  const { recommendations, isLoading, isError, error, mutate } = useRecommendations(10);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const rafRef = useRef<number | null>(null);
+
+  const handleRetry = useCallback(async () => {
+    setRetrying(true);
+    try {
+      await mutate();
+    } finally {
+      setRetrying(false);
+    }
+  }, [mutate]);
 
   const items = recommendations && recommendations.length > 0 ? [...recommendations, ...recommendations] : [];
 
@@ -117,7 +127,7 @@ export default function RecommendationFeed() {
     el.scrollBy({ left: dir * 220, behavior: 'smooth' });
   };
 
-  if (!isLoading && (!recommendations || recommendations.length === 0)) {
+  if (!isLoading && !isError && (!recommendations || recommendations.length === 0)) {
     return null;
   }
 
@@ -141,6 +151,19 @@ export default function RecommendationFeed() {
           <ChevronRight className="w-3 h-3" />
         </Link>
       </div>
+
+      {isError && (
+        <div className="px-1 py-4 text-center border border-red-100 bg-red-50 rounded-lg">
+          <p className="text-sm text-red-700 mb-2">Unable to load recommendations.</p>
+          <button
+            onClick={handleRetry}
+            disabled={retrying}
+            className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-100 rounded border border-red-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {retrying ? 'Retrying...' : 'Retry'}
+          </button>
+        </div>
+      )}
 
       <div className="relative">
         <button

@@ -12,14 +12,9 @@
 # Error details
 
 ```
-TimeoutError: apiRequestContext.post: Timeout 15000ms exceeded.
+TimeoutError: page.goto: Timeout 30000ms exceeded.
 Call log:
-  - → POST http://127.0.0.1:8000/api/auth/register-otp
-    - user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36
-    - accept: */*
-    - accept-encoding: gzip,deflate,br
-    - content-type: application/json
-    - content-length: 164
+  - navigating to "http://localhost:3000/seller/6", waiting until "load"
 
 ```
 
@@ -47,8 +42,7 @@ Call log:
   19  | }
   20  | 
   21  | async function registerAndLoginViaAPI(page: any, email: string, password = 'TestPass123!') {
-> 22  |   const regRes = await page.request.post(`${API}/auth/register-otp`, {
-      |                                     ^ TimeoutError: apiRequestContext.post: Timeout 15000ms exceeded.
+  22  |   const regRes = await page.request.post(`${API}/auth/register-otp`, {
   23  |     data: {
   24  |       first_name: 'Follower',
   25  |       last_name: 'Test',
@@ -70,7 +64,8 @@ Call log:
   41  | }
   42  | 
   43  | async function goToSeller(page: any) {
-  44  |   await page.goto(SELLER_URL);
+> 44  |   await page.goto(SELLER_URL);
+      |              ^ TimeoutError: page.goto: Timeout 30000ms exceeded.
   45  |   const followBtn = page.getByRole('button', { name: /^Follow$/ }).first();
   46  |   const followingBtn = page.getByRole('button', { name: /^Following$/ }).first();
   47  |   await expect(followBtn.or(followingBtn)).toBeVisible({ timeout: 120000 });
@@ -149,4 +144,26 @@ Call log:
   120 |     expect(stats4.is_following).toBe(false);
   121 |     expect(stats4.followers_count).toBe(stats3.followers_count - 1);
   122 |     await expectCount(page, stats4.followers_count);
+  123 |     console.log(`Count after unfollow: ${stats4.followers_count}`);
+  124 | 
+  125 |     await page.reload();
+  126 |     await expect(followBtn).toBeVisible({ timeout: 120000 });
+  127 |     console.log('Button shows Follow after second refresh');
+  128 | 
+  129 |     const stats5 = await getStats(page, token);
+  130 |     expect(stats5.is_following).toBe(false);
+  131 |     expect(stats5.followers_count).toBe(stats4.followers_count);
+  132 |     await expectCount(page, stats5.followers_count);
+  133 |     console.log(`Count after second refresh: ${stats5.followers_count}`);
+  134 | 
+  135 |     console.log('PERSISTENCE CHECKS PASSED!');
+  136 |   });
+  137 | 
+  138 |   test('another logged-in account sees independent follow state', async ({ page }) => {
+  139 |     test.setTimeout(300000);
+  140 |     const email1 = `e2e.follow.acc1.${Date.now()}@example.com`;
+  141 |     const email2 = `e2e.follow.acc2.${Date.now()}@example.com`;
+  142 | 
+  143 |     const acc1 = await registerAndLoginViaAPI(page, email1);
+  144 |     await goToSeller(page);
 ```

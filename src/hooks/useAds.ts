@@ -184,6 +184,7 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     const [catsRes] = await Promise.all([
       http.get('/categories'),
     ]);
+    throwIfHttpError(catsRes, endpoint);
     const cats = (catsRes?.data?.data || []);
     return { data: cats, meta: null };
   }
@@ -192,16 +193,19 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     const [locRes] = await Promise.all([
       http.get('/locations'),
     ]);
+    throwIfHttpError(locRes, endpoint);
     return { data: (locRes?.data?.data || []) };
   }
 
   if (endpoint.startsWith('ads/featured')) {
     const res = await http.get('/ads/featured');
+    throwIfHttpError(res, endpoint);
     return { data: normalizeAds(res?.data?.data || []), meta: null };
   }
 
   if (endpoint.startsWith('search/trending')) {
     const res = await http.get('/ads', { params: { limit: 20, order_by: 'views' } });
+    throwIfHttpError(res, endpoint);
     return { data: normalizeAds(res?.data?.data || []), meta: null };
   }
 
@@ -212,6 +216,10 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
       http.get('/ads', { params: { limit: 20, is_boosted: 1 } }),
       http.get('/categories'),
     ]);
+    throwIfHttpError(featuredRes, endpoint);
+    throwIfHttpError(recentRes, endpoint);
+    throwIfHttpError(boostedRes, endpoint);
+    throwIfHttpError(catsRes, endpoint);
     let featured = normalizeAds(featuredRes?.data?.data || []);
     let recent = normalizeAds(recentRes?.data?.data || []);
     let boosted = normalizeAds((boostedRes?.data?.data || []).filter((a: any) => a.is_boosted));
@@ -231,6 +239,7 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
 
   if (endpoint.startsWith('boosted_ads_listing')) {
     const res = await http.get('/ads', { params: { limit: 50 } });
+    throwIfHttpError(res, endpoint);
     return normalizeAds((res?.data?.data || []).filter((a: any) => a.is_boosted));
   }
 
@@ -349,10 +358,18 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
   if (endpoint.startsWith('search/suggestions?')) {
     const q = new URLSearchParams(endpoint.replace('search/suggestions?', '')).get('q') || '';
     const res = await http.get('/search/suggestions', { params: { q } as any });
+    throwIfHttpError(res, endpoint);
     return res?.data || { categories: [], ads: [] };
   }
 
   return { data: [], meta: null };
+}
+
+function isPermanentError(error: any): boolean {
+  if (!error) return false;
+  const status = error?.status;
+  // Never retry 404 (not found) or authentication/authorization errors.
+  return status === 404 || status === 401 || status === 403;
 }
 
 export function useAdsList(params: Record<string, any> = {}) {
@@ -367,6 +384,7 @@ export function useAdsList(params: Record<string, any> = {}) {
       dedupingInterval: 30000,
       refreshInterval: 60000,
       errorRetryCount: 2,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -396,6 +414,7 @@ export function useInfiniteAds(params: Record<string, any> = {}, pageSize: numbe
       revalidateFirstPage: true,
       refreshInterval: 30000,
       errorRetryCount: 2,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -439,6 +458,7 @@ export function useDiscoveryFeed(params: Record<string, any> = {}, pageSize: num
       dedupingInterval: 30000,
       revalidateFirstPage: false,
       errorRetryCount: 2,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -480,7 +500,8 @@ export function useAdDetail(slug: string) {
       dedupingInterval: 15000,
       refreshInterval: 120000,
       keepPreviousData: true,
-      errorRetryCount: 0,
+      errorRetryCount: 2,
+      shouldRetryOnError: (error) => !isPermanentError(error),
       onLoadingSlow: (key) => { if (process.env.NODE_ENV === 'development') console.log('[ILIST-AD-DEBUG] loading slow', key); },
     }
   );
@@ -506,6 +527,7 @@ export function useHomepage() {
       dedupingInterval: 60000,
       refreshInterval: 120000,
       errorRetryCount: 2,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -516,7 +538,7 @@ export function useCategories() {
   const globalCategories = useGlobalStore((s) => s.categories);
   const setGlobalCategories = useGlobalStore((s) => s.setCategories);
 
-  const { data, error, isLoading } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     'categories_data',
     fetchFromLaravel,
     {
@@ -524,6 +546,7 @@ export function useCategories() {
       dedupingInterval: 86400000,
       revalidateIfStale: false,
       errorRetryCount: 2,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -537,7 +560,7 @@ export function useCategories() {
 
   const categories = live.length > 0 ? live : globalCategories;
 
-  return { categories, isLoading: isLoading && categories.length === 0, isError: !!error };
+  return { categories, isLoading: isLoading && !error && categories.length === 0, isError: !!error, mutate };
 }
 
 export function useLocations() {
@@ -548,6 +571,7 @@ export function useLocations() {
       revalidateOnFocus: false,
       dedupingInterval: 300000,
       errorRetryCount: 2,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -563,6 +587,7 @@ export function useTrendingAds() {
       dedupingInterval: 120000,
       refreshInterval: 300000,
       errorRetryCount: 2,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -578,6 +603,7 @@ export function useBoostedAds() {
       dedupingInterval: 30000,
       refreshInterval: 60000,
       errorRetryCount: 2,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -594,6 +620,7 @@ export function useSearch(query: string, params: Record<string, any> = {}) {
       revalidateOnFocus: false,
       dedupingInterval: 30000,
       errorRetryCount: 1,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -618,6 +645,7 @@ export function useSearchSuggestions(query: string) {
       revalidateOnFocus: false,
       dedupingInterval: 15000,
       errorRetryCount: 1,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -647,6 +675,7 @@ export function useSearchInfinite(params: Record<string, any> = {}, pageSize: nu
       dedupingInterval: 30000,
       revalidateFirstPage: false,
       errorRetryCount: 2,
+      shouldRetryOnError: (error) => !isPermanentError(error),
     }
   );
 
@@ -670,26 +699,26 @@ export function useSearchInfinite(params: Record<string, any> = {}, pageSize: nu
 }
 
 export function useSimilarAds(adId: string | number | null, limit: number = 8) {
-  const { data, error, isLoading } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     adId ? `ads/similar?ad_id=${adId}&limit=${limit}` : null,
     fetchFromLaravel,
-    { revalidateOnFocus: false, dedupingInterval: 120000, keepPreviousData: true, errorRetryCount: 2 }
+    { revalidateOnFocus: false, dedupingInterval: 120000, keepPreviousData: true, errorRetryCount: 2, shouldRetryOnError: (error) => !isPermanentError(error) }
   );
 
-  return { similarAds: data?.data || [], isLoading, isError: !!error };
+  return { similarAds: data?.data || [], isLoading, isError: !!error, error, mutate };
 }
 
 export function useRecommendations(limit: number = 10) {
-  const { data: homepageData, error: hpError, isLoading: hpLoading } = useSWR(
+  const { data: homepageData, error: hpError, isLoading: hpLoading, mutate: hpMutate } = useSWR(
     'homepage_data',
     fetchFromLaravel,
-    { revalidateOnFocus: false, dedupingInterval: 60000, keepPreviousData: true, errorRetryCount: 2 }
+    { revalidateOnFocus: false, dedupingInterval: 60000, keepPreviousData: true, errorRetryCount: 2, shouldRetryOnError: (error) => !isPermanentError(error) }
   );
 
-  const { data: trendingData, error: trError, isLoading: trLoading } = useSWR(
+  const { data: trendingData, error: trError, isLoading: trLoading, mutate: trMutate } = useSWR(
     'search/trending',
     fetchFromLaravel,
-    { revalidateOnFocus: false, dedupingInterval: 120000, keepPreviousData: true, errorRetryCount: 2 }
+    { revalidateOnFocus: false, dedupingInterval: 120000, keepPreviousData: true, errorRetryCount: 2, shouldRetryOnError: (error) => !isPermanentError(error) }
   );
 
   const recommendations = useMemo(() => {
@@ -717,6 +746,8 @@ export function useRecommendations(limit: number = 10) {
 
   const isLoading = hpLoading || trLoading;
   const isError = !!hpError || !!trError;
+  const error = hpError || trError;
+  const mutate = () => Promise.all([hpMutate(), trMutate()]);
 
-  return { recommendations, isLoading, isError };
+  return { recommendations, isLoading, isError, error, mutate };
 }
