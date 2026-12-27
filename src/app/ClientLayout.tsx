@@ -31,7 +31,7 @@ function ClientLayoutInner({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     patchFedCmWidgetMode();
     logWatermarkDiagnostic();
-    fetch('/api/admin/watermark').then(r => r.ok ? r.json() : null).then(j => {
+    fetch('/api-backend/admin/watermark').then(r => r.ok ? r.json() : null).then(j => {
       if (j?.data) {
         console.log('[Watermark] Settings loaded from API:', JSON.stringify({ enabled: j.data.enabled, type: j.data.type, hasLogo: !!j.data.logo_url }));
         setWatermarkSettings(j.data);

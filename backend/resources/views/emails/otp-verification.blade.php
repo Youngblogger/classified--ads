@@ -90,21 +90,21 @@
             <p class="greeting">Hi {{ $user->name }},</p>
             
             <p style="color: #666; font-size: 15px;">
-                Welcome to iList! Please use the verification code below to verify your account:
+                Welcome to iList! Enter this <strong>6-digit verification code</strong> on the verification screen to activate your account:
             </p>
             
             <div class="otp-code">{{ $otp }}</div>
             
             <p class="info">
-                This code will expire in <strong>5 minutes</strong>.<br>
-                Enter this code to activate your iList account.
+                This code expires in <strong>5 minutes</strong>.<br>
+                Request a new code if it expires or if you did not receive this email.
             </p>
             
             <div class="warning">
-                <strong>🔒 Security Warning:</strong><br>
+                <strong>🔒 Security Notice:</strong><br>
                 • Never share this code with anyone<br>
-                • iList team will never ask for this code<br>
-                • If you didn't request this, please ignore this email
+                • The iList team will never ask you for this code<br>
+                • If you didn&apos;t request this code, you can safely ignore this email
             </div>
         </div>
         

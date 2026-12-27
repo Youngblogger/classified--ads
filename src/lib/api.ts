@@ -80,7 +80,7 @@ export const authApi = {
     firstName?: string,
     lastName?: string,
   ) => {
-    const response = await http.post<any>('/auth/register-otp', {
+    const response = await http.post<any>('/auth/register', {
       name,
       first_name: firstName,
       last_name: lastName,
@@ -97,10 +97,9 @@ export const authApi = {
           requires_verification: true,
           email: data.email || email,
           user_id: data.user_id,
-          expires_at: data.expires_at,
           message: data.message,
         },
-        message: data.message || 'Verification code sent',
+        message: data.message || 'Account created. Please verify your email.',
       });
     }
     throw new Error(
@@ -108,6 +107,8 @@ export const authApi = {
       || data?.errors?.email?.[0]
       || data?.errors?.password?.[0]
       || data?.errors?.name?.[0]
+      || data?.errors?.first_name?.[0]
+      || data?.errors?.last_name?.[0]
       || 'Registration failed'
     );
   },
@@ -120,7 +121,7 @@ export const authApi = {
     firstName?: string,
     lastName?: string,
   ) => {
-    // Laravel-only registration (Phase 1). Uses OTP verification flow.
+    // Laravel registration with 6-digit OTP email verification.
     return authApi.registerLaravel(name, email, password, phone, undefined, firstName, lastName);
   },
   logout: async () => {
@@ -1507,40 +1508,6 @@ export const storeApi = {
 };
 
 
-
-// ==============================
-//  EMAIL VERIFICATION API
-// ==============================
-export const emailVerificationApi = {
-  send: async (email: string) => {
-    const res = await http.post('/email-verification/send', { email });
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to send verification email', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Email sent' } });
-  },
-  verify: async (token: string) => {
-    const res = await http.post('/email-verification/verify', { token });
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to verify email', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Verified' } });
-  },
-  resend: async () => {
-    const res = await http.post('/email-verification/resend');
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to resend verification email', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Resent' } });
-  },
-  status: async () => {
-    const res = await http.get('/email-verification/status');
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to load email verification status', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { verified: false } });
-  },
-};
 
 // ==============================
 //  ADMIN VERIFICATION API

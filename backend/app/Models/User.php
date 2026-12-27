@@ -184,9 +184,27 @@ class User extends Authenticatable
         return $this->hasOne(\App\Models\EmailVerification::class);
     }
 
+    /**
+     * Legacy accounts were marked verified with `verified = true` only, while newer
+     * accounts (OTP and Google) also set `email_verified_at`. Treat either as verified
+     * so existing accounts are never forced to verify again.
+     */
+    public function isVerifiedAccount(): bool
+    {
+        return $this->role === 'admin'
+            || (bool) $this->verified
+            || !empty($this->email_verified_at)
+            || (bool) ($this->emailVerification && $this->emailVerification->is_verified);
+    }
+
     public function isEmailVerified(): bool
     {
-        return $this->emailVerification && $this->emailVerification->is_verified;
+        return $this->isVerifiedAccount();
+    }
+
+    public function hasVerifiedEmail(): bool
+    {
+        return $this->isVerifiedAccount();
     }
 
     public function getAvatarUrlAttribute()

@@ -3,8 +3,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Eye, EyeOff, Mail, Lock, User, CheckCircle, ArrowLeft, AlertCircle } from 'lucide-react';
-import { useAuthStore, useUIStore } from '@/lib/store';
+import { Eye, EyeOff, Mail, Lock, User, AlertCircle } from 'lucide-react';
+import { useUIStore } from '@/lib/store';
 import toast from 'react-hot-toast';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
@@ -14,11 +14,6 @@ interface RegisterFormData {
   email: string;
   password: string;
   password_confirmation: string;
-}
-
-interface OtpFormData {
-  email: string;
-  otp: string;
 }
 
 interface FormErrors {
@@ -92,10 +87,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const searchParams = useMemo(() => typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams(), []);
   const urlRedirect = searchParams.get('redirect') || '/dashboard';
-  const redirectUrl = typeof window !== 'undefined' ? (localStorage.getItem('authRedirect') || sessionStorage.getItem('authRedirect') || urlRedirect) : urlRedirect;
-  const { login } = useAuthStore();
   
-  const [step, setStep] = useState<'register' | 'verify'>('register');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -108,14 +100,6 @@ export default function RegisterPage() {
     password_confirmation: '',
   });
   const [formErrors, setFormErrors] = useState<FormErrors>({});
-  const [otpData, setOtpData] = useState<OtpFormData>({
-    email: '',
-    otp: '',
-  });
-  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
-  const [resendCooldown, setResendCooldown] = useState(0);
-  const [timer, setTimer] = useState<number | null>(null);
-  const otpInputRefs = useState<HTMLInputElement[]>([]);
 
   useEffect(() => {
     const ref = searchParams.get('ref');
@@ -178,8 +162,6 @@ export default function RegisterPage() {
     
     setIsLoading(true);
     
-    console.log('Sending registration data:', formData);
-    
     try {
       const registrationData = {
         ...formData,
@@ -195,8 +177,6 @@ export default function RegisterPage() {
         body: JSON.stringify(registrationData),
       });
       
-      console.log('Response status:', response.status);
-      
       const data = await response.json();
       
       if (!response.ok) {
@@ -204,7 +184,6 @@ export default function RegisterPage() {
         if (response.status === 409 || data.code === 'email_exists') {
           setFormErrors({ email: 'Email is already registered' });
           toast.error('Email is already registered. Please login or verify your email.');
-          setIsLoading(false);
           return;
         }
         
@@ -227,50 +206,9 @@ export default function RegisterPage() {
       }
       
       setFormErrors({});
-      
-      // Show OTP in toast if in development mode (email might fail)
-      if (data.otp) {
-        toast.success(`Registration successful! OTP: ${data.otp}`);
-      } else {
-        toast.success('Registration successful! Please check your email for the verification code.');
-      }
-      
-      setOtpData({ email: formData.email, otp: data.otp || '' });
-      
-      // Pre-fill OTP digits if available
-      if (data.otp) {
-        const otpStr = data.otp.toString();
-        const digits = otpStr.split('').slice(0, 4);
-        while (digits.length < 4) digits.push('');
-        setOtpDigits(digits);
-      } else {
-        setOtpDigits(['', '', '', '', '', '']);
-      }
-      
-      setStep('verify');
-      
-      setResendCooldown(60);
-      const cooldownTimer = setInterval(() => {
-        setResendCooldown((prev) => {
-          if (prev <= 1) {
-            clearInterval(cooldownTimer);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-      
-      setTimer(300);
-      const expiryTimer = setInterval(() => {
-        setTimer((prev) => {
-          if (prev !== null && prev <= 1) {
-            clearInterval(expiryTimer);
-            return null;
-          }
-          return prev !== null ? prev - 1 : null;
-        });
-      }, 1000);
-      
+      sessionStorage.setItem('pendingOtpEmail', formData.email);
+      toast.success('Account created! Check your email for your 6-digit verification code.');
+      window.location.href = `/auth/verify?email=${encodeURIComponent(formData.email)}`;
     } catch (error) {
       console.error('Registration error:', error);
       toast.error('An error occurred. Please try again.');
@@ -279,165 +217,6 @@ export default function RegisterPage() {
     }
   };
   
-  const handleOtpChange = (index: number, value: string) => {
-    if (value.length > 1) {
-      // Handle paste
-      const digits = value.replace(/\D/g, '').slice(0, 4).split('');
-      const newDigits = [...otpDigits];
-      digits.forEach((digit, i) => {
-        if (index + i < 6) {
-          newDigits[index + i] = digit;
-        }
-      });
-      setOtpDigits(newDigits);
-      const nextIndex = Math.min(index + digits.length, 5);
-      const input = document.getElementById(`otp-${nextIndex}`);
-      if (input) input.focus();
-      return;
-    }
-    
-    if (!/^\d*$/.test(value)) return;
-    
-    const newDigits = [...otpDigits];
-    newDigits[index] = value;
-    setOtpDigits(newDigits);
-    
-    // Auto-focus next input
-    if (value && index < 5) {
-      const nextInput = document.getElementById(`otp-${index + 1}`);
-      if (nextInput) nextInput.focus();
-    }
-  };
-  
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent) => {
-    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
-      const prevInput = document.getElementById(`otp-${index - 1}`);
-      if (prevInput) {
-        prevInput.focus();
-      }
-    }
-  };
-  
-  const handleVerify = async () => {
-    const otp = otpDigits.join('');
-    if (otp.length !== 6) {
-      toast.error('Please enter all 6 digits');
-      return;
-    }
-    
-    setIsLoading(true);
-    
-    try {
-      const response = await fetch(`${API_URL}/auth/verify-otp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          email: otpData.email,
-          otp: otp,
-        }),
-      });
-      
-      const data = await response.json();
-      
-      if (!response.ok) {
-        toast.error(data.message || 'Verification failed');
-        
-        // Clear OTP on error
-        setOtpDigits(['', '', '', '', '', '']);
-        const firstInput = document.getElementById('otp-0');
-        if (firstInput) firstInput.focus();
-        return;
-      }
-      
-      toast.success('Email verified successfully!');
-      
-      // Store auth data in localStorage for persistence
-      localStorage.setItem('authToken', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-      
-      // Also store in zustand persist format for compatibility
-      localStorage.setItem('user-auth-storage', JSON.stringify({
-        state: {
-          token: data.token,
-          user: data.user,
-          isAuthenticated: true
-        },
-        version: 0
-      }));
-      
-      // Also set cookie (API looks for this)
-      document.cookie = `token=${data.token};path=/;max-age=${7*24*60*60}`;
-      
-      // Auto login - use login function which handles zustand persist
-      login(data.user, data.token);
-      
-      // Clear auth redirect and redirect to intended page
-      localStorage.removeItem('authRedirect');
-      sessionStorage.removeItem('authRedirect');
-      window.location.href = redirectUrl;
-      
-    } catch (error) {
-      console.error('Verification error:', error);
-      toast.error('An error occurred. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-  
-  const handleResend = async () => {
-    if (resendCooldown > 0) return;
-    
-    setIsLoading(true);
-    
-    try {
-      const response = await fetch(`${API_URL}/auth/resend-otp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email: otpData.email }),
-      });
-      
-      const data = await response.json();
-      
-      if (!response.ok) {
-        toast.error(data.message || 'Failed to resend OTP');
-        return;
-      }
-      
-      toast.success('New verification code sent!');
-      setResendCooldown(60);
-      
-      const cooldownTimer = setInterval(() => {
-        setResendCooldown((prev) => {
-          if (prev <= 1) {
-            clearInterval(cooldownTimer);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-      
-      // Reset expiry timer
-      setTimer(300);
-      
-    } catch (error) {
-      console.error('Resend error:', error);
-      toast.error('An error occurred. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-  
-  const formatTime = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
@@ -452,8 +231,6 @@ export default function RegisterPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
-          {step === 'register' ? (
-            <>
               <h1 className="text-2xl font-bold text-center text-dark mb-2">Create Account</h1>
               <p className="text-gray-500 text-center mb-6">Join our marketplace today</p>
 
@@ -598,83 +375,6 @@ export default function RegisterPage() {
                 Sign in
               </button>
               </p>
-            </>
-          ) : (
-            <>
-              <button
-                onClick={() => setStep('register')}
-                className="flex items-center gap-2 text-gray-500 hover:text-gray-700 mb-4"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Back to registration
-              </button>
-
-              <div className="text-center mb-6">
-                <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Mail className="w-8 h-8 text-primary-600" />
-                </div>
-                <h1 className="text-2xl font-bold text-dark mb-2">Verify Your Email</h1>
-                <p className="text-gray-500">
-                  We&apos;ve sent a 6-digit code to<br />
-                  <span className="font-medium text-dark">{otpData.email}</span>
-                </p>
-              </div>
-
-              <div className="flex justify-center gap-2 mb-6">
-                {otpDigits.map((digit, index) => (
-                  <input
-                    key={index}
-                    id={`otp-${index}`}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={digit}
-                    onChange={(e) => handleOtpChange(index, e.target.value)}
-                    onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                    className="w-12 h-14 text-center text-2xl font-bold border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                    autoFocus={index === 0}
-                  />
-                ))}
-              </div>
-
-              <button
-                onClick={handleVerify}
-                disabled={isLoading || otpDigits.join('').length !== 6}
-                className="w-full py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
-              >
-                {isLoading ? 'Verifying...' : 'Verify Email'}
-              </button>
-
-              <div className="mt-6 text-center">
-                {timer !== null && timer > 0 && (
-                  <p className="text-sm text-gray-500 mb-2">
-                    Code expires in <span className="font-medium text-primary-600">{formatTime(timer)}</span>
-                  </p>
-                )}
-                
-                <button
-                  onClick={handleResend}
-                  disabled={isLoading || resendCooldown > 0}
-                  className="text-sm text-gray-500 hover:text-primary-600 disabled:opacity-50"
-                >
-                  {resendCooldown > 0 ? (
-                    `Resend code in ${resendCooldown}s`
-                  ) : (
-                    'Resend verification code'
-                  )}
-                </button>
-              </div>
-
-              <div className="mt-6 p-4 bg-amber-50 rounded-xl">
-                <div className="flex gap-2 text-amber-700">
-                  <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                  <p className="text-sm">
-                    Check your spam folder if you don&apos;t receive the email within a few minutes.
-                  </p>
-                </div>
-              </div>
-            </>
-          )}
         </div>
 
         <p className="text-center text-gray-500 text-sm mt-6">

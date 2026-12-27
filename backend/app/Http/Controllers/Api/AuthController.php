@@ -4,18 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-
+use App\Models\UserVerification;
 use App\Services\OtpService;
 use App\Services\ReferralService;
 use App\Services\AdminEmailNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Validator;
-use Laravel\Sanctum\Sanctum;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
@@ -76,8 +75,8 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'first_name' => 'nullable|string|max:100',
-            'last_name' => 'nullable|string|max:100',
+            'first_name' => 'required|string|max:100',
+            'last_name' => 'required|string|max:100',
             'name' => 'nullable|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
@@ -95,8 +94,7 @@ class AuthController extends Controller
         $lastName = $request->input('last_name');
         $name = $request->input('name');
 
-        // Build display name from first_name/last_name if provided,
-        // otherwise fall back to the legacy name field
+        // Build display name from first_name/last_name
         if ($firstName || $lastName) {
             $displayName = trim(($firstName ?? '') . ' ' . ($lastName ?? ''));
         } elseif ($name) {
@@ -112,6 +110,8 @@ class AuthController extends Controller
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'phone' => $request->phone,
+            'email_verified_at' => null,
+            'verified' => false,
         ]);
 
         if ($referralCode) {
@@ -125,12 +125,35 @@ class AuthController extends Controller
             // Log error but don't fail the request
         }
 
-        $token = $user->createToken('auth_token', ['*'], now()->addHours(24))->plainTextToken;
+        UserVerification::updateOrCreate(
+            ['user_id' => $user->id, 'type' => 'email'],
+            ['status' => 'pending', 'verified_at' => null]
+        );
+
+        try {
+            $otpData = $this->otpService->issueOtp($user);
+            $this->otpService->sendOtpEmail($user, $otpData['otp']);
+        } catch (\Throwable $e) {
+            Log::error('Failed to dispatch OTP email during registration: ' . $e->getMessage(), [
+                'user_id' => $user->id,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'We could not send your verification code. Please try requesting a new code.',
+                'code' => 'otp_send_failed',
+            ], 500);
+        }
 
         return response()->json([
-            'user' => $user,
-            'token' => $token,
-            'token_expires_at' => now()->addHours(24)->toIso8601String(),
+            'success' => true,
+            'requires_verification' => true,
+            'email' => $user->email,
+            'user_id' => $user->id,
+            'email_sent' => true,
+            'expires_at' => $otpData['expires_at']->toIso8601String(),
+            'cooldown_remaining' => OtpService::RESEND_COOLDOWN_SECONDS,
+            'message' => 'Account created. We have sent a 6-digit verification code to your email.',
         ], 201);
     }
 
@@ -148,32 +171,22 @@ class AuthController extends Controller
         $loginField = filter_var($request->login, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
 
         if (!Auth::attempt([$loginField => $request->login, 'password' => $request->password])) {
-            return response()->json(['message' => 'Invalid credentials'], 401);
+            return response()->json(['message' => 'Incorrect email or password. Please check your details and try again.'], 401);
         }
 
         $user = Auth::user();
         
         // Check if user's email is verified (skip for admin users)
-        $isVerified = $user->role === 'admin' || $user->isEmailVerified();
+        $isVerified = $user->role === 'admin' || $user->hasVerifiedEmail();
         
-        // If not verified, generate OTP and require verification
+        // If not verified, return requires_verification flag so frontend can show resend option
         if (!$isVerified) {
-            // Generate OTP for unverified users trying to login
-            $otpData = $this->otpService->createOrUpdateVerification($user);
-            
-            try {
-                $this->otpService->sendOtpEmail($user, $otpData['otp']);
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error('OTP email failed: ' . $e->getMessage());
-            }
-            
             // Return requires_verification flag
             return response()->json([
                 'message' => 'Please verify your email to continue.',
                 'requires_verification' => true,
                 'email' => $user->email,
                 'user_id' => $user->id,
-                'expires_at' => $otpData['expires_at']->toIso8601String(),
             ], 200);
         }
 
@@ -208,6 +221,7 @@ class AuthController extends Controller
                 'role' => $user->role,
                 'status' => $user->status,
                 'verified' => $user->verified,
+                'email_verified_at' => $user->email_verified_at,
             ],
             'token' => $token,
             'token_expires_at' => $tokenExpiresAt,
@@ -652,149 +666,6 @@ class AuthController extends Controller
 
         } catch (\Exception $e) {
             return response()->json(['message' => 'Google OAuth failed: ' . $e->getMessage()], 401);
-        }
-    }
-
-    public function facebook(Request $request)
-    {
-        $facebookClientId = config('services.facebook.client_id');
-        $facebookClientSecret = config('services.facebook.client_secret');
-        $appUrl = config('app.frontend_url');
-
-        if (!$facebookClientId) {
-            return response()->json(['message' => 'Facebook OAuth not configured'], 500);
-        }
-
-        // GET request - return redirect URL
-        if ($request->isMethod('GET')) {
-            $redirectUri = rtrim($appUrl, '/') . '/auth/facebook/callback';
-            $state = bin2hex(random_bytes(16));
-            
-            session(['facebook_oauth_state' => $state]);
-            
-            $params = http_build_query([
-                'client_id' => $facebookClientId,
-                'redirect_uri' => $redirectUri,
-                'response_type' => 'code',
-                'scope' => 'email,public_profile',
-                'state' => $state,
-            ]);
-
-            $url = 'https://www.facebook.com/v18.0/dialog/oauth?' . $params;
-
-            return response()->json(['url' => $url]);
-        }
-
-        // POST request - handle callback with authorization code
-        $code = $request->input('code');
-        $error = $request->input('error');
-
-        $callbackUrl = rtrim($appUrl, '/') . '/auth/facebook/callback';
-
-        if ($error) {
-            return response()->json(['message' => $error], 400);
-        }
-
-        if (!$code) {
-            return response()->json(['message' => 'Authorization code required'], 400);
-        }
-
-        // Exchange code for tokens
-        $client = new \GuzzleHttp\Client();
-        $redirectUri = $callbackUrl;
-
-        try {
-            // Exchange code for access token
-            $response = $client->post('https://graph.facebook.com/v18.0/oauth/access_token', [
-                'query' => [
-                    'client_id' => $facebookClientId,
-                    'client_secret' => $facebookClientSecret,
-                    'code' => $code,
-                    'redirect_uri' => $redirectUri,
-                ]
-            ]);
-
-            $tokenData = json_decode($response->getBody()->getContents(), true);
-            $accessToken = $tokenData['access_token'] ?? null;
-
-            if (!$accessToken) {
-                return response()->json(['message' => 'Failed to get access token from Facebook'], 400);
-            }
-
-            // Get user info from Facebook
-            $userResponse = $client->get('https://graph.facebook.com/me', [
-                'query' => [
-                    'fields' => 'id,name,email,picture',
-                    'access_token' => $accessToken,
-                ]
-            ]);
-
-            $facebookUser = json_decode($userResponse->getBody()->getContents(), true);
-
-            if (!isset($facebookUser['email'])) {
-                return response()->json(['message' => 'Email permission required'], 400);
-            }
-
-            // Find or create user
-            $user = User::where('email', $facebookUser['email'])->first();
-            $facebookAvatar = $facebookUser['picture']['data']['url'] ?? null;
-            $facebookName = $facebookUser['name'] ?? null;
-            $facebookFirstName = null;
-            $facebookLastName = null;
-            if ($facebookName) {
-                $nameParts = preg_split('/\s+/', trim($facebookName), 2);
-                $facebookFirstName = $nameParts[0] ?? null;
-                $facebookLastName = $nameParts[1] ?? null;
-            }
-
-            if (!$user) {
-                $user = User::create([
-                    'name' => $facebookName ?: 'Facebook User',
-                    'first_name' => $facebookFirstName ?: null,
-                    'last_name' => $facebookLastName ?: null,
-                    'email' => $facebookUser['email'],
-                    'password' => Hash::make(bin2hex(random_bytes(16))),
-                    'facebook_avatar' => $facebookAvatar,
-                ]);
-            } else {
-                $updateData = [];
-                // Update Facebook avatar if changed
-                if ($facebookAvatar && $user->facebook_avatar !== $facebookAvatar) {
-                    $updateData['facebook_avatar'] = $facebookAvatar;
-                }
-                if (!$user->first_name && $facebookFirstName) {
-                    $updateData['first_name'] = $facebookFirstName;
-                }
-                if (!$user->last_name && $facebookLastName) {
-                    $updateData['last_name'] = $facebookLastName;
-                }
-                $existingNameIsEmailDerived = !$user->name || $user->name === $facebookUser['email'] || $user->name === strstr($facebookUser['email'], '@', true);
-                if ($existingNameIsEmailDerived && $facebookName) {
-                    $updateData['name'] = $facebookName;
-                } elseif (!$user->name && $facebookName) {
-                    $updateData['name'] = $facebookName;
-                }
-                if (!empty($updateData)) {
-                    $user->update($updateData);
-                }
-            }
-
-            $token = $user->createToken('facebook_token')->plainTextToken;
-
-            return response()->json([
-                'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'facebook_avatar' => $user->facebook_avatar,
-                    'avatar' => $user->avatar,
-                    'avatar_url' => $user->avatar,
-                ],
-                'token' => $token,
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'Facebook OAuth failed: ' . $e->getMessage()], 401);
         }
     }
 }

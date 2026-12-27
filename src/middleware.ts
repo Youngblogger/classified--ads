@@ -6,7 +6,7 @@ const CALLBACK_ROUTES = [
   '/auth/callback',
   '/auth/google/callback',
   '/auth/facebook/callback',
-  '/auth/verify-email',
+  '/auth/verify',
   '/auth/reset-password',
 ];
 

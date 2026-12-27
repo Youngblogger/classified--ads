@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'cache-response' => \App\Http\Middleware\CacheResponse::class,
             'log.request' => \App\Http\Middleware\LogRequest::class,
             'throttle.api' => \App\Http\Middleware\ThrottleApi::class,
+            'verified' => \App\Http\Middleware\EnsureAccountVerified::class,
         ]);
 
         $middleware->api(prepend: [

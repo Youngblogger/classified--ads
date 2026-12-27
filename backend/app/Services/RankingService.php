@@ -127,7 +127,7 @@ class RankingService
         $savedCounts = [];
         if ($userId) {
             $adIds = $ads->pluck('id')->toArray();
-            $savedCounts = DB::table('ad_user_saves')
+            $savedCounts = DB::table('saved_ads')
                 ->whereIn('ad_id', $adIds)
                 ->groupBy('ad_id')
                 ->selectRaw('ad_id, COUNT(*) as count')

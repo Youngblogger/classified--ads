@@ -39,7 +39,6 @@ use App\Http\Controllers\Api\AdminBoostController;
 use App\Http\Controllers\Api\StoreController;
 use App\Http\Controllers\Api\SavedSearchController;
 use App\Http\Controllers\Api\VerificationController;
-use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\BusinessVerificationController;
 use Illuminate\Support\Facades\Route;
@@ -61,18 +60,17 @@ Route::post('/admin/watermark/logo', [WatermarkController::class, 'uploadLogo'])
 
 // Public auth routes
 Route::prefix('auth')->group(function () {
-    Route::post('/register', [AuthController::class, 'register'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->name('register')->middleware('throttle:5,1');
     Route::post('/validate-referral-code', [ReferralController::class, 'validateCode']);
-    Route::post('/login', [AuthController::class, 'login'])->name('login');
-    Route::match(['get', 'post'], '/google', [AuthController::class, 'google']);
-    Route::match(['get', 'post'], '/facebook', [AuthController::class, 'facebook']);
-    Route::post('/password/forgot', [AuthController::class, 'forgotPassword']);
-    Route::post('/password/reset', [AuthController::class, 'resetPassword']);
+    Route::post('/login', [AuthController::class, 'login'])->name('login')->middleware('throttle:10,1');
+    Route::match(['get', 'post'], '/google', [AuthController::class, 'google'])->middleware('throttle:10,1');
+    Route::post('/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+    Route::post('/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
 
     // OTP Verification routes
-    Route::post('/register-otp', [AuthOtpController::class, 'register']);
-    Route::post('/verify-otp', [AuthOtpController::class, 'verifyOtp']);
-    Route::post('/resend-otp', [AuthOtpController::class, 'resendOtp']);
+    Route::post('/register-otp', [AuthOtpController::class, 'register'])->middleware('throttle:5,1');
+    Route::post('/verify-otp', [AuthOtpController::class, 'verifyOtp'])->middleware('throttle:10,1');
+    Route::post('/resend-otp', [AuthOtpController::class, 'resendOtp'])->middleware('throttle:5,1');
     Route::get('/check-otp-status', [AuthOtpController::class, 'checkStatus']);
 });
 
@@ -276,10 +274,10 @@ Route::prefix('admin')->middleware([\App\Http\Middleware\SecureAdminAuth::class,
 Route::prefix('auth')->middleware('auth.api')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
-    Route::match(['put', 'post'], '/profile', [AuthController::class, 'updateProfile']);
-    Route::post('/profile/avatar', [AuthController::class, 'updateAvatar']);
-    Route::post('/change-password', [AuthController::class, 'changePassword']);
-    Route::post('/delete-account', [AuthController::class, 'deleteAccount']);
+    Route::match(['put', 'post'], '/profile', [AuthController::class, 'updateProfile'])->middleware('verified');
+    Route::post('/profile/avatar', [AuthController::class, 'updateAvatar'])->middleware('verified');
+    Route::post('/change-password', [AuthController::class, 'changePassword'])->middleware('verified');
+    Route::post('/delete-account', [AuthController::class, 'deleteAccount'])->middleware('verified');
 });
 
 Route::prefix('categories')->middleware('cache-response:3600')->group(function () {
@@ -397,8 +395,8 @@ Route::middleware('auth.api')->group(function () {
     Route::get('/reports/my-reports', [ReportController::class, 'myReports']);
 
     // Ads - protected routes (must be before /{slug} wildcard)
-    Route::post('/ads', [AdController::class, 'store'])->middleware('throttle:post-ad');
-    Route::post('/ads/boost-on-publish', [AdController::class, 'boostOnPublish'])->middleware('throttle:post-ad');
+    Route::post('/ads', [AdController::class, 'store'])->middleware(['throttle:post-ad', 'verified']);
+    Route::post('/ads/boost-on-publish', [AdController::class, 'boostOnPublish'])->middleware(['throttle:post-ad', 'verified']);
     Route::get('/ads/{id}', [AdController::class, 'showById'])->where('id', '[0-9]+');
     Route::match(['post', 'put'], '/ads/{id}', [AdController::class, 'updateById'])->where('id', '[0-9]+');
     Route::put('/ads/{slug}', [AdController::class, 'update']);
@@ -450,15 +448,15 @@ Route::middleware('auth.api')->group(function () {
     Route::get('/messages/conversations', [MessageController::class, 'conversations']);
     Route::get('/messages/conversation/get-or-create', [MessageController::class, 'getOrCreateConversation']);
     Route::get('/messages/{conversationId}', [MessageController::class, 'messages']);
-    Route::post('/messages', [MessageController::class, 'store'])->middleware('throttle:messages');
-    Route::post('/messages/{conversationId}', [MessageController::class, 'sendMessage'])->middleware('throttle:messages');
-    Route::post('/messages/start', [MessageController::class, 'startConversation'])->middleware('throttle:messages');
+    Route::post('/messages', [MessageController::class, 'store'])->middleware(['throttle:messages', 'verified']);
+    Route::post('/messages/{conversationId}', [MessageController::class, 'sendMessage'])->middleware(['throttle:messages', 'verified']);
+    Route::post('/messages/start', [MessageController::class, 'startConversation'])->middleware(['throttle:messages', 'verified']);
     Route::post('/messages/{conversationId}/read', [MessageController::class, 'markAsRead']);
     Route::delete('/messages/message/{messageId}', [MessageController::class, 'deleteMessage']);
 
     // Reviews
     Route::get('/reviews/user/{userId}', [ReviewController::class, 'userReviews']);
-    Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttle:5,1');
+    Route::post('/reviews', [ReviewController::class, 'store'])->middleware(['throttle:5,1', 'verified']);
 
     // Review Actions
     Route::post('/reviews/{reviewId}/helpful', [ReviewController::class, 'markHelpful']);
@@ -523,11 +521,6 @@ Route::middleware('auth.api')->group(function () {
     Route::get('/verifications/status', [VerificationController::class, 'getStatus']);
     Route::post('/verifications/upload', [VerificationController::class, 'uploadDocument']);
 
-    // Email Verification Flow (link-based)
-    Route::post('/email-verification/send', [EmailVerificationController::class, 'sendVerificationEmail']);
-    Route::post('/email-verification/resend', [EmailVerificationController::class, 'resendVerificationEmail']);
-    Route::get('/email-verification/status', [EmailVerificationController::class, 'status']);
-
     // Business Verification (separate from personal)
     Route::get('/business-verification', [BusinessVerificationController::class, 'myBusinessVerification']);
     Route::post('/business-verification', [BusinessVerificationController::class, 'submit']);
@@ -570,9 +563,6 @@ Route::get('/ads/{id}/boost-renewal-check', [GrowthController::class, 'checkRene
 Route::post('/ads/{id}/boost', [GrowthController::class, 'boostAd'])->middleware('throttle:boost');
 Route::post('/ads/{id}/post-submission-boost', [GrowthController::class, 'postSubmissionBoost'])->middleware('throttle:boost');
 Route::post('/ads/{id}/boost-renew', [GrowthController::class, 'renewBoost'])->middleware('throttle:boost');
-
-// Email verification callback (no auth - user clicks link from email)
-Route::post('/email-verification/verify', [EmailVerificationController::class, 'verify']);
 
 Route::post('/webhooks/paystack', [PaymentWebhookController::class, 'handlePaystackWebhook']);
 
