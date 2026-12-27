@@ -86,7 +86,7 @@ const hasAnyError = (errors: FormErrors): boolean => {
 export default function RegisterPage() {
   const router = useRouter();
   const searchParams = useMemo(() => typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams(), []);
-  const urlRedirect = searchParams.get('redirect') || '/dashboard';
+  const urlRedirect = searchParams.get('redirect') || '/';
   
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);

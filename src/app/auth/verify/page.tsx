@@ -158,7 +158,7 @@ function VerifyPageContent() {
       const redirectTo =
         localStorage.getItem('authRedirect') ||
         sessionStorage.getItem('authRedirect') ||
-        '/dashboard';
+        '/';
       localStorage.removeItem('authRedirect');
       sessionStorage.removeItem('authRedirect');
 
@@ -299,13 +299,13 @@ function VerifyPageContent() {
             <h1 className="text-2xl font-bold text-gray-900 mb-2">Email Verified!</h1>
             <p className="text-gray-500 mb-6">
               Your email has been successfully verified and your iList account is ready.<br />
-              Redirecting you to your dashboard...
+              Redirecting you to the homepage...
             </p>
             <button
-              onClick={() => { window.location.href = '/dashboard'; }}
+              onClick={() => { window.location.href = '/'; }}
               className="w-full py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors"
             >
-              Continue to Dashboard
+              Continue to Homepage
             </button>
           </div>
         </div>
