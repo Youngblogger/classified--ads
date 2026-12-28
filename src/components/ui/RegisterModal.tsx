@@ -149,7 +149,7 @@ export default function RegisterModal() {
       onClick={handleClose}
     >
       <div
-        className="bg-white w-full sm:max-w-2xl lg:max-w-4xl sm:rounded-2xl rounded-t-2xl flex flex-col lg:flex-row z-[201] sm:shadow-2xl overflow-hidden max-h-[95vh]"
+        className="bg-white w-full sm:max-w-2xl lg:max-w-4xl sm:rounded-2xl rounded-t-2xl flex flex-col lg:flex-row z-[201] sm:shadow-2xl overflow-hidden max-h-[100dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Branding Panel - Desktop (lg+) */}
@@ -194,7 +194,7 @@ export default function RegisterModal() {
         </div>
 
         {/* Form Panel */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 flex flex-col overflow-hidden min-h-0">
           {/* Branding Strip - Tablet */}
           <div className="hidden sm:flex lg:hidden bg-gradient-to-r from-primary-600 to-primary-700 px-5 py-3 items-center gap-3">
             <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center shrink-0">
@@ -222,7 +222,7 @@ export default function RegisterModal() {
             </div>
           </div>
 
-          <div className="px-5 py-4 overflow-y-auto flex-1">
+          <div className="px-5 py-4 overflow-y-auto flex-1 min-h-0 overscroll-contain">
             {error && (
               <div className="p-2.5 bg-red-50 border border-red-200 text-red-600 rounded-xl text-sm mb-3 flex items-center gap-2">
                 <X className="w-4 h-4 flex-shrink-0" />

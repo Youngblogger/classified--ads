@@ -116,11 +116,11 @@ export default function LoginModal() {
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 z-[200] flex items-end md:items-center justify-center"
+      className="fixed inset-0 bg-black/60 z-[200] flex items-end md:items-center justify-center p-0 md:p-4"
       onClick={handleClose}
     >
       <div
-        className="bg-white w-full md:max-w-2xl lg:max-w-4xl md:rounded-2xl rounded-t-2xl flex flex-col lg:flex-row z-[201] md:shadow-2xl overflow-hidden max-h-[95vh]"
+        className="bg-white w-full md:max-w-2xl lg:max-w-4xl md:rounded-2xl rounded-t-2xl flex flex-col lg:flex-row z-[201] md:shadow-2xl overflow-hidden max-h-[calc(100dvh-1rem)] md:max-h-[calc(100dvh-2rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Branding Panel - Desktop (lg+) */}
@@ -165,7 +165,7 @@ export default function LoginModal() {
         </div>
 
         {/* Form Panel */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 flex flex-col overflow-hidden min-h-0">
           {/* Branding Strip - Tablet (md only) */}
           <div className="hidden md:flex lg:hidden bg-gradient-to-r from-primary-600 to-primary-700 px-5 py-3 items-center gap-3">
             <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center shrink-0">
@@ -190,7 +190,7 @@ export default function LoginModal() {
             </div>
           </div>
 
-          <div className="px-5 py-4 flex-1 overflow-y-auto">
+          <div className="px-5 py-4 flex-1 overflow-y-auto overscroll-contain min-h-0">
             {error && (
               <div className="p-2.5 bg-red-50 border border-red-200 text-red-600 rounded-xl text-sm mb-3 flex items-center gap-2">
                 <X className="w-4 h-4 flex-shrink-0" />
