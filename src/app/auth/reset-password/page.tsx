@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { http } from '@/lib/http-client';
+import { useUIStore } from '@/lib/store';
 import { Lock, Mail, Loader2, CheckCircle, XCircle, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const token = searchParams.get('token');
   const resetEmail = searchParams.get('email') || '';
 
@@ -19,13 +21,29 @@ function ResetPasswordContent() {
     token && resetEmail ? 'reset' : 'request'
   );
   const [message, setMessage] = useState('');
+  // Which success screen to show: 'request' (link sent) vs 'reset' (password changed).
+  const [successKind, setSuccessKind] = useState<'request' | 'reset'>('request');
   useEffect(() => {
     if (resetEmail) setEmail(resetEmail);
   }, [resetEmail]);
 
+  // Never leave an auth modal open over the reset flow.
+  useEffect(() => {
+    useUIStore.getState().closeAllModals();
+  }, []);
+
+  const goToSignIn = () => {
+    const ui = useUIStore.getState();
+    ui.closeAllModals();
+    if (!useUIStore.getState().isLoginModalOpen) {
+      useUIStore.getState().toggleLoginModal();
+    }
+    router.push('/');
+  };
+
   const handleRequestReset = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    if (isLoading || !email.trim()) return;
 
     setIsLoading(true);
     setMessage('');
@@ -36,8 +54,9 @@ function ResetPasswordContent() {
         setMessage((response.data as any)?.message || 'Failed to send reset email.');
         return;
       }
+      setSuccessKind('request');
       setStep('success');
-      setMessage('Check your email for a password reset link.');
+      setMessage("We've sent a password reset link to your email address. Please check your inbox and follow the instructions to create a new password.");
     } catch (err: any) {
       setMessage(err?.message || 'Failed to send reset email. Please try again.');
     } finally {
@@ -47,6 +66,7 @@ function ResetPasswordContent() {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     if (!password || password.length < 8) {
       setMessage('Password must be at least 8 characters');
       return;
@@ -66,8 +86,9 @@ function ResetPasswordContent() {
         setMessage((response.data as any)?.message || 'Failed to reset password.');
         return;
       }
+      setSuccessKind('reset');
       setStep('success');
-      setMessage('Your password has been reset successfully.');
+      setMessage('Your password has been reset successfully. You can now sign in using your new password.');
     } catch (err: any) {
       setMessage(err?.message || 'Failed to reset password. Please try again.');
     } finally {
@@ -83,14 +104,35 @@ function ResetPasswordContent() {
             <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
               <CheckCircle className="w-8 h-8 text-green-600" />
             </div>
-            <h1 className="text-xl font-bold text-gray-900 mb-2">All Set!</h1>
-            <p className="text-gray-500 mb-6">{message}</p>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors"
-            >
-              Go to Home
-            </Link>
+            <h1 className="text-xl font-bold text-gray-900 mb-2">
+              {successKind === 'reset' ? 'Your Password Has Been Reset!' : 'Password Reset Link Sent!'}
+            </h1>
+            {successKind === 'reset' ? (
+              <p className="text-gray-500 mb-6">{message}</p>
+            ) : (
+              <>
+                <p className="text-gray-500 mb-2">{message}</p>
+                <p className="text-xs text-gray-400 mb-4">
+                  Can&apos;t find the email? Check your spam or junk folder.
+                </p>
+              </>
+            )}
+            {successKind === 'reset' ? (
+              <button
+                type="button"
+                onClick={goToSignIn}
+                className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors"
+              >
+                Sign In
+              </button>
+            ) : (
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors"
+              >
+                Go to Home
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -178,9 +220,13 @@ function ResetPasswordContent() {
 
               <p className="text-center text-gray-500 text-sm mt-6">
                 Remember your password?{' '}
-                <Link href="/auth/login" className="text-primary-600 font-medium hover:underline">
+                <button
+                  type="button"
+                  onClick={goToSignIn}
+                  className="text-primary-600 font-medium hover:underline"
+                >
                   Sign in
-                </Link>
+                </button>
               </p>
             </>
           ) : (

@@ -263,7 +263,11 @@ export default function LoginModal() {
                     />
                     <span className="text-gray-600">Remember me</span>
                   </label>
-                  <Link href="/auth/reset-password" className="text-primary-600 hover:text-primary-700 font-medium text-xs">
+                  <Link
+                    href="/auth/reset-password"
+                    onClick={handleClose}
+                    className="text-primary-600 hover:text-primary-700 font-medium text-xs"
+                  >
                     Forgot password?
                   </Link>
                 </div>
