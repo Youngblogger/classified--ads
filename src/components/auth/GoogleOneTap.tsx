@@ -19,7 +19,14 @@ declare global {
             context?: string;
             use_fedcm_for_prompt?: boolean;
           }) => void;
-          prompt: (momentListener?: (res: { isNotDisplayed?: boolean; isSkippedMoment?: boolean; isDismissedMoment?: boolean }) => void) => void;
+          prompt: (momentListener?: (res: {
+            isNotDisplayed?: () => boolean;
+            isSkippedMoment?: () => boolean;
+            isDismissedMoment?: () => boolean;
+            getNotDisplayedReason?: () => string;
+            getSkippedMomentReason?: () => string;
+            getDismissedMomentReason?: () => string;
+          }) => void) => void;
           cancel: () => void;
           disableAutoSelect: () => void;
         };
@@ -77,8 +84,9 @@ export default function GoogleOneTap() {
 
       const handleCredential = async (response: { credential: string }) => {
         try {
-          const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
-          const res = await http.post(`${apiUrl}/auth/google`, { credential: response.credential });
+          // Same-origin proxy path (like every other http-client call) —
+          // avoids cross-origin requests from the popup callback.
+          const res = await http.post('/auth/google', { credential: response.credential });
 
           if (res.status !== 200 || !res.data?.token || !res.data?.user) {
             throw new Error((res.data as any)?.message || 'Google login failed');
@@ -97,12 +105,24 @@ export default function GoogleOneTap() {
         auto_select: false,
         cancel_on_tap_outside: false,
         context: 'signin',
-        use_fedcm_for_prompt: false,
+        // use_fedcm_for_prompt intentionally unset: current Chrome expects
+        // the FedCM prompt path (the app's fedcm-patch softens widget mode).
       });
 
       if (!promptCalledRef.current) {
         promptCalledRef.current = true;
-        gw.prompt();
+        gw.prompt((notification) => {
+          // Surface why Google did/didn't show the popup (DevTools console).
+          // eslint-disable-next-line no-console
+          console.info('[GoogleOneTap] prompt moment:', {
+            isNotDisplayed: notification.isNotDisplayed?.(),
+            notDisplayedReason: notification.getNotDisplayedReason?.(),
+            isSkippedMoment: notification.isSkippedMoment?.(),
+            skippedMomentReason: notification.getSkippedMomentReason?.(),
+            isDismissedMoment: notification.isDismissedMoment?.(),
+            dismissedMomentReason: notification.getDismissedMomentReason?.(),
+          });
+        });
       }
     };
 

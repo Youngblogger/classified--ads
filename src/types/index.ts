@@ -291,9 +291,11 @@ export interface Notification {
   type: string;
   title: string;
   message: string;
-  data?: Record<string, any>;
-  read_at?: string;
+  data?: Record<string, any> | null;
+  is_read?: boolean;
+  read_at?: string | null;
   created_at: string;
+  created_at_iso?: string;
 }
 
 // Banner Types

@@ -894,6 +894,30 @@ export const notificationsApi = {
     }
     return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
   },
+  getList: async (params?: { page?: number; unread?: boolean; read?: boolean; type?: string }) => {
+    if (!getUserId()) return sbResponse({ data: [], meta: null });
+    const query: Record<string, any> = {};
+    if (params?.page) query.page = params.page;
+    if (params?.unread) query.unread = 'true';
+    if (params?.read) query.read = 'true';
+    if (params?.type && params.type !== 'all') query.type = params.type;
+    const res = await http.get('/notifications', { params: query as any });
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load notifications', status: res?.status });
+    }
+    // sbResponse wraps the payload: callers read res.data.data (items) / res.data.meta.
+    return sbResponse({ data: res?.data?.data || [], meta: res?.data?.meta || null });
+  },
+  getById: async (id: number | string) => {
+    if (!getUserId()) return sbError({ message: 'Not authenticated', status: 401 });
+    const res = await http.get(`/notifications/${encodeURIComponent(String(id))}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load notification', status: res?.status });
+    }
+    // Pass the payload directly (sbResponse wraps it as .data) so callers
+    // read res.data as the notification object, not res.data.data.
+    return sbResponse(res?.data?.data || res?.data);
+  },
   markAsRead: async (id: number) => notificationsApi.markRead(String(id)),
   getUnread: async () => {
     if (!getUserId()) return sbResponse({ data: [] });
@@ -919,6 +943,13 @@ export const notificationsApi = {
     }
     return sbResponse({ data: res?.data || { message: 'Marked as read' } });
   },
+  markAsUnread: async (id: number | string) => {
+    const res = await http.post(`/notifications/${encodeURIComponent(String(id))}/unread`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.error || 'Failed to mark notification as unread', status: res?.status });
+    }
+    return sbResponse({ data: res?.data || { message: 'Marked as unread' } });
+  },
   deleteAll: async () => {
     if (!getUserId()) return sbError({ message: 'Not authenticated' });
     const res = await http.post('/notifications/delete-all');
@@ -935,12 +966,16 @@ export const notificationsApi = {
     return sbResponse({ data: res?.data || { message: 'Deleted' } });
   },
   getUnreadCount: async () => {
-    if (!getUserId()) return sbResponse({ data: { count: 0 } });
-    const res = await http.get('/notifications/unread-count');
+    if (!getUserId()) return sbResponse({ count: 0 });
+    // no-store: the endpoint sends Cache-Control: max-age=60, which would
+    // otherwise serve stale counts to badge refetches after a mutation.
+    const res = await http.get('/notifications/unread-count', { cache: 'no-store' });
     if (res?.status < 200 || res?.status >= 300) {
       return sbError({ message: res?.data?.error || 'Failed to load unread count', status: res?.status });
     }
-    return sbResponse({ data: { count: res?.data?.count ?? res?.data?.data?.count ?? 0 } });
+    // sbResponse wraps its argument as .data — pass the count object directly
+    // so callers read res.data.count (previously double-wrapped as res.data.data.count).
+    return sbResponse({ count: res?.data?.count ?? res?.data?.data?.count ?? 0 });
   },
 };
 

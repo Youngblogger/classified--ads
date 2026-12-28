@@ -109,7 +109,7 @@ const navigation: NavItem[] = [
   { name: 'Saved Ads', href: '/dashboard/favorites', icon: HeartIcon },
   { name: 'Messages', href: '/dashboard/messages', icon: MessageIcon },
   { name: 'Wallet', href: '/dashboard/wallet', icon: WalletIcon },
-  { name: 'Notifications', href: '/dashboard/notifications', icon: BellIcon },
+  { name: 'Notifications', href: '/notifications', icon: BellIcon },
   { name: 'Reviews', href: '/dashboard/reviews', icon: StarIcon },
   { name: 'Settings', href: '/dashboard/settings', icon: SettingsIcon },
 ];

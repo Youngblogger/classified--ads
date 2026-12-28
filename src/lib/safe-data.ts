@@ -63,6 +63,7 @@ export function normalizeNotification(item: unknown) {
     is_read: safeBoolean(obj.is_read as boolean, !obj.read_at),
     read_at: safeString(obj.read_at as string) || null,
     created_at: safeString(obj.created_at as string),
+    created_at_iso: safeString(obj.created_at_iso as string) || undefined,
     user_id: safeString(obj.user_id as string),
   };
 }

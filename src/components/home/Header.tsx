@@ -24,58 +24,12 @@ import HeaderSearchBar from './HeaderSearchBar';
 import HeaderActions from './HeaderActions';
 import HeaderNavRow from './HeaderNavRow';
 import type { ApiCategory, ApiLocation } from './headerUtils';
-
-const NOTIFICATION_ICONS: Record<string, any> = {
-  ad_approved: ThumbsUp,
-  ad_rejected: ThumbsDown,
-  ad_deleted: AlertTriangle,
-  ad_published: CheckCircle,
-  ad_pending: Clock,
-  new_message: MessageSquare,
-  new_ad_followed: Package,
-  payment_received: CreditCard,
-  payment_approved: CreditCard,
-  payment_rejected: CreditCard,
-  promotion_activated: TrendingUp,
-  promotion_expired: TrendingUp,
-  account_verified: Shield,
-  account_suspended: AlertTriangle,
-  account_banned: Ban,
-  account_unsuspended: ThumbsUp,
-  new_review: Star,
-  review_received: Star,
-  report_received: FileText,
-  report_actioned: FileText,
-  admin_broadcast: Megaphone,
-  new_favorite: Heart,
-  system_notice: AlertTriangle,
-};
-
-const NOTIFICATION_COLORS: Record<string, string> = {
-  ad_approved: 'bg-emerald-100 text-emerald-600',
-  ad_rejected: 'bg-red-100 text-red-600',
-  ad_deleted: 'bg-red-100 text-red-600',
-  ad_published: 'bg-emerald-100 text-emerald-600',
-  ad_pending: 'bg-amber-100 text-amber-600',
-  new_message: 'bg-blue-100 text-blue-600',
-  new_ad_followed: 'bg-violet-100 text-violet-600',
-  payment_received: 'bg-emerald-100 text-emerald-600',
-  payment_approved: 'bg-emerald-100 text-emerald-600',
-  payment_rejected: 'bg-red-100 text-red-600',
-  promotion_activated: 'bg-purple-100 text-purple-600',
-  promotion_expired: 'bg-slate-100 text-slate-600',
-  account_verified: 'bg-emerald-100 text-emerald-600',
-  account_suspended: 'bg-amber-100 text-amber-600',
-  account_banned: 'bg-red-100 text-red-600',
-  account_unsuspended: 'bg-emerald-100 text-emerald-600',
-  new_review: 'bg-amber-100 text-amber-600',
-  review_received: 'bg-amber-100 text-amber-600',
-  report_received: 'bg-blue-100 text-blue-600',
-  report_actioned: 'bg-blue-100 text-blue-600',
-  admin_broadcast: 'bg-purple-100 text-purple-600',
-  new_favorite: 'bg-red-100 text-red-600',
-  system_notice: 'bg-slate-100 text-slate-600',
-};
+import {
+  NOTIFICATION_ICONS,
+  NOTIFICATION_COLORS,
+  dispatchNotificationsChanged,
+  subscribeNotificationsChanged,
+} from '@/lib/notification-utils';
 
 const RECENT_SEARCHES_KEY = 'ilist_recent_searches';
 const MAX_RECENT_SEARCHES = 5;
@@ -316,7 +270,9 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
       return [notification, ...safe].slice(0, 10);
     });
     setUnreadCount(prev => prev + 1);
-    
+    // Let the mobile badge / notification centre sync without a reload.
+    dispatchNotificationsChanged('header');
+
     const IconComponent = NOTIFICATION_ICONS[notification.type] || Bell;
     toast.custom(
       (t) => (
@@ -378,7 +334,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
   const fetchNotifications = async () => {
     try {
       const [countRes, unreadRes] = await Promise.all([
-        api.get('/notifications/unread-count'),
+        api.get('/notifications/unread-count', { cache: 'no-store' }),
         api.get('/notifications/unread'),
       ]);
       setUnreadCount(countRes?.data?.count || 0);
@@ -389,6 +345,16 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
       setRecentNotifications([]);
     }
   };
+
+  // Keep badge/dropdown in sync when notification pages mutate state.
+  useEffect(() => {
+    return subscribeNotificationsChanged(({ source }) => {
+      if (source === 'header') return;
+      if (authState === 'authenticated' && hasValidToken()) {
+        fetchNotifications();
+      }
+    });
+  }, [authState, hasValidToken]);
 
   const fetchRecentMessages = async () => {
     try {
@@ -404,92 +370,52 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
 
   const handleMarkAsRead = async (notificationId: number) => {
     try {
-      await notificationsApi.markAsRead(notificationId);
+      const res: any = await notificationsApi.markAsRead(notificationId);
+      if (res?.error || res?.status >= 400) {
+        console.error('Failed to mark as read:', res?.error || res?.statusText);
+        toast.error('Failed to mark notification as read');
+        return;
+      }
       setRecentNotifications(prev => {
         const safe = Array.isArray(prev) ? prev : [];
-        return safe.map(n => n.id === notificationId ? { ...n, read_at: new Date().toISOString() } : n);
+        return safe.map(n => n.id === notificationId ? { ...n, read_at: new Date().toISOString(), is_read: true } : n);
       });
       setUnreadCount(prev => Math.max(0, prev - 1));
+      dispatchNotificationsChanged('header');
     } catch (error) {
       console.error('Failed to mark as read:', error);
+      toast.error('Failed to mark notification as read');
     }
   };
 
   const handleMarkAllAsRead = async () => {
     try {
-      await notificationsApi.markAllAsRead();
+      const res: any = await notificationsApi.markAllAsRead();
+      if (res?.error || res?.status >= 400) {
+        console.error('Failed to mark all as read:', res?.error || res?.statusText);
+        toast.error('Failed to mark all as read');
+        return;
+      }
       setRecentNotifications(prev => {
         const safe = Array.isArray(prev) ? prev : [];
-        return safe.map(n => ({ ...n, read_at: new Date().toISOString() }));
+        return safe.map(n => ({ ...n, read_at: new Date().toISOString(), is_read: true }));
       });
       setUnreadCount(0);
+      dispatchNotificationsChanged('header');
     } catch (error) {
       console.error('Failed to mark all as read:', error);
+      toast.error('Failed to mark all as read');
     }
   };
 
+  // Clicking a notification opens its dedicated details page (never a
+  // type-based redirect). Contextual resource links live on that page.
   const handleNotificationClick = (notif: any) => {
     if (!notif.read_at) {
       handleMarkAsRead(notif.id);
     }
-    
-    switch (notif.type) {
-      case 'ad_approved':
-      case 'ad_rejected':
-      case 'ad_deleted':
-      case 'ad_published':
-      case 'ad_pending':
-        if (notif.data?.ad_slug) {
-          router.push(`/ad/${notif.data.ad_slug}`);
-        } else if (notif.data?.ad_id) {
-          router.push(`/ad/${notif.data.ad_id}`);
-        } else {
-          router.push('/dashboard/my-ads');
-        }
-        break;
-      case 'new_message':
-        if (notif.data?.conversation_id) {
-          router.push(`/dashboard/messages?conversation=${notif.data.conversation_id}`);
-        } else {
-          router.push('/dashboard/messages');
-        }
-        break;
-      case 'payment_received':
-      case 'payment_approved':
-      case 'payment_rejected':
-        router.push('/dashboard/payments');
-        break;
-      case 'promotion_activated':
-      case 'promotion_expired':
-        if (notif.data?.ad_id) {
-          router.push(`/dashboard/my-ads?highlight=${notif.data.ad_id}`);
-        } else {
-          router.push('/dashboard/promotions');
-        }
-        break;
-      case 'new_review':
-      case 'review_received':
-        if (notif.data?.ad_id) {
-          router.push(`/ad/${notif.data.ad_id}`);
-        } else {
-          router.push('/dashboard/reviews');
-        }
-        break;
-      case 'new_favorite':
-      case 'new_ad_followed':
-        if (notif.data?.ad_slug) {
-          router.push(`/ad/${notif.data.ad_slug}`);
-        } else if (notif.data?.ad_id) {
-          router.push(`/ad/${notif.data.ad_id}`);
-        }
-        break;
-      case 'welcome':
-        router.push('/');
-        break;
-      default:
-        router.push('/dashboard/notifications');
-    }
     setNotificationOpen(false);
+    router.push(`/notifications/${notif.id}`);
   };
 
   return (

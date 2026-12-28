@@ -15,12 +15,35 @@ class NotificationController extends Controller
     {
         $perPage = min((int) $request->input('per_page', 20), 50);
 
-        $notifications = $request->user()
-            ->notifications()
+        $query = $request->user()->notifications();
+
+        if ($request->boolean('unread')) {
+            $query->whereNull('read_at');
+        }
+
+        if ($request->boolean('read')) {
+            $query->whereNotNull('read_at');
+        }
+
+        if ($request->filled('type') && $request->input('type') !== 'all') {
+            $query->where('type', $request->input('type'));
+        }
+
+        $notifications = $query
             ->orderBy('created_at', 'desc')
             ->paginate($perPage);
 
         return NotificationResource::collection($notifications);
+    }
+
+    public function show(Request $request, $id)
+    {
+        $notification = $request->user()
+            ->notifications()
+            ->where('id', $id)
+            ->firstOrFail();
+
+        return response()->json(['data' => new NotificationResource($notification)]);
     }
 
     public function unread(Request $request)
@@ -59,6 +82,19 @@ class NotificationController extends Controller
         CacheService::clearUnreadCount($request->user()->id);
 
         return response()->json(['message' => 'Notification marked as read']);
+    }
+
+    public function markAsUnread(Request $request, $id)
+    {
+        $notification = $request->user()
+            ->notifications()
+            ->where('id', $id)
+            ->firstOrFail();
+
+        $notification->update(['read_at' => null]);
+        CacheService::clearUnreadCount($request->user()->id);
+
+        return response()->json(['message' => 'Notification marked as unread']);
     }
 
     public function markAllAsRead(Request $request)

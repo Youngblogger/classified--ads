@@ -3,91 +3,20 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import {
-  Bell, MessageSquare, User, ChevronDown, Check, BellOff,
+  Bell, User, ChevronDown, Check, BellOff,
   LayoutDashboard, Package, Plus, CreditCard, Settings, LogOut,
-  ThumbsUp, ThumbsDown, AlertTriangle, CheckCircle, Clock,
-  Star, Shield, Ban, FileText, Megaphone, Heart, TrendingUp,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { safeSlice } from '@/lib/safe-data';
 import { getFullAvatarUrl } from './headerUtils';
 import { formatSellerName, getUserInitials } from '@/lib/name-format';
 import Tooltip from '@/components/ui/Tooltip';
-
-const NOTIFICATION_ICONS: Record<string, any> = {
-  ad_approved: ThumbsUp,
-  ad_rejected: ThumbsDown,
-  ad_deleted: AlertTriangle,
-  ad_published: CheckCircle,
-  ad_pending: Clock,
-  new_message: MessageSquare,
-  new_ad_followed: Package,
-  payment_received: CreditCard,
-  payment_approved: CreditCard,
-  payment_rejected: CreditCard,
-  promotion_activated: TrendingUp,
-  promotion_expired: TrendingUp,
-  account_verified: Shield,
-  account_suspended: AlertTriangle,
-  account_banned: Ban,
-  account_unsuspended: ThumbsUp,
-  new_review: Star,
-  review_received: Star,
-  report_received: FileText,
-  report_actioned: FileText,
-  admin_broadcast: Megaphone,
-  new_favorite: Heart,
-  system_notice: AlertTriangle,
-};
-
-const NOTIFICATION_COLORS: Record<string, string> = {
-  ad_approved: 'bg-emerald-100 text-emerald-600',
-  ad_rejected: 'bg-red-100 text-red-600',
-  ad_deleted: 'bg-red-100 text-red-600',
-  ad_published: 'bg-emerald-100 text-emerald-600',
-  ad_pending: 'bg-amber-100 text-amber-600',
-  new_message: 'bg-blue-100 text-blue-600',
-  new_ad_followed: 'bg-violet-100 text-violet-600',
-  payment_received: 'bg-emerald-100 text-emerald-600',
-  payment_approved: 'bg-emerald-100 text-emerald-600',
-  payment_rejected: 'bg-red-100 text-red-600',
-  promotion_activated: 'bg-purple-100 text-purple-600',
-  promotion_expired: 'bg-slate-100 text-slate-600',
-  account_verified: 'bg-emerald-100 text-emerald-600',
-  account_suspended: 'bg-amber-100 text-amber-600',
-  account_banned: 'bg-red-100 text-red-600',
-  account_unsuspended: 'bg-emerald-100 text-emerald-600',
-  new_review: 'bg-amber-100 text-amber-600',
-  review_received: 'bg-amber-100 text-amber-600',
-  report_received: 'bg-blue-100 text-blue-600',
-  report_actioned: 'bg-blue-100 text-blue-600',
-  admin_broadcast: 'bg-purple-100 text-purple-600',
-  new_favorite: 'bg-red-100 text-red-600',
-  system_notice: 'bg-slate-100 text-slate-600',
-};
-
-function formatNotificationTime(dateString: string): string {
-  if (!dateString) return '';
-  const date = new Date(dateString);
-  if (isNaN(date.getTime())) return '';
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-
-  if (diffMins < 1) return 'Just now';
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 2) return 'Yesterday';
-  if (diffDays < 7) return `${diffDays}d ago`;
-  
-  const isThisYear = date.getFullYear() === now.getFullYear();
-  if (isThisYear) {
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  }
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
+import {
+  getNotificationIcon,
+  getNotificationColor,
+  getNotificationDateValue,
+  formatNotificationRelativeTime,
+} from '@/lib/notification-utils';
 
 interface HeaderActionsProps {
   isAuthenticatedUser: boolean;
@@ -172,15 +101,17 @@ export default function HeaderActions({
                       </div>
                     ) : (
                       safeSlice(recentNotifications, 0, 5).map((notif: any) => {
-                        const IconComponent = NOTIFICATION_ICONS[notif.type] || Bell;
-                        const iconColor = NOTIFICATION_COLORS[notif.type] || 'bg-slate-100 text-slate-600';
+                        const IconComponent = getNotificationIcon(notif.type);
+                        const iconColor = getNotificationColor(notif.type);
+                        const isUnread = !notif.read_at;
+                        const receivedAt = formatNotificationRelativeTime(getNotificationDateValue(notif));
                         return (
-                          <div 
+                          <div
                             key={notif.id}
                             onClick={() => onNotificationClick(notif)}
                             className={cn(
                               "px-4 py-3 hover:bg-slate-50 border-b border-slate-50 last:border-0 cursor-pointer transition-colors",
-                              !notif.read_at && "bg-primary-50/50"
+                              isUnread && "bg-primary-50/50"
                             )}
                           >
                             <div className="flex items-start gap-3">
@@ -188,15 +119,18 @@ export default function HeaderActions({
                                 <IconComponent className="w-5 h-5" />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-slate-900">{notif.title}</p>
+                                <p className={cn(
+                                  "text-sm text-slate-900",
+                                  isUnread ? "font-semibold" : "font-medium text-slate-600"
+                                )}>{notif.title}</p>
                                 <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{notif.message}</p>
-                                {notif.created_at && (
+                                {receivedAt && (
                                   <p className="text-xs text-slate-400 mt-1">
-                                    {formatNotificationTime(notif.created_at)}
+                                    {receivedAt}
                                   </p>
                                 )}
                               </div>
-                              {!notif.read_at && (
+                              {isUnread && (
                                 <div className="w-2 h-2 bg-primary-500 rounded-full flex-shrink-0 mt-2"></div>
                               )}
                             </div>
@@ -207,12 +141,12 @@ export default function HeaderActions({
                   </div>
 
                   <div className="px-4 py-3 border-t border-slate-100">
-                    <Link 
-                      href="/dashboard/notifications"
+                    <Link
+                      href="/notifications"
                       className="block text-center text-sm text-primary-600 hover:text-primary-700 font-medium"
                       onClick={() => setNotificationOpen(false)}
                     >
-                      View all notifications
+                      View All Notifications
                     </Link>
                   </div>
                 </div>

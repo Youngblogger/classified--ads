@@ -15,6 +15,8 @@ export interface RequestConfig {
   params?: Record<string, string | number | boolean | undefined>;
   /** Force the admin bearer token instead of the user token. */
   admin?: boolean;
+  /** Fetch cache mode (e.g. 'no-store' for stateful counts). */
+  cache?: RequestCache;
 }
 
 function getAuthToken(): string | null {
@@ -124,6 +126,7 @@ async function request<T = any>(
     method,
     headers,
     signal: config?.signal,
+    ...(config?.cache ? { cache: config.cache } : {}),
   };
 
   if (body !== undefined) {

@@ -8,7 +8,8 @@ import { Search, MapPin, Bell, User, ChevronDown, Menu, X } from 'lucide-react';
 import { useGlobalStore, useUIStore, useAuthStore } from '@/lib/store';
 import { useAuthContext } from '@/components/providers/AuthProvider';
 
-import { api, authApi } from '@/lib/api';
+import { api, authApi, notificationsApi } from '@/lib/api';
+import { subscribeNotificationsChanged } from '@/lib/notification-utils';
 import { getFullAvatarUrl } from './headerUtils';
 import { formatSellerName, getUserInitials } from '@/lib/name-format';
 import { useScrollDirection } from '@/hooks/useScrollDirection';
@@ -49,6 +50,47 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
+
+  // Unread notification badge: same count endpoint + sync events the
+  // desktop header uses, so both stay consistent without a reload.
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const isAuthedUser = authState === 'authenticated' || (hasHydrated && isAuthenticated);
+
+  const fetchUnreadNotificationCount = useCallback(async () => {
+    // MobileHeader remains mounted (hidden) on desktop via
+    // ResponsiveHeader — only fetch while actually presented on mobile.
+    if (typeof window !== 'undefined' && !window.matchMedia('(max-width: 767px)').matches) return;
+    try {
+      const res: any = await notificationsApi.getUnreadCount();
+      if (!res?.error && typeof res?.data?.count === 'number') {
+        setUnreadNotificationCount(res.data.count);
+      }
+    } catch {
+      // Keep the last known count on transient failures.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthedUser) {
+      setUnreadNotificationCount(0);
+      return;
+    }
+    fetchUnreadNotificationCount();
+    const unsubscribe = subscribeNotificationsChanged(() => {
+      fetchUnreadNotificationCount();
+    });
+    const refresh = () => {
+      if (document.visibilityState === 'visible') fetchUnreadNotificationCount();
+    };
+    window.addEventListener('focus', refresh);
+    // Same 15s cadence as the existing notification polling hook.
+    const interval = setInterval(refresh, 15000);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', refresh);
+      clearInterval(interval);
+    };
+  }, [isAuthedUser, fetchUnreadNotificationCount]);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -123,13 +165,25 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
               <ChevronDown className="w-3 h-3 text-white/60" />
             </button>
 
-            {(authState === 'authenticated' || (hasHydrated && isAuthenticated)) && (
+            {isAuthedUser && (
               <button
-                onClick={() => router.push('/dashboard/notifications')}
-                className="relative p-2 rounded-lg active:bg-white/10 transition-colors"
-                aria-label="Notifications"
+                onClick={() => router.push('/notifications')}
+                className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg active:bg-white/10 transition-colors"
+                aria-label={
+                  unreadNotificationCount > 0
+                    ? `Notifications, ${unreadNotificationCount} unread`
+                    : 'Notifications'
+                }
               >
                 <Bell className="w-5 h-5 text-white" />
+                {unreadNotificationCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] leading-none rounded-full flex items-center justify-center font-medium"
+                  >
+                    {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                  </span>
+                )}
               </button>
             )}
 
