@@ -11,8 +11,6 @@ import { normalizeNotificationArray } from '@/lib/safe-data';
 import { useAuthStore } from '@/lib/store';
 import {
   type NotificationItem,
-  getNotificationIcon,
-  getNotificationColor,
   getNotificationTypeLabel,
   getNotificationAction,
   getNotificationDateValue,
@@ -187,8 +185,6 @@ export default function NotificationDetailsPage() {
     );
   }
 
-  const IconComponent = getNotificationIcon(notification.type);
-  const iconColor = getNotificationColor(notification.type);
   const unread = isNotificationUnread(notification);
   const dateValue = getNotificationDateValue(notification);
   const action = getNotificationAction(notification, currentUser?.id);
@@ -199,9 +195,6 @@ export default function NotificationDetailsPage() {
 
       <article className="bg-white rounded-2xl shadow-card p-5 sm:p-8">
         <div className="flex items-start gap-3 sm:gap-4">
-          <div className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${iconColor}`}>
-            <IconComponent className="w-6 h-6" />
-          </div>
           <div className="flex-1 min-w-0">
             <h1 className="text-lg sm:text-xl font-bold text-gray-900 leading-snug break-words">{notification.title}</h1>
             <div className="flex items-center gap-2 flex-wrap mt-2">
