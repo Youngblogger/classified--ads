@@ -16,6 +16,7 @@ export default function LoginModal() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | React.ReactNode>('');
+  const [showCreateAccountHint, setShowCreateAccountHint] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [usedEmails, setUsedEmails] = useState<string[]>([]);
@@ -35,6 +36,7 @@ export default function LoginModal() {
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setShowCreateAccountHint(false);
     setIsSubmitting(true);
 
     if (!email || !password) {
@@ -78,6 +80,7 @@ export default function LoginModal() {
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Login failed';
       setError(errorMessage);
+      setShowCreateAccountHint(/No account found with this email address/.test(errorMessage));
     } finally {
       setIsSubmitting(false);
     }
@@ -194,6 +197,14 @@ export default function LoginModal() {
                 {error}
               </div>
             )}
+            {error && showCreateAccountHint && (
+              <button
+                onClick={() => { toggleRegisterModal(); setShowCreateAccountHint(false); }}
+                className="mb-3 w-full py-2.5 border border-red-300 text-red-600 rounded-xl text-sm font-medium hover:bg-red-50"
+              >
+                Create a new account
+              </button>
+            )}
 
               <form onSubmit={handleEmailLogin} className="space-y-3">
                 <div>
@@ -252,7 +263,7 @@ export default function LoginModal() {
                     />
                     <span className="text-gray-600">Remember me</span>
                   </label>
-                  <Link href="/forgot-password" className="text-primary-600 hover:text-primary-700 font-medium text-xs">
+                  <Link href="/auth/reset-password" className="text-primary-600 hover:text-primary-700 font-medium text-xs">
                     Forgot password?
                   </Link>
                 </div>

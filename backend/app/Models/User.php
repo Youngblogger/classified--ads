@@ -38,6 +38,7 @@ class User extends Authenticatable
         'location',
         'location_id',
         'verified',
+        'email_verified_at',
         'is_verified_seller',
         'seller_verified_at',
         'is_verified_business',

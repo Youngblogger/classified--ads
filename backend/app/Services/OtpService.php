@@ -178,6 +178,18 @@ class OtpService
 
         $this->activateVerifiedSellerBadge($user->fresh());
 
+        // First-time email verification: create the persistent welcome
+        // notification and send the welcome email. These are best-effort
+        // and never fail the verification itself.
+        try {
+            WelcomeAccountService::handleFirstTimeEmailVerification($user->fresh());
+        } catch (\Throwable $e) {
+            Log::error('Failed to create welcome notification/email after verification', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         Log::info('Email verified successfully via OTP', ['user_id' => $user->id]);
 
         return [

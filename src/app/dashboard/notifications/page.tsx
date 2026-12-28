@@ -3,7 +3,7 @@
 import { Suspense } from 'react';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { 
   MessageCircle, 
   CheckCircle, 
@@ -81,6 +81,7 @@ const formatTime = (dateString: string) => {
 
 function NotificationsContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState(searchParams.get('type') || 'all');
@@ -309,9 +310,15 @@ function NotificationsContent() {
                 return (
                   <div
                     key={notification.id}
+                    onClick={() => {
+                      if (notification.type === 'welcome') {
+                        if (!isRead) markAsRead(notification.id);
+                        router.push('/');
+                      }
+                    }}
                     className={`flex items-start gap-3 p-3 sm:p-4 hover:bg-gray-50 transition-colors ${
                       !isRead ? 'bg-primary-50/50' : ''
-                    }`}
+                    } ${notification.type === 'welcome' ? 'cursor-pointer' : ''}`}
                   >
                     <div className={`p-2 rounded-lg ${iconConfig.bg} flex-shrink-0`}>
                       <IconComponent className={`w-4 h-4 ${iconConfig.color}`} />

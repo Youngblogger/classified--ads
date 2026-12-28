@@ -483,6 +483,9 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
           router.push(`/ad/${notif.data.ad_id}`);
         }
         break;
+      case 'welcome':
+        router.push('/');
+        break;
       default:
         router.push('/dashboard/notifications');
     }

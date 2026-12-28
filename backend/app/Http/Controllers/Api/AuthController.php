@@ -170,8 +170,18 @@ class AuthController extends Controller
 
         $loginField = filter_var($request->login, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
 
+        $user = User::where($loginField, $request->login)->first();
+
+        if (!$user) {
+            return response()->json([
+                'message' => 'No account found with this email address. Please check your email or create a new account.',
+            ], 401);
+        }
+
         if (!Auth::attempt([$loginField => $request->login, 'password' => $request->password])) {
-            return response()->json(['message' => 'Incorrect email or password. Please check your details and try again.'], 401);
+            return response()->json([
+                'message' => 'Incorrect password. Please check your password and try again.',
+            ], 401);
         }
 
         $user = Auth::user();

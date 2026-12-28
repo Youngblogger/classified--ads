@@ -14,7 +14,7 @@ return [
     |
     */
 
-    'default' => env('MAIL_MAILER', 'log'),
+    'default' => env('MAIL_MAILER', 'mailpit'),
 
     /*
     |--------------------------------------------------------------------------
@@ -62,8 +62,18 @@ return [
             // ],
         ],
 
+        'mailpit' => [
+            'transport' => 'smtp',
+            'host' => env('MAILPIT_HOST', '127.0.0.1'),
+            'port' => env('MAILPIT_PORT', 1025),
+            'username' => env('MAILPIT_USERNAME'),
+            'password' => env('MAILPIT_PASSWORD'),
+            'encryption' => env('MAILPIT_ENCRYPTION'),
+        ],
+
         'resend' => [
             'transport' => 'resend',
+            'key' => env('RESEND_API_KEY'),
         ],
 
         'sendmail' => [
