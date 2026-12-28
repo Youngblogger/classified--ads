@@ -56,7 +56,7 @@ function ResetPasswordContent() {
       }
       setSuccessKind('request');
       setStep('success');
-      setMessage("We've sent a password reset link to your email address. Please check your inbox and follow the instructions to create a new password.");
+      setMessage("We've sent a reset link to your email. Check your inbox to continue.");
     } catch (err: any) {
       setMessage(err?.message || 'Failed to send reset email. Please try again.');
     } finally {
@@ -113,7 +113,7 @@ function ResetPasswordContent() {
               <>
                 <p className="text-gray-500 mb-2">{message}</p>
                 <p className="text-xs text-gray-400 mb-4">
-                  Can&apos;t find the email? Check your spam or junk folder.
+                  Can&apos;t find it? Check your spam folder.
                 </p>
               </>
             )}
@@ -164,14 +164,6 @@ function ResetPasswordContent() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2">
-            <div className="w-12 h-12 bg-primary-600 rounded-xl flex items-center justify-center">
-              <span className="text-2xl font-bold text-white">C</span>
-            </div>
-            <span className="text-2xl font-bold text-dark">Classified</span>
-          </Link>
-        </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
           {step === 'request' ? (
@@ -196,7 +188,7 @@ function ResetPasswordContent() {
                       value={email}
                       onChange={(e) => { setEmail(e.target.value); setMessage(''); }}
                       className="w-full pl-11 pr-4 py-3.5 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent text-base font-medium text-gray-900 placeholder-gray-400 bg-white"
-                      placeholder="john@example.com"
+                      placeholder="Enter your email address"
                       required
                     />
                   </div>
@@ -220,13 +212,13 @@ function ResetPasswordContent() {
 
               <p className="text-center text-gray-500 text-sm mt-6">
                 Remember your password?{' '}
-                <button
-                  type="button"
+                <Link
+                  href="/"
                   onClick={goToSignIn}
                   className="text-primary-600 font-medium hover:underline"
                 >
                   Sign in
-                </button>
+                </Link>
               </p>
             </>
           ) : (
