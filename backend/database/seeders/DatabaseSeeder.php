@@ -14,11 +14,6 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        if (\Illuminate\Support\Facades\Schema::hasTable('boost_plans')) {
-            \App\Models\BoostPlan::query()->delete();
-            $this->call(BoostPlanSeeder::class);
-        }
-
         $this->createSampleUsers();
         $this->call(MarketplaceCategorySeeder::class);
         $this->call(CategoryFieldSeeder::class);

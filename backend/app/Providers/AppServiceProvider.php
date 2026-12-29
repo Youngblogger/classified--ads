@@ -94,24 +94,10 @@ class AppServiceProvider extends ServiceProvider
             });
         });
 
-        // Rate limit for boost operations
-        RateLimiter::for('boost', function (Request $request) {
-            return Limit::perHour(5)->by($request->user()?->id ?? $request->ip())->response(function () {
-                return response()->json(['message' => 'Too many boost operations. Please try again later.'], 429);
-            });
-        });
-
         // Rate limit for image uploads
         RateLimiter::for('uploads', function (Request $request) {
             return Limit::perMinute(10)->by($request->user()?->id ?? $request->ip())->response(function () {
                 return response()->json(['message' => 'Too many uploads. Please slow down.'], 429);
-            });
-        });
-
-        // Rate limit for payment/verification
-        RateLimiter::for('payment', function (Request $request) {
-            return Limit::perMinute(10)->by($request->user()?->id ?? $request->ip())->response(function () {
-                return response()->json(['message' => 'Too many payment requests.'], 429);
             });
         });
 

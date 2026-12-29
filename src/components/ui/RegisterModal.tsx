@@ -75,7 +75,7 @@ export default function RegisterModal() {
         sessionStorage.clear();
       }
       const displayName = `${firstName.trim()} ${lastName.trim()}`.trim() || 'User';
-      const result = await authApi.registerLaravel(displayName, email, password, undefined, undefined, firstName.trim(), lastName.trim());
+      const result = await authApi.registerLaravel(displayName, email, password, undefined, firstName.trim(), lastName.trim());
       const regData: any = result?.data?.data;
 
       if (regData?.requires_verification) {

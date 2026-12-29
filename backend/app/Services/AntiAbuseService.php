@@ -18,10 +18,6 @@ class AntiAbuseService
     const MAX_ADS_SAME_CATEGORY_PER_DAY = 3;
     const MIN_TIME_BETWEEN_ADS = 60;
 
-    // Boost fraud limits
-    const MAX_BOOSTS_PER_DAY = 5;
-    const MAX_BOOST_AMOUNT_PER_DAY = 100000;
-
     // Message limits
     const MAX_MESSAGES_PER_MINUTE = 20;
     const MAX_CONVERSATIONS_PER_HOUR = 10;
@@ -101,53 +97,6 @@ class AntiAbuseService
         }
 
         return false;
-    }
-
-    public function checkBoostFraud(int $userId, float $amount, string $planType): array
-    {
-        $today = now()->startOfDay();
-        $hourAgo = now()->subHour();
-
-        $recentBoosts = DB::table('boosted_ads')
-            ->where('user_id', $userId)
-            ->where('created_at', '>=', $today)
-            ->get();
-
-        $boostCountToday = $recentBoosts->count();
-        $totalAmountToday = $recentBoosts->sum('amount_paid');
-
-        $user = User::find($userId);
-        $accountAge = $user ? now()->diffInDays($user->created_at) : 0;
-
-        $warnings = [];
-
-        if ($boostCountToday >= self::MAX_BOOSTS_PER_DAY) {
-            $warnings[] = 'Maximum boost purchases per day reached (' . self::MAX_BOOSTS_PER_DAY . ').';
-        }
-
-        if (($totalAmountToday + $amount) > self::MAX_BOOST_AMOUNT_PER_DAY) {
-            $warnings[] = 'Daily boost spending limit exceeded.';
-        }
-
-        if ($accountAge < 1 && $amount > 10000) {
-            $warnings[] = 'New account large boost flagged for review.';
-        }
-
-        $ip = request()->ip();
-        $ipBoostCount = DB::table('boosted_ads')
-            ->join('users', 'boosted_ads.user_id', '=', 'users.id')
-            ->where('boosted_ads.created_at', '>=', $hourAgo)
-            ->where('boosted_ads.amount_paid', '>=', $amount * 0.8)
-            ->count();
-
-        if ($ipBoostCount > 3) {
-            $warnings[] = 'Unusual boost activity detected from this network.';
-        }
-
-        return [
-            'allowed' => empty($warnings),
-            'warnings' => $warnings,
-        ];
     }
 
     public function checkRateLimit(string $action, string $key, int $maxAttempts, int $decaySeconds): bool

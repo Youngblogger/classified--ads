@@ -35,10 +35,6 @@ type AdSignal = {
   };
   specifications?: unknown[];
   attributes?: Record<string, unknown>;
-  boost_type?: string | null;
-  is_boosted?: boolean;
-  boost_status?: string | null;
-  boost_expires_at?: string | null;
   status?: string;
 };
 
@@ -138,13 +134,9 @@ export function rankAds<T extends AdSignal>(ads: T[]): T[] {
   const withScores = ads.map(ad => ({
     ...ad,
     _rankingScore: computeFinalRankingScore(ad),
-    _isBoosted: !!(ad.is_boosted && ad.boost_status === 'active' && ad.boost_expires_at && new Date(ad.boost_expires_at).getTime() > Date.now()),
   }));
 
   return withScores.sort((a, b) => {
-    const boostA = a._isBoosted ? 1 : 0;
-    const boostB = b._isBoosted ? 1 : 0;
-    if (boostA !== boostB) return boostB - boostA;
     return (b._rankingScore ?? 0) - (a._rankingScore ?? 0);
   });
 }

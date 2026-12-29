@@ -1,4 +1,3 @@
-import type { Ad } from '@/types';
 
 /**
  * Standard API response wrapper from http-client
@@ -62,23 +61,3 @@ export function extractError(response: SupabaseApiResponse<ApiResponse<unknown>>
   return null;
 }
 
-/**
- * Check if Paystack public key is configured.
- */
-export function isPaystackConfigured(): boolean {
-  const key = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
-  return !!key && key.length > 10 && key.startsWith('pk_');
-}
-
-/**
- * Validate environment config on first import.
- */
-if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
-  if (!process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY) {
-    console.warn('[Paystack] NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY is not set');
-  } else if (!process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY.startsWith('pk_')) {
-    console.warn('[Paystack] NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY does not start with pk_ (test key format)');
-  } else {
-    console.log('[Paystack] Public key is configured');
-  }
-}

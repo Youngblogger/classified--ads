@@ -5,7 +5,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { MapPin, Sparkles, ChevronRight, ShoppingBag, ChevronLeft } from 'lucide-react';
 import { useRecommendations } from '@/hooks/useAds';
-import { getBoostPlan, isBoostExpired } from '@/lib/boost-config';
 import { getAdMainImage } from '@/lib/image';
 
 const fallbackImage = '/fallback-category.svg';
@@ -16,20 +15,9 @@ function formatPrice(price: number): string {
   return '₦' + numPrice.toLocaleString('en-US');
 }
 
-function getBoostConfigForDisplay(ad: any) {
-  const boostType = ad.boost_type || ad.boostType;
-  if (!boostType) return null;
-  const plan = getBoostPlan(boostType);
-  if (!plan) return null;
-  if (ad.boost_status !== 'active') return null;
-  if (isBoostExpired(ad.boost_expires_at)) return null;
-  return { type: boostType, plan };
-}
-
 function RecommendCard({ item }: { item: any }) {
   const rawImageUrl = getAdMainImage(item);
   const imageUrl = (!rawImageUrl || rawImageUrl.includes('undefined') || rawImageUrl.includes('null')) ? fallbackImage : rawImageUrl;
-  const boostInfo = getBoostConfigForDisplay(item);
   const isFeatured = !!(item.is_featured || item.featured);
 
   const locationStr = item.state || (typeof item.location === 'object' ? item.location?.name : item.location) || '';
@@ -52,12 +40,6 @@ function RecommendCard({ item }: { item: any }) {
         />
         <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 to-transparent" />
         <div className="absolute top-2 left-2 flex flex-col gap-1">
-          {boostInfo && (
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 bg-gradient-to-r from-amber-400 to-amber-500 text-white text-[9px] font-bold rounded-full shadow-sm">
-              <ShoppingBag className="w-2.5 h-2.5" />
-              {boostInfo.plan?.name || 'Promoted'}
-            </span>
-          )}
           {isFeatured && (
             <span className="inline-flex items-center gap-0.5 px-2 py-0.5 bg-gradient-to-r from-blue-500 to-blue-600 text-white text-[9px] font-bold rounded-full shadow-sm">
               <Sparkles className="w-2.5 h-2.5" />

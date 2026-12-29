@@ -8,7 +8,6 @@ import { useAuthStore } from '@/lib/store';
 import { getReviewDisplayName, normalizeReviewerName } from '@/lib/reviewerName';
 import type { SellerReview } from '@/types';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
-import BusinessVerifiedBadge from '@/components/verification/BusinessVerifiedBadge';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -141,7 +140,6 @@ export default function SellerReviewCard({ review, onUpdate }: SellerReviewCardP
                   {getReviewDisplayName(revUser)}
                 </span>
                 {(revUser as any)?.is_verified_seller && <VerifiedSellerBadge size="sm" />}
-                {(revUser as any)?.is_verified_business && <BusinessVerifiedBadge size="sm" />}
               </div>
               <span className="text-xs text-gray-400">{formatDate(review.created_at)}</span>
             </div>

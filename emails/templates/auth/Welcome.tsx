@@ -38,7 +38,7 @@ export default function Welcome({ recipientName = 'there', previewText }: Welcom
           <br />
           <strong style={{ color: COLORS.primary }}>2.</strong> Connect with buyers and sellers via chat
           <br />
-          <strong style={{ color: COLORS.primary }}>3.</strong> Boost your ads for more visibility
+          <strong style={{ color: COLORS.primary }}>3.</strong> Save your favorite listings for later
         </Text>
       </SectionCard>
 

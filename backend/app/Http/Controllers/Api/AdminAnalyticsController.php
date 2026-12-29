@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\AnalyticsService;
-use App\Services\PaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -30,7 +29,7 @@ class AdminAnalyticsController extends Controller
     public function trends(Request $request)
     {
         $validated = $request->validate([
-            'metric' => 'required|in:ad_views,ad_clicks,ad_shares,ad_saves,boost_conversions,payments_successful,payments_failed,revenue',
+            'metric' => 'required|in:ad_views,ad_clicks,ad_shares,ad_saves,ads_created,ads_approved,ads_rejected',
             'days' => 'integer|min:1|max:365',
         ]);
 
@@ -42,12 +41,4 @@ class AdminAnalyticsController extends Controller
         ]);
     }
 
-    public function revenueBreakdown(Request $request)
-    {
-        $days = $request->input('days', 30);
-
-        return response()->json([
-            'data' => $this->analytics->getRevenueBreakdown($days),
-        ]);
-    }
 }

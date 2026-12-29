@@ -70,41 +70,9 @@ export interface AdExpiredProps extends BaseEmailProps {
   repostLink?: string;
 }
 
-export interface AdBoostedProps extends BaseEmailProps {
-  adTitle: string;
-  adSlug: string;
-  plan: string;
-  amount: string;
-  walletBalance: string;
-  expiryDate: string;
-  transactionId: string;
-}
 
-export interface BoostExpiringProps extends BaseEmailProps {
-  adTitle: string;
-  adSlug: string;
-  daysLeft: number;
-  renewLink?: string;
-}
 
-export interface PaymentReceiptProps extends BaseEmailProps {
-  receiptNumber: string;
-  paymentMethod: string;
-  date: string;
-  amount: string;
-  fees?: string;
-  total: string;
-  walletBalance: string;
-  items?: Array<{ name: string; price: string }>;
-}
 
-export interface WalletFundedProps extends BaseEmailProps {
-  amount: string;
-  method: string;
-  balance: string;
-  transactionId: string;
-  date: string;
-}
 
 export interface WithdrawalSuccessProps extends BaseEmailProps {
   amount: string;

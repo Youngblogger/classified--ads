@@ -7,7 +7,6 @@ export const adKeys = {
   infinite: (filters?: Record<string, any>) => ['ads', 'infinite', filters] as const,
   homepage: () => ['ads', 'homepage'] as const,
   trending: () => ['ads', 'trending'] as const,
-  boosted: () => ['ads', 'boosted'] as const,
   search: (query?: string) => ['ads', 'search', query] as const,
   similar: (adId: string | number) => ['ads', 'similar', adId] as const,
   user: (userId: string | number) => ['ads', 'user', userId] as const,
@@ -42,8 +41,6 @@ export const adminKeys = {
   all: ['admin'] as const,
   dashboard: () => [...adminKeys.all, 'dashboard'] as const,
   users: (filters?: Record<string, any>) => [...adminKeys.all, 'users', filters] as const,
-  payments: (filters?: Record<string, any>) => [...adminKeys.all, 'payments', filters] as const,
-  boosts: (filters?: Record<string, any>) => [...adminKeys.all, 'boosts', filters] as const,
   reports: (filters?: Record<string, any>) => [...adminKeys.all, 'reports', filters] as const,
   moderation: (filters?: Record<string, any>) => [...adminKeys.all, 'moderation', filters] as const,
 };
@@ -51,7 +48,6 @@ export const adminKeys = {
 export const userKeys = {
   all: ['users'] as const,
   profile: (id: string | number) => [...userKeys.all, 'profile', id] as const,
-  store: (id: string | number) => [...userKeys.all, 'store', id] as const,
   favorites: (userId: string | number) => [...userKeys.all, 'favorites', userId] as const,
 };
 

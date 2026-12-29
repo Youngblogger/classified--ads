@@ -43,18 +43,6 @@ class CdnService
         CacheService::invalidateAdCache($adId, $categorySlug);
     }
 
-    public function invalidateBoostCache(): void
-    {
-        $this->purge([
-            "/api/ads*boost*",
-            "/api/homepage*",
-            "/api/ads/featured*",
-        ]);
-
-        CacheService::clearBoostedAds();
-        CacheService::clearHomepage();
-    }
-
     public function invalidateHomepage(): void
     {
         $this->purge(["/api/homepage*"]);
@@ -211,7 +199,6 @@ class CdnService
             'ad_detail' => 600,
             'search_results' => 60,
             'user_profile' => 120,
-            'boost_plans' => 3600,
         ];
     }
 }

@@ -11,22 +11,18 @@ class CacheService
     const TTL_HOMEPAGE = 300;
     const TTL_CATEGORIES = 3600;
     const TTL_LOCATIONS = 3600;
-    const TTL_BOOSTED_ADS = 300;
     const TTL_AD_DETAIL = 600;
     const TTL_TRENDING_SEARCHES = 900;
     const TTL_CATEGORY_PAGE = 300;
-    const TTL_BOOST_PLANS = 3600;
     const TTL_UNREAD_COUNT = 60;
 
     // Cache key prefixes
     const KEY_HOMEPAGE = 'homepage_data';
     const KEY_CATEGORIES = 'categories';
     const KEY_LOCATIONS = 'locations';
-    const KEY_BOOSTED_ADS = 'boosted_ads_listing';
     const KEY_AD_DETAIL = 'ad_detail';
     const KEY_TRENDING = 'trending_searches';
     const KEY_CATEGORY_PAGE = 'category_page';
-    const KEY_BOOST_PLANS = 'boost_plans_active';
     const KEY_UNREAD_COUNT = 'unread_count';
 
     public static function remember(string $key, int $ttl, callable $callback, ?string $tag = null): mixed
@@ -112,22 +108,6 @@ class CacheService
         Cache::forget(self::KEY_LOCATIONS);
     }
 
-    // Boosted Ads Cache
-    public static function getBoostedAds(): mixed
-    {
-        return Cache::get(self::KEY_BOOSTED_ADS);
-    }
-
-    public static function setBoostedAds(mixed $data): void
-    {
-        Cache::put(self::KEY_BOOSTED_ADS, $data, self::TTL_BOOSTED_ADS);
-    }
-
-    public static function clearBoostedAds(): void
-    {
-        Cache::forget(self::KEY_BOOSTED_ADS);
-    }
-
     // Ad Detail Cache
     public static function getAdDetail(int $adId): mixed
     {
@@ -189,7 +169,6 @@ class CacheService
     {
         self::clearAdDetail($adId);
         self::clearHomepage();
-        self::clearBoostedAds();
 
         if ($categorySlug) {
             self::clearCategoryPage($categorySlug);
@@ -220,9 +199,7 @@ class CacheService
         self::clearHomepage();
         self::clearCategories();
         self::clearLocations();
-        self::clearBoostedAds();
         self::clearTrendingSearches();
         self::clearAllAdDetails();
-        Cache::forget(self::KEY_BOOST_PLANS);
     }
 }

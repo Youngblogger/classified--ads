@@ -103,20 +103,6 @@ class MonitoringService
         $this->increment("cache:{$operation}:{$type}:{$hour}");
     }
 
-    public function recordBoostMetric(string $metric, array $data = []): void
-    {
-        $hour = now()->format('Y-m-d-H');
-        $this->increment("boost:{$metric}:{$hour}");
-
-        if (!empty($data)) {
-            $key = self::METRICS_PREFIX . "boost_data:{$metric}:" . now()->format('Y-m-d');
-            $existing = Cache::get($key, []);
-            $existing[] = array_merge($data, ['timestamp' => now()->toIso8601String()]);
-            $existing = array_slice($existing, -100);
-            Cache::put($key, $existing, self::METRICS_TTL);
-        }
-    }
-
     public function getMetricsSummary(): array
     {
         $hour = now()->format('Y-m-d-H');

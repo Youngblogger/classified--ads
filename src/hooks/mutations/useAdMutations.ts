@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { adsApi, adminApi, growthApi } from '@/lib/api';
+import { adsApi, adminApi } from '@/lib/api';
 import { adKeys } from '@/lib/query-keys';
 import {
   syncAllCaches,
@@ -21,7 +21,6 @@ import toast from 'react-hot-toast';
 function invalidateSwrQueries(): void {
   invalidateSwrCache(/^ads\?/);
   invalidateSwrCache('homepage_data');
-  invalidateSwrCache('boosted_ads_listing');
   invalidateSwrCache(/^search/);
   invalidateSwrCache('categories');
   invalidateSwrCache(/^secure-control-9ja/);
@@ -203,7 +202,6 @@ export function useCreateAd() {
       invalidateSwrCache('dashboard');
       invalidateSwrCache(/^secure-control-9ja/);
       invalidateSwrCache('homepage_data');
-      invalidateSwrCache('boosted_ads_listing');
       broadcastCacheInvalidation();
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('ilist:cache-invalidate'));
@@ -345,25 +343,6 @@ export function useAdminFeatureAd() {
   });
 }
 
-export function useAdminPromoteAd() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (adId: number) => adminApi.promoteAd(adId),
-    onSuccess: () => {
-      toast.success('Ad promoted');
-      syncAllCaches(queryClient);
-    },
-    onError: (error) => {
-      handleMutationError(error);
-    },
-    onSettled: () => {
-      syncAdminCaches(queryClient);
-      invalidateSwrQueries();
-    },
-  });
-}
-
 export function useAdminUpdateAd() {
   const queryClient = useQueryClient();
 
@@ -383,49 +362,6 @@ export function useAdminUpdateAd() {
   });
 }
 
-// ─── User Boost Ad ─────────────────────────────────────────────────
-export function useBoostAd() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ adId, boost_type, duration_days }: { adId: number; boost_type: string; duration_days: number }) =>
-      growthApi.boostAd(adId, { boost_type, duration_days }),
-    onMutate: async ({ adId, boost_type }) => {
-      await queryClient.cancelQueries({ queryKey: adKeys.all });
-      const snapshot = queryClient.getQueriesData({ queryKey: adKeys.all });
-      updateAdInListCaches(queryClient, adId, { is_boosted: true, boost_type, boost_status: 'active' });
-      return { snapshot };
-    },
-    onSuccess: () => {
-      toast.success('Ad boosted');
-      syncAllCaches(queryClient);
-      syncAdListCaches(queryClient);
-      queryClient.invalidateQueries({ queryKey: ['wallet'] });
-      queryClient.invalidateQueries({ queryKey: ['boost', 'status'] });
-    },
-    onError: (error, _vars, context) => {
-      if (context?.snapshot) {
-        for (const [key, data] of context.snapshot) {
-          queryClient.setQueryData(key, data);
-        }
-      }
-      handleMutationError(error);
-    },
-    onSettled: () => {
-      invalidateSwrExact('boosted_ads_listing');
-      invalidateSwrCache('homepage_data');
-      invalidateSwrCache(/^ads/);
-      invalidateSwrCache(/^search/);
-      invalidateSwrCache('search/trending');
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('ilist:cache-invalidate'));
-        window.dispatchEvent(new CustomEvent('ilist:boost-activated'));
-      }
-    },
-  });
-}
-
-// ─── Combined hook for convenience ─────────────────────────────────
 export function useAdMutations() {
   return {
     closeAd: useCloseAd(),
@@ -439,8 +375,6 @@ export function useAdMutations() {
     rejectAd: useAdminRejectAd(),
     deleteAdAdmin: useAdminDeleteAd(),
     featureAd: useAdminFeatureAd(),
-    promoteAd: useAdminPromoteAd(),
     updateAdAdmin: useAdminUpdateAd(),
-    boostAd: useBoostAd(),
   };
 }

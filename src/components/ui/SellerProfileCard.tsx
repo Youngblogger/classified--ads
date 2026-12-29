@@ -9,7 +9,6 @@ import { BACKEND_URL } from '@/lib/config';
 import { followApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
-import BusinessVerifiedBadge from '@/components/verification/BusinessVerifiedBadge';
 import { formatSellerName, getUserInitials } from '@/lib/name-format';
 
 interface SellerProfileCardProps {
@@ -337,7 +336,7 @@ export default function SellerProfileCard({
                 </span>
               )}
               {((seller as any).is_verified_seller || seller.verified) && <VerifiedSellerBadge size={size === 'sm' ? 'sm' : 'md'} />}
-              {((seller as any).is_verified_business) && <BusinessVerifiedBadge size={size === 'sm' ? 'sm' : 'md'} />}
+
             </div>
             
             {/* Follow Button - inline with name */}

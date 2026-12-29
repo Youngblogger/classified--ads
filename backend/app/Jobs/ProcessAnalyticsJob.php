@@ -29,7 +29,6 @@ class ProcessAnalyticsJob implements ShouldQueue
                 'ad_view' => $this->processAdView(),
                 'ad_click' => $this->processAdClick(),
                 'search_query' => $this->processSearchQuery(),
-                'boost_impression' => $this->processBoostImpression(),
                 'recompute_quality_score' => $this->recomputeQualityScore($rankingService),
                 default => Log::warning('Unknown analytics action', ['action' => $this->action]),
             };
@@ -63,14 +62,6 @@ class ProcessAnalyticsJob implements ShouldQueue
         $cacheKey = 'search:trending:' . md5(strtolower(trim($query)));
         $count = (int) cache()->get($cacheKey, 0);
         cache()->put($cacheKey, $count + 1, 86400);
-    }
-
-    private function processBoostImpression(): void
-    {
-        $boostId = $this->data['boost_id'] ?? null;
-        if ($boostId) {
-            \App\Models\BoostedAd::where('id', $boostId)->increment('impressions');
-        }
     }
 
     private function recomputeQualityScore(RankingService $rankingService): void

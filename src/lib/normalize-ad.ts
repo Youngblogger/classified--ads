@@ -31,7 +31,6 @@ export interface NormalizedAdUser {
   verified: boolean;
   is_verified: boolean;
   is_verified_seller: boolean;
-  is_verified_business: boolean;
   rating_avg: number | null;
   response_time: number | null;
   completed_transactions: number | null;
@@ -68,14 +67,8 @@ export interface NormalizedAd {
   views: number;
   favorites_count: number;
   is_featured: boolean;
-  is_boosted: boolean;
-  boost_type: string | null;
-  boost_status: string | null;
-  boost_expires_at: string | null;
-  boost_plan: string | null;
   badge_label: string | null;
   badge_icon: string | null;
-  boost_priority_score: number;
   whatsapp: string;
   phone: string;
   sellerPhone: string;
@@ -426,7 +419,6 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       verified: !!(u.verified || u.is_verified || u.is_verified_seller),
       is_verified: !!(u.is_verified || u.verified),
       is_verified_seller: !!(u.is_verified_seller || u.is_verified || u.verified),
-      is_verified_business: !!u.is_verified_business,
       rating_avg: (u.rating_avg as number) ?? null,
       response_time: (u.response_time || u.response_time_avg) as number ?? null,
       completed_transactions: (u.completed_transactions as number) ?? null,
@@ -455,7 +447,6 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       verified: !!p.is_verified,
       is_verified: !!p.is_verified,
       is_verified_seller: !!p.is_verified,
-      is_verified_business: !!(p as Record<string, unknown>).is_verified_business,
       rating_avg: (p.rating_avg as number) ?? null,
       response_time: (p.response_time_avg as number) ?? null,
       completed_transactions: (p.completed_transactions as number) ?? null,
@@ -488,7 +479,6 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       verified: !!ad.is_verified,
       is_verified: !!ad.is_verified,
       is_verified_seller: !!ad.is_verified,
-      is_verified_business: false,
       rating_avg: null,
       response_time: null,
       completed_transactions: null,
@@ -569,14 +559,8 @@ export function normalizeAd(ad: unknown, isDetail = false): NormalizedAd | null 
     views: (a.views as number) || (a.views_count as number) || 0,
     favorites_count: (a.favorites_count as number) || 0,
     is_featured: !!(a.is_featured || a.featured),
-    is_boosted: !!a.is_boosted,
-    boost_type: a.boost_type ? String(a.boost_type) : null,
-    boost_status: a.boost_status ? String(a.boost_status) : null,
-    boost_expires_at: a.boost_expires_at ? String(a.boost_expires_at) : null,
-    boost_plan: a.boost_plan ? String(a.boost_plan) : null,
     badge_label: a.badge_label ? String(a.badge_label) : null,
     badge_icon: a.badge_icon ? String(a.badge_icon) : null,
-    boost_priority_score: (a.boost_priority_score as number) || 0,
     whatsapp: String(a.whatsapp || a.whatsapp_number || a.phone || a.sellerPhone || ''),
     phone: String(a.phone || a.phone_number || a.sellerPhone || ''),
     sellerPhone: String(a.sellerPhone || a.phone || a.phone_number || ''),
@@ -653,14 +637,8 @@ export function mapDbAdToUiAd(dbAd: Record<string, unknown>): NormalizedAd | nul
     views: (dbAd.views as number) || 0,
     favorites_count: (dbAd.favorites_count as number) || 0,
     is_featured: !!dbAd.is_featured,
-    is_boosted: !!dbAd.is_boosted,
-    boost_type: dbAd.boost_type ? String(dbAd.boost_type) : null,
-    boost_status: dbAd.boost_status ? String(dbAd.boost_status) : null,
-    boost_expires_at: dbAd.boost_expires_at ? String(dbAd.boost_expires_at) : null,
-    boost_plan: dbAd.boost_plan ? String(dbAd.boost_plan) : null,
     badge_label: dbAd.badge_label ? String(dbAd.badge_label) : null,
     badge_icon: dbAd.badge_icon ? String(dbAd.badge_icon) : null,
-    boost_priority_score: (dbAd.boost_priority_score as number) || 0,
     whatsapp: String(dbAd.whatsapp || dbAd.phone || ''),
     phone: String(dbAd.phone || ''),
     sellerPhone: String(dbAd.sellerPhone || dbAd.phone || ''),
@@ -701,7 +679,6 @@ export function mapDbAdToUiAd(dbAd: Record<string, unknown>): NormalizedAd | nul
       verified: !!(userObj.verified || userObj.is_verified),
       is_verified: !!(userObj.is_verified || userObj.verified),
       is_verified_seller: !!(userObj.is_verified_seller || userObj.is_verified || userObj.verified),
-      is_verified_business: !!userObj.is_verified_business,
       rating_avg: (userObj.rating_avg as number) ?? null,
       response_time: (userObj.response_time || userObj.response_time_avg) as number ?? null,
       completed_transactions: (userObj.completed_transactions as number) ?? null,

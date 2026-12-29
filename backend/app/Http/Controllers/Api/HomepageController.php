@@ -7,7 +7,6 @@ use App\Models\Ad;
 use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Location;
-use App\Services\BoostTierService;
 use App\Services\CacheService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -22,11 +21,9 @@ class HomepageController extends Controller
         $data = Cache::remember($cacheKey, CacheService::TTL_HOMEPAGE, function () {
             $featured = $this->getFeaturedAds();
             $latest = $this->getLatestAds();
-            $boosted = $this->getBoostedAdsForHomepage();
 
             return [
                 'featured' => $featured,
-                'boosted' => $boosted,
                 'latest' => $latest,
                 'categories' => $this->getCategories(),
                 'locations' => $this->getLocations(),
@@ -97,40 +94,6 @@ class HomepageController extends Controller
                 'is_primary' => (bool) $img->is_primary,
             ]),
         ];
-    }
-
-    private function getBoostedAdsForHomepage()
-    {
-        try {
-            $tierService = app(BoostTierService::class);
-            $boostData = $tierService->getBoostedAdsForListing();
-            $boostedAdIds = $boostData['boosted_ad_ids'] ?? [];
-
-            if (empty($boostedAdIds)) {
-                return [];
-            }
-
-            return Ad::with(['images', 'category', 'location'])
-                ->whereIn('ads.id', $boostedAdIds)
-                ->where('ads.status', 'active')
-                ->get()
-                ->map(function ($ad) use ($boostData) {
-                    $boostInfo = $boostData['boost_data'][$ad->id] ?? null;
-                    $formatted = $this->formatHomepageAd($ad);
-                    $formatted['is_boosted'] = true;
-                    $formatted['boost_status'] = 'active';
-                    $formatted['boost_type'] = $boostInfo['boost_type'] ?? null;
-                    $formatted['boost_plan'] = $boostInfo['plan_type'] ?? $boostInfo['boost_type'] ?? null;
-                    $formatted['boost_expires_at'] = $boostInfo['end_time']?->toIso8601String();
-                    $formatted['boost_priority_score'] = $boostInfo['priority_score'] ?? 0;
-
-                    return $formatted;
-                })
-                ->sortByDesc(fn ($ad) => $ad['boost_priority_score'] ?? 0)
-                ->values();
-        } catch (\Exception $e) {
-            return [];
-        }
     }
 
     private function getCategories()

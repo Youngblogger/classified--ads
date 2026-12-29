@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {
   Bell, User, ChevronDown, Check, BellOff,
-  LayoutDashboard, Package, Plus, CreditCard, Settings, LogOut,
+  LayoutDashboard, Package, Plus, Settings, LogOut,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { safeSlice } from '@/lib/safe-data';
@@ -212,14 +212,6 @@ export default function HeaderActions({
                   >
                     <Package className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                     My Ads
-                  </Link>
-                  <Link
-                    href="/dashboard/wallet"
-                    onClick={() => setProfileMenuOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
-                  >
-                    <CreditCard className="w-4 h-4 text-gray-400 dark:text-gray-500" />
-                    Wallet
                   </Link>
                   <Link
                     href="/dashboard/settings"

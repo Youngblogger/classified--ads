@@ -28,11 +28,8 @@ export interface User {
   email_verified_at?: string;
   phone_verified_at?: string;
   role?: string;
-  has_store?: boolean;
   is_verified_seller?: boolean;
   seller_verified_at?: string;
-  is_verified_business?: boolean;
-  business_verified_at?: string;
   verification_progress?: {
     phone_verified: boolean;
     email_verified: boolean;
@@ -108,14 +105,6 @@ export interface Ad {
   sellerPhone?: string;
   featured?: boolean;
   is_featured?: boolean;
-  is_boosted?: boolean;
-  boost_type?: 'silver' | 'gold' | 'platinum' | 'top' | 'featured' | 'highlight' | null;
-  boost_plan?: string | null;
-  boost_status?: string | null;
-  boost_expires_at?: string | null;
-  boost_end_time?: string | null;
-  boost_priority_score?: number;
-  plan_name?: string | null;
   badge_label?: string | null;
   badge_icon?: string | null;
   negotiable?: boolean;
@@ -333,58 +322,6 @@ export interface ApiError {
   errors?: Record<string, string[]>;
 }
 
-// Store Types
-export interface Store {
-  id: number;
-  user_id: number;
-  name: string;
-  slug: string;
-  description?: string;
-  logo?: string;
-  logo_url?: string;
-  banner?: string;
-  banner_url?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
-  location_id?: number;
-  website?: string;
-  social_links?: Record<string, string>;
-  is_verified: boolean;
-  verification_status: string;
-  verification_document?: string;
-  verified_at?: string;
-  verified_by?: number;
-  status: string;
-  settings?: Record<string, any>;
-  user?: User;
-  location?: Location;
-  followers_count?: number;
-  active_ads_count?: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface StoreFollower {
-  id: number;
-  store_id: number;
-  user_id: number;
-  user?: User;
-  created_at: string;
-}
-
-export interface StoreAnalytic {
-  id: number;
-  store_id: number;
-  date: string;
-  views: number;
-  unique_visitors: number;
-  followers_count: number;
-  ad_count: number;
-  contact_clicks: number;
-  whatsapp_clicks: number;
-  phone_clicks: number;
-}
 
 // Saved Search Types
 export interface SavedSearch {
@@ -400,25 +337,6 @@ export interface SavedSearch {
   updated_at: string;
 }
 
-// Business Verification Types
-export interface BusinessVerification {
-  id: number;
-  user_id: number;
-  business_name: string;
-  cac_number: string;
-  cac_document: string;
-  address_document?: string;
-  utility_bill?: string;
-  tax_registration?: string;
-  status: 'pending' | 'approved' | 'rejected';
-  rejection_reason?: string;
-  admin_notes?: string;
-  verified_at?: string;
-  reviewed_by?: number;
-  user?: User;
-  created_at: string;
-  updated_at: string;
-}
 
 // Verification Types
 export interface UserVerification {
@@ -445,7 +363,6 @@ export interface VerificationStatus {
   is_phone_verified: boolean;
   is_email_verified: boolean;
   is_identity_verified: boolean;
-  is_business_verified: boolean;
   verification_badges: string[];
 }
 
@@ -491,148 +408,6 @@ export interface AdPerformance {
   total_phone_clicks: number;
   total_whatsapp_clicks: number;
   total_shares: number;
-}
-
-// Boost Flow Types
-export interface BoostPackage {
-  id: number;
-  name: string;
-  type: string;
-  price: number;
-  formatted_price: string;
-  duration_days: number;
-  priority_score: number;
-  badge_label: string;
-  badge_icon: string;
-  color_scheme: {
-    gradient: string;
-    border: string;
-    glow: string;
-    text: string;
-    bg: string;
-    accent: string;
-  };
-  features: string[];
-  is_active: boolean;
-  sort_order: number;
-}
-
-export interface BoostOrderRequest {
-  plan_type: 'silver' | 'gold' | 'platinum';
-  payment_method?: 'wallet' | 'paystack';
-}
-
-export interface BoostOrderResponse {
-  success: boolean;
-  data: {
-    payment_intent?: string;
-    authorization_url?: string;
-    access_code?: string;
-    amount: number;
-    plan?: {
-      id: number;
-      type: string;
-      name: string;
-      price: number;
-      duration_days: number;
-    };
-    boost_id?: number;
-    paid_from?: string;
-    message?: string;
-  };
-}
-
-// ==============================
-//  HARDENED BOOST/PAYMENT TYPES
-// ==============================
-
-export interface BoostPlan {
-  id: number;
-  name: string;
-  slug?: string;
-  type: string;
-  description?: string;
-  price: number;
-  formatted_price?: string;
-  duration_days: number;
-  features: string[];
-  is_active: boolean;
-  priority_score?: number;
-  badge_label?: string;
-  badge_icon?: string;
-  color_scheme?: string;
-}
-
-export interface BoostAdRequest {
-  ad_id: number | string;
-  plan_id?: number;
-  plan_type?: string;
-  boost_type?: string;
-  price: number;
-  duration_days?: number;
-  payment_method: 'wallet' | 'paystack';
-}
-
-export interface BoostWalletResponseData {
-  boost_id: number;
-  amount: number;
-  paid_from: 'wallet';
-  plan?: BoostPlanSummary;
-  boost_type?: string;
-  duration_days?: number;
-  balance_after?: number;
-  message: string;
-}
-
-export interface BoostPaystackResponseData {
-  payment_intent: string;
-  authorization_url: string;
-  access_code?: string;
-  amount: number;
-  duration_days?: number;
-  plan?: BoostPlanSummary;
-  boost_type?: string;
-}
-
-export interface BoostPlanSummary {
-  id: number;
-  type: string;
-  name: string;
-  price: number;
-  duration_days: number;
-}
-
-export interface WalletBalanceData {
-  balance: number;
-  available_balance?: number;
-  pending_balance?: number;
-  currency?: string;
-}
-
-export interface PaymentVerificationData {
-  success?: boolean;
-  status?: string;
-  code?: string;
-  message?: string;
-  payment?: {
-    type?: string;
-    ad_id?: number;
-    reference?: string;
-  };
-}
-
-export interface BoostStatusData {
-  is_boosted: boolean;
-  has_active_boost?: boolean;
-  active_boost?: {
-    id: number;
-    boost_type: string;
-    start_time: string;
-    end_time: string;
-    time_remaining: string;
-    days_remaining: number;
-  } | null;
-  can_renew?: boolean;
 }
 
 // Upload Image Types

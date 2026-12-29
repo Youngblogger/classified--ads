@@ -3,18 +3,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ImageIcon, MapPin, Eye, Zap, X, Ban, RefreshCw, Pencil, Trash2, ExternalLink, Search, Play, PauseCircle } from 'lucide-react';
+import { ImageIcon, MapPin, Eye, X, Ban, RefreshCw, Pencil, Trash2, ExternalLink, Search, Play, PauseCircle } from 'lucide-react';
 import { adsApi } from '@/lib/api';
 import { getAdImageUrl, FALLBACK_IMAGE } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/store';
-import BoostAdModal from '@/components/ui/BoostAdModal';
-import PremiumBadge from '@/components/ui/PremiumBadge';
-import { getBoostCardClasses, getBoostConfig } from '@/lib/boost-config';
 import { Clock, ShieldCheck } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { useCloseAd, useDeleteAd, usePauseAd, useReactivateAd, useRenewAd, useBoostAd } from '@/hooks/mutations/useAdMutations';
+import { useCloseAd, useDeleteAd, usePauseAd, useReactivateAd, useRenewAd } from '@/hooks/mutations/useAdMutations';
 
 type StatusFilter = 'all' | 'active' | 'paused' | 'pending' | 'sold' | 'expired';
 
@@ -79,13 +76,6 @@ export default function MyAdsPage() {
     adTitle: null
   });
   const [deleting, setDeleting] = useState(false);
-  const [boostModal, setBoostModal] = useState<{ show: boolean; adId: number | null; adTitle: string | null; adCategory?: any; adPrice?: any }>({
-    show: false,
-    adId: null,
-    adTitle: null,
-    adCategory: null,
-    adPrice: null,
-  });
   const [closeModal, setCloseModal] = useState<{ show: boolean; adId: number | null; adTitle: string | null }>({
     show: false,
     adId: null,
@@ -117,7 +107,6 @@ export default function MyAdsPage() {
   const pauseAdMutation = usePauseAd();
   const reactivateAdMutation = useReactivateAd();
   const renewAdMutation = useRenewAd();
-  const boostAdMutation = useBoostAd();
 
   const fetchAds = useCallback(async () => {
     if (!hasHydrated || currentUserId === undefined) return;
@@ -162,10 +151,6 @@ export default function MyAdsPage() {
         },
       }
     );
-  };
-
-  const handlePromote = (adId: number, adTitle: string, adCategory?: any, adPrice?: any) => {
-    setBoostModal({ show: true, adId, adTitle, adCategory, adPrice });
   };
 
   const handleCloseClick = (adId: number, adTitle: string) => {
@@ -321,11 +306,10 @@ export default function MyAdsPage() {
       ) : filteredAds.length > 0 ? (
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
           {filteredAds.map((ad) => {
-            const boostCardClasses = getBoostCardClasses((ad as any).boost_type);
             return (
             <div
               key={ad.id}
-              className={`bg-white rounded-[7px] border border-gray-200/70 hover:border-gray-300 overflow-hidden hover:shadow-lg transition-all duration-200 group ${boostCardClasses}`}
+              className="bg-white rounded-[7px] border border-gray-200/70 hover:border-gray-300 overflow-hidden hover:shadow-lg transition-all duration-200 group"
             >
               {/* Image */}
               <div className="relative aspect-square bg-gray-100">
@@ -375,7 +359,6 @@ export default function MyAdsPage() {
                     </div>
                   );
                 })()}
-                <PremiumBadge boostType={(ad as any).boost_type} badgeIcon={(ad as any).badge_icon} size="sm" />
                 <div className="absolute top-3 right-3">
                   <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${(statusConfig[ad.status as keyof typeof statusConfig]?.class) || 'bg-gray-100 text-gray-800'}`}>
                     {(statusConfig[ad.status as keyof typeof statusConfig]?.label) || ad.status || 'Unknown'}
@@ -427,26 +410,6 @@ export default function MyAdsPage() {
                   <span>{formatDate(ad.created_at)}</span>
                 </div>
 
-                {/* Lifecycle / Boost Status */}
-                {ad.is_boosted && ad.boost_status === 'active' && (
-                  <div className={`mb-3 px-3 py-2 rounded-lg border ${ad.boost_type === 'platinum' ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200' : ad.boost_type === 'gold' ? 'bg-gradient-to-r from-slate-50 to-gray-50 border-slate-200' : 'bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200'}`}>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <Zap className={`w-3.5 h-3.5 ${ad.boost_type === 'platinum' ? 'text-blue-600' : ad.boost_type === 'gold' ? 'text-slate-500' : 'text-amber-600'}`} />
-                        <span className={`text-xs font-semibold ${ad.boost_type === 'platinum' ? 'text-blue-800' : ad.boost_type === 'gold' ? 'text-slate-800' : 'text-amber-800'}`}>
-                          {getBoostConfig(ad.boost_type)?.displayName || ad.plan_name || 'Boosted'} • Active
-                        </span>
-                      </div>
-                      {ad.boost_end_time && (
-                        <div className="flex items-center gap-1 text-[10px] text-amber-600">
-                          <Clock className="w-3 h-3" />
-                          <span>Expires {formatDate(ad.boost_end_time)}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
                 {/* Actions - Jiji/OLX style */}
                 <div className="border-t border-gray-100 pt-3">
                   {ad.status === 'active' && (
@@ -465,19 +428,6 @@ export default function MyAdsPage() {
                         <Pencil className="w-3.5 h-3.5 shrink-0 group-hover:rotate-12 transition-transform duration-200" />
                         <span>Edit</span>
                       </Link>
-                      <div className="col-span-2 grid grid-cols-2 gap-1.5">
-                        <button
-                          onClick={() => handlePromote(ad.id, ad.title, ad.category, ad.price)}
-                          className={`group col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-sm sm:text-xs font-bold tracking-wide active:scale-95 transition-all duration-200 shadow-sm ${
-                            ad.is_boosted
-                              ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-700 hover:to-pink-700 hover:shadow-lg hover:shadow-purple-200'
-                              : 'bg-gradient-to-r from-amber-500 to-orange-600 text-white hover:from-amber-600 hover:to-orange-700 hover:shadow-lg hover:shadow-amber-200'
-                          }`}
-                        >
-                          <Zap className="w-4 h-4 shrink-0 group-hover:scale-110 group-hover:animate-pulse transition-transform" />
-                          <span>{ad.is_boosted ? 'Manage Boost' : 'Boost Ad'}</span>
-                        </button>
-                      </div>
                       <button
                         onClick={() => handlePauseClick(ad.id, ad.title)}
                         className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-amber-50 to-yellow-50 border border-amber-200 rounded-xl text-sm sm:text-xs font-semibold text-amber-700 hover:from-amber-100 hover:to-yellow-100 hover:border-amber-300 hover:shadow-md hover:shadow-amber-100 active:scale-95 transition-all duration-200"
@@ -674,7 +624,7 @@ export default function MyAdsPage() {
               Are you sure you want to close <span className="font-semibold">&quot;{closeModal.adTitle}&quot;</span>?
             </p>
             <p className="text-sm text-gray-500 mb-6">
-              The ad will be marked as sold and any active boost will expire. You can renew it later.
+              The ad will be marked as sold and hidden from the marketplace.
             </p>
             <div className="flex gap-3">
               <button
@@ -809,14 +759,6 @@ export default function MyAdsPage() {
         </div>
       )}
 
-      <BoostAdModal
-        adId={boostModal.adId ?? 0}
-        adTitle={boostModal.adTitle ?? ''}
-        isOpen={boostModal.show}
-        onClose={() => setBoostModal({ show: false, adId: null, adTitle: null, adCategory: null, adPrice: null })}
-        adCategory={boostModal.adCategory}
-        adPrice={boostModal.adPrice}
-      />
     </div>
   );
 }

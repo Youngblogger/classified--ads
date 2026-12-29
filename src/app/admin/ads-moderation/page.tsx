@@ -31,7 +31,6 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DynamicField, { CategoryField } from '@/components/forms/DynamicField';
-import PremiumBadge from '@/components/ui/PremiumBadge';
 import { invalidateSwrCache, notifyCacheInvalidation } from '@/lib/cache-sync';
 import { normalizeAd } from '@/lib/normalize-ad';
 import { getAdImageUrl, getAdMainImage } from '@/lib/utils';
@@ -66,8 +65,6 @@ interface Ad {
   created_at: string;
   updated_at?: string;
   edited_by_admin?: boolean;
-  is_boosted?: boolean;
-  boost_type?: string | null;
 }
 
 interface Category {
@@ -1291,7 +1288,6 @@ export default function AdsModerationPage() {
   const triggerCacheSync = useCallback(() => {
     invalidateSwrCache(/^ads\?/);
     invalidateSwrCache('homepage_data');
-    invalidateSwrCache('boosted_ads_listing');
     invalidateSwrCache(/^search/);
     invalidateSwrCache(/^secure-control-9ja/);
     notifyCacheInvalidation();
@@ -1582,9 +1578,6 @@ export default function AdsModerationPage() {
                           <p className="text-sm text-gray-500">
                             ₦{Number(ad.price).toLocaleString()}
                           </p>
-                          {ad.is_boosted && (
-                            <PremiumBadge boostType={ad.boost_type} badgeIcon={(ad as any).badge_icon} size="sm" variant="inline" className="mt-0.5" />
-                          )}
                           {ad.edited_by_admin && (
                             <span className="text-xs text-purple-600 flex items-center gap-1">
                               <Edit2 className="w-3 h-3" /> Edited

@@ -11,7 +11,6 @@ import Footer from '@/components/layout/Footer';
 import SellerReviewCard from '@/components/reviews/SellerReviewCard';
 import type { SellerReview } from '@/types';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
-import BusinessVerifiedBadge from '@/components/verification/BusinessVerifiedBadge';
 import { formatSellerName, getUserInitials } from '@/lib/name-format';
 
 interface Review {
@@ -311,7 +310,7 @@ export default function SellerReviewsPage() {
               <div>
                 <h1 className="text-2xl font-bold text-dark flex items-center gap-2">{formatSellerName(seller) || 'Seller'}
                   {(seller as any)?.is_verified_seller && <VerifiedSellerBadge size="md" />}
-                  {(seller as any)?.is_verified_business && <BusinessVerifiedBadge size="md" />}
+
                 </h1>
                 <p className="text-gray-500">Seller Reviews</p>
               </div>

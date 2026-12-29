@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Bell, Mail, MessageSquare, Heart, Clock, Star, CreditCard, Loader2, Save } from 'lucide-react';
+import { ArrowLeft, Bell, Mail, MessageSquare, Heart, Clock, Loader2, Save } from 'lucide-react';
 import { api } from '@/lib/api';
 import toast from 'react-hot-toast';
 
@@ -15,8 +15,6 @@ interface NotificationPreferences {
   new_message: boolean;
   new_view: boolean;
   new_favorite: boolean;
-  promotion_updates: boolean;
-  payment_updates: boolean;
   marketing_emails: boolean;
   frequency: 'instant' | 'daily' | 'weekly';
 }
@@ -38,13 +36,6 @@ const notificationTypes = [
       { key: 'new_favorite', label: 'New Favorites', description: 'When someone saves your ad to favorites', icon: Heart },
     ],
   },
-  {
-    category: 'Promotions & Payments',
-    items: [
-      { key: 'promotion_updates', label: 'Promotion Updates', description: 'Updates about your promoted ads', icon: Star },
-      { key: 'payment_updates', label: 'Payment Updates', description: 'Wallet transactions and payments', icon: CreditCard },
-    ],
-  },
 ];
 
 export default function NotificationPreferencesPage() {
@@ -57,8 +48,6 @@ export default function NotificationPreferencesPage() {
     new_message: true,
     new_view: false,
     new_favorite: true,
-    promotion_updates: true,
-    payment_updates: true,
     marketing_emails: false,
     frequency: 'instant',
   });

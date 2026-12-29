@@ -34,11 +34,6 @@ class Ad extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function store(): BelongsTo
-    {
-        return $this->belongsTo(Store::class);
-    }
-
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
@@ -69,19 +64,9 @@ class Ad extends Model
         return $this->hasMany(Favorite::class);
     }
 
-    public function boostedAds(): HasMany
-    {
-        return $this->hasMany(BoostedAd::class);
-    }
-
     public function savedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'saved_ads')->withTimestamps();
-    }
-
-    public function activeBoost()
-    {
-        return $this->hasOne(BoostedAd::class)->where('status', 'active')->where('end_time', '>', now());
     }
 
     public function savedByCurrentUsers(): BelongsToMany
@@ -125,7 +110,7 @@ class Ad extends Model
 
     public function scopeForListing($query)
     {
-        return $query->with(['images', 'category', 'location', 'user', 'activeBoost.plan'])
+        return $query->with(['images', 'category', 'location', 'user'])
             ->active()
             ->orderBy('created_at', 'desc');
     }

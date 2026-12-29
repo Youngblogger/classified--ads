@@ -9,7 +9,6 @@ class AdDetailResource extends JsonResource
 {
     public function toArray($request): array
     {
-        $boost = $this->activeBoost;
         $specs = $this->buildSpecifications();
 
         return [
@@ -34,16 +33,6 @@ class AdDetailResource extends JsonResource
             'updated_at' => $this->updated_at?->toIso8601String(),
             'is_featured' => (bool) $this->is_featured,
             'is_verified' => (bool) $this->is_verified,
-            'is_boosted' => $boost !== null,
-            'boost_status' => $boost ? 'active' : null,
-            'boost_type' => $boost?->boost_type,
-            'boost_plan' => $boost?->plan?->type ?? $boost?->boost_type,
-            'boost_end_time' => $boost?->end_time?->toIso8601String(),
-            'boost_expires_at' => $boost?->end_time?->toIso8601String(),
-            'boost_priority_score' => $boost?->priority_score ?? 0,
-            'plan_name' => $boost?->plan?->name,
-            'badge_label' => $boost?->badge_label,
-            'badge_icon' => $boost?->plan?->badge_icon,
             'attributes' => $this->attributes ?? [],
             'specifications' => $specs,
             'images' => $this->relationLoaded('images')

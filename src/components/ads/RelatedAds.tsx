@@ -3,8 +3,6 @@
 import Link from 'next/link';
 import { MapPin, AlertCircle } from 'lucide-react';
 import { formatPrice, getAdMainImage } from '@/lib/utils';
-import PremiumBadge from '@/components/ui/PremiumBadge';
-import { getBoostCardClasses } from '@/lib/boost-config';
 import { useSimilarAds } from '@/hooks/useAds';
 import MasonryGrid from '@/components/ui/MasonryGrid';
 import { SafeImage } from '@/components/ui/SafeImage';
@@ -94,7 +92,6 @@ export default function RelatedAds({ currentAdId }: RelatedAdsProps) {
       ) : (
         <MasonryGrid>
           {ads.map((ad: any) => {
-            const boostCardCls = getBoostCardClasses(ad.boost_type);
             const imgUrl = getAdMainImage(ad);
             const fallbackImage = 'https://placehold.co/400x300/e2e8f0/94a3b8?text=No+Image';
 
@@ -102,7 +99,7 @@ export default function RelatedAds({ currentAdId }: RelatedAdsProps) {
               <Link
                 key={ad.id}
                 href={`/ad/${(ad.slug && ad.slug !== 'undefined') ? ad.slug : `ad-${ad.id}`}`}
-                className={`flex flex-col bg-white rounded-[7px] overflow-hidden border border-gray-100 hover:shadow-lg transition-all duration-200 group ${boostCardCls}`}
+                className="flex flex-col bg-white rounded-[7px] overflow-hidden border border-gray-100 hover:shadow-lg transition-all duration-200 group"
               >
                 <div className="relative w-full overflow-hidden bg-gray-100 rounded-t-[7px] leading-[0] max-h-[340px]">
                   <SafeImage
@@ -112,9 +109,6 @@ export default function RelatedAds({ currentAdId }: RelatedAdsProps) {
                     containerClassName="w-full"
                     objectFit="cover"
                   />
-                  <div className="absolute top-1.5 left-1.5 z-10">
-                    <PremiumBadge boostType={ad.boost_type} badgeIcon={(ad as any).badge_icon} size="sm" />
-                  </div>
                 </div>
                 <div className="flex-1 p-1.5">
                   <div className="flex items-center justify-between flex-wrap gap-0.5 mb-0.5">
@@ -131,12 +125,10 @@ export default function RelatedAds({ currentAdId }: RelatedAdsProps) {
                   {ad.short_description && (
                     <p className="text-[11px] text-gray-500 mt-0.5 line-clamp-1">{ad.short_description}</p>
                   )}
-                  {!ad.boost_type && (
                   <div className="flex items-center gap-1 mt-0.5 text-[11px] text-gray-400">
                     <MapPin className="w-2.5 h-2.5 flex-shrink-0" />
                     <span className="truncate">{ad.state && ad.lga ? `${ad.state}, ${ad.lga}` : ''}</span>
                   </div>
-                  )}
                 </div>
               </Link>
             );

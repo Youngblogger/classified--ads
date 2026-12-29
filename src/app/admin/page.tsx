@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Users, FileText, Flag, BarChart3, TrendingUp, CreditCard, FolderTree } from 'lucide-react';
+import { Users, FileText, Flag, BarChart3, TrendingUp, FolderTree } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 
 interface DashboardStats {
@@ -10,8 +10,6 @@ interface DashboardStats {
   total_ads?: number;
   pending_approvals?: number;
   active_reports?: number;
-  total_revenue?: number;
-  active_boosts?: number;
 }
 
 const statCards = [
@@ -20,8 +18,6 @@ const statCards = [
   { label: 'Pending Approvals', key: 'pending_approvals', icon: TrendingUp, href: '/admin/ads/approval', color: 'bg-amber-500' },
   { label: 'Active Reports', key: 'active_reports', icon: Flag, href: '/admin/reports', color: 'bg-red-500' },
   { label: 'Categories', key: null, icon: FolderTree, href: '/admin/categories', color: 'bg-purple-500' },
-  { label: 'Revenue', key: 'total_revenue', icon: CreditCard, href: '/admin/payments', color: 'bg-sky-500', prefix: '₦' },
-  { label: 'Active Boosts', key: 'active_boosts', icon: TrendingUp, href: '/admin/boosts', color: 'bg-indigo-500' },
   { label: 'Analytics', key: null, icon: BarChart3, href: '/admin/analytics', color: 'bg-rose-500' },
 ];
 
@@ -62,13 +58,7 @@ export default function AdminDashboardPage() {
         {statCards.map((card) => {
           const Icon = card.icon;
           const value = card.key ? stats[card.key as keyof DashboardStats] : undefined;
-          const displayValue = card.key
-            ? loading
-              ? '...'
-              : card.prefix
-                ? card.prefix + formatNumber(value)
-                : formatNumber(value)
-            : '—';
+          const displayValue = card.key ? (loading ? '...' : formatNumber(value)) : '-';
 
           return (
             <Link

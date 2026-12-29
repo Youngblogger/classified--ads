@@ -22,16 +22,11 @@ import {
   CheckCircle,
   ChevronRight,
   Type,
-  CreditCard,
-  TrendingUp,
   Search,
   Eye,
   EyeOff,
   AlertCircle,
-  Building2,
   Share2,
-  Mail,
-  Zap,
 } from 'lucide-react';
 import { useAdminAuthStore } from '@/lib/admin-store';
 import { api, adminApiClient } from '@/lib/api';
@@ -56,10 +51,6 @@ const navigation: NavItem[] = [
   { name: 'Reviews Management', href: '/admin/reviews', icon: Star },
   { name: 'Reports & Abuse', href: '/admin/reports', icon: Flag },
   { name: 'Banners & Ads', href: '/admin/banners', icon: Image },
-  { name: 'Promotions', href: '/admin/promotions', icon: TrendingUp },
-  { name: 'Bank Transfers', href: '/admin/bank-transfers', icon: Building2 },
-  { name: 'Payments', href: '/admin/payments', icon: CreditCard },
-  { name: 'Boost Management', href: '/admin/boosts', icon: Zap },
   { name: 'Analytics', href: '/admin/analytics', icon: BarChart3 },
   { name: 'Search Analytics', href: '/admin/search-analytics', icon: Search },
   { name: 'Broadcasts', href: '/admin/broadcasts', icon: Send },

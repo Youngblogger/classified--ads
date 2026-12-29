@@ -3,8 +3,6 @@
 namespace App\Services;
 
 use App\Models\Ad;
-use App\Models\BoostedAd;
-use App\Models\BoostPlan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -14,18 +12,15 @@ class RankingService
     const CACHE_TTL = 300;
     const CACHE_PREFIX = 'ranking:feed:';
 
-    const WEIGHT_BOOST_TIER = 0.35;
-    const WEIGHT_RECENCY = 0.20;
-    const WEIGHT_ENGAGEMENT = 0.25;
-    const WEIGHT_LOCATION = 0.10;
-    const WEIGHT_QUALITY = 0.10;
+    const WEIGHT_RECENCY = 0.30;
+    const WEIGHT_ENGAGEMENT = 0.40;
+    const WEIGHT_LOCATION = 0.15;
+    const WEIGHT_QUALITY = 0.15;
 
-    private BoostTierService $boostTierService;
     private CacheService $cacheService;
 
-    public function __construct(BoostTierService $boostTierService, CacheService $cacheService)
+    public function __construct(CacheService $cacheService)
     {
-        $this->boostTierService = $boostTierService;
         $this->cacheService = $cacheService;
     }
 
@@ -62,7 +57,6 @@ class RankingService
             Cache::forget($key);
         }
         Cache::forget(self::CACHE_PREFIX . 'keys');
-        Cache::forget(CacheService::KEY_BOOSTED_ADS);
     }
 
     private function buildCacheKey(array $params): string
@@ -87,7 +81,7 @@ class RankingService
         // to seeded ads or ads with processing_status='completed', which excluded
         // all normal user-posted ads (processing_status='pending') and made the
         // discovery feed return zero results. status='active' already gates visibility.
-        $query = Ad::with(['images', 'category', 'location', 'activeBoost.plan', 'user'])
+        $query = Ad::with(['images', 'category', 'location', 'user'])
             ->active();
 
         if ($categoryId) {
@@ -97,9 +91,6 @@ class RankingService
         if ($locationId) {
             $query->where('location_id', $locationId);
         }
-
-        $boostData = $this->boostTierService->getBoostedAdsForListing();
-        $boostedIds = $boostData['boosted_ad_ids'] ?? [];
 
         $allAds = $query->select([
             'id', 'user_id', 'category_id', 'location_id', 'title', 'slug', 'price',
@@ -112,9 +103,6 @@ class RankingService
 
     private function rankAds(iterable $ads, ?int $userId, ?int $userLocationId): array
     {
-        $boostData = $this->boostTierService->getBoostedAdsForListing();
-        $boostDataMap = $boostData['boost_data'] ?? [];
-
         $maxViews = 1;
         $maxClicks = 1;
         $maxSaves = 1;
@@ -141,40 +129,19 @@ class RankingService
         foreach ($ads as $ad) {
             $score = 0;
 
-            // 1. Boost tier weight (35%)
-            $boostInfo = $boostDataMap[$ad->id] ?? null;
-            $boostScore = 0;
-            if ($boostInfo) {
-                $tierScore = match ($boostInfo['plan_name'] ?? $boostInfo['boost_type'] ?? '') {
-                    'Platinum' => 1.0,
-                    'Gold' => 0.7,
-                    'Silver' => 0.4,
-                    default => 0.2,
-                };
-                $boostScore = $tierScore;
-
-                $daysRemaining = 0;
-                if (!empty($boostInfo['boost_end_time'])) {
-                    $endTime = strtotime($boostInfo['boost_end_time']);
-                    $daysRemaining = max(0, ($endTime - time()) / 86400);
-                    $boostScore *= min(1, 0.5 + ($daysRemaining / 30));
-                }
-            }
-            $score += $boostScore * self::WEIGHT_BOOST_TIER;
-
-            // 2. Recency score (20%)
+            // 1. Recency score (30%)
             $hoursSinceCreation = max(1, now()->diffInHours($ad->created_at));
             $recencyScore = max(0, 1 - log($hoursSinceCreation + 1) / log(8760));
             $score += $recencyScore * self::WEIGHT_RECENCY;
 
-            // 3. Engagement score (25%)
+            // 2. Engagement score (40%)
             $viewsNorm = min(1, (int) $ad->views / $maxViews);
             $clicksNorm = min(1, (int) $ad->clicks_count / $maxClicks);
             $savesNorm = min(1, ($savedCounts[$ad->id] ?? 0) / $maxSaves);
             $engagementScore = ($viewsNorm * 0.4) + ($clicksNorm * 0.35) + ($savesNorm * 0.25);
             $score += $engagementScore * self::WEIGHT_ENGAGEMENT;
 
-            // 4. Location relevance (10%)
+            // 3. Location relevance (15%)
             $locationScore = 0;
             if ($userLocationId && $ad->location_id) {
                 $locationScore = $ad->location_id === $userLocationId ? 1.0 : 0.3;
@@ -183,7 +150,7 @@ class RankingService
             }
             $score += $locationScore * self::WEIGHT_LOCATION;
 
-            // 5. Quality score (10%)
+            // 4. Quality score (15%)
             $qualityScore = 0.5;
             if ($ad->quality_score !== null) {
                 $qualityScore = min(1, max(0, (float) $ad->quality_score / 100));
@@ -340,18 +307,6 @@ private function diversifyRanked(array $ranked, int $maxPerSeller = 2, int $perP
 
     return $result;
 }
-
-    public function getBoostPriorityScore(string $planType, int $daysRemaining): float
-    {
-        $tierScore = match ($planType) {
-            'Platinum', 'platinum' => 1.0,
-            'Gold', 'gold' => 0.7,
-            'Silver', 'silver' => 0.4,
-            default => 0.2,
-        };
-        $timeDecay = min(1, 0.5 + ($daysRemaining / 30));
-        return $tierScore * $timeDecay;
-    }
 
     public function computeAdsQualityScore(int $adId): void
     {

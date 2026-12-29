@@ -7,7 +7,6 @@ import axios from 'axios';
 import { useAuthStore } from '@/lib/store';
 import { getReviewDisplayName, normalizeReviewerName } from '@/lib/reviewerName';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
-import BusinessVerifiedBadge from '@/components/verification/BusinessVerifiedBadge';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -130,7 +129,7 @@ export default function ReviewCard({ review, onReport }: ReviewCardProps) {
           <div className="flex items-center gap-2 mb-1">
             <span className="font-semibold text-dark">{getReviewDisplayName(review.user)}</span>
             {(review.user as any).is_verified_seller && <VerifiedSellerBadge size="sm" />}
-            {(review.user as any).is_verified_business && <BusinessVerifiedBadge size="sm" />}
+
             {review.is_verified && (
               <span className="flex items-center gap-1 text-xs text-green-600 bg-green-50 px-2 py-0.5 rounded-full">
                 <CheckCircle className="w-3 h-3" />

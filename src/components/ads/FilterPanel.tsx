@@ -73,7 +73,6 @@ export default function FilterPanel({
   });
   const [localSearch, setLocalSearch] = useState(externalSearchQuery || '');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [premiumOnly, setPremiumOnly] = useState(false);
   const syncTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const metaUrl = categorySlug
@@ -189,11 +188,10 @@ export default function FilterPanel({
     }
     if (locationSlug) chips.push({ label: selectedLocationState || locationSlug, onRemove: () => onLocationChange?.('', '') });
     if (verifiedOnly) chips.push({ label: 'Verified only', onRemove: () => setVerifiedOnly(false) });
-    if (premiumOnly) chips.push({ label: 'Premium ads', onRemove: () => setPremiumOnly(false) });
     return chips;
-  }, [priceMin, priceMax, condition, locationSlug, selectedLocationState, verifiedOnly, premiumOnly, conditions, onLocationChange]);
+  }, [priceMin, priceMax, condition, locationSlug, selectedLocationState, verifiedOnly, conditions, onLocationChange]);
 
-  const hasAnyFilter = priceMin || priceMax || condition || locationSlug || lgaParam || verifiedOnly || premiumOnly;
+  const hasAnyFilter = priceMin || priceMax || condition || locationSlug || lgaParam || verifiedOnly;
 
   if (isLoading || !meta) {
     return (
@@ -246,7 +244,7 @@ export default function FilterPanel({
               </span>
             ))}
             {activeChips.length > 1 && (
-              <button onClick={() => { setPriceMin(''); setPriceMax(''); setCondition(''); onLocationChange?.('', ''); setVerifiedOnly(false); setPremiumOnly(false); }} className="text-[11px] text-gray-400 hover:text-gray-600 underline px-1">
+              <button onClick={() => { setPriceMin(''); setPriceMax(''); setCondition(''); onLocationChange?.('', ''); setVerifiedOnly(false); }} className="text-[11px] text-gray-400 hover:text-gray-600 underline px-1">
                 Clear all
               </button>
             )}
@@ -414,7 +412,6 @@ export default function FilterPanel({
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-gray-400" />
             <span className="text-sm font-semibold text-gray-900">Trust</span>
-            {(verifiedOnly || premiumOnly) && <span className="w-2 h-2 rounded-full bg-primary-500" />}
           </div>
           <ChevronDown className={cn('w-4 h-4 text-gray-400 transition-transform', !collapsedSections.trust && 'rotate-180')} />
         </button>
@@ -427,15 +424,6 @@ export default function FilterPanel({
               </div>
               <button onClick={() => setVerifiedOnly(!verifiedOnly)} className={cn('relative w-8 h-4 rounded-full transition-colors', verifiedOnly ? 'bg-primary-500' : 'bg-gray-200')}>
                 <div className={cn('absolute top-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform', verifiedOnly ? 'translate-x-4' : 'translate-x-0.5')} />
-              </button>
-            </label>
-            <label className="flex items-center justify-between py-1.5 cursor-pointer group">
-              <div className="flex items-center gap-2.5">
-                <Star className="w-3.5 h-3.5 text-amber-500" />
-                <span className="text-xs text-gray-600 group-hover:text-gray-900">Premium ads only</span>
-              </div>
-              <button onClick={() => setPremiumOnly(!premiumOnly)} className={cn('relative w-8 h-4 rounded-full transition-colors', premiumOnly ? 'bg-primary-500' : 'bg-gray-200')}>
-                <div className={cn('absolute top-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform', premiumOnly ? 'translate-x-4' : 'translate-x-0.5')} />
               </button>
             </label>
           </div>

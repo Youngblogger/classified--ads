@@ -109,27 +109,13 @@ export default function TermsOfServicePage() {
               </section>
 
               <section>
-                <h2 className="text-xl font-semibold text-dark mb-4">Transactions & Payments</h2>
+                <h2 className="text-xl font-semibold text-dark mb-4">Direct Transactions</h2>
                 <div className="space-y-4">
                   <div className="bg-gray-50 rounded-xl p-4">
                     <h4 className="font-medium text-dark mb-2">Direct Transactions</h4>
                     <p className="text-gray-600 text-sm">
                       All transactions between buyers and sellers are conducted directly. We are not a party to any 
                       transaction between users and do not hold funds on behalf of users.
-                    </p>
-                  </div>
-                  <div className="bg-gray-50 rounded-xl p-4">
-                    <h4 className="font-medium text-dark mb-2">Fees</h4>
-                    <p className="text-gray-600 text-sm">
-                      Certain services may incur fees, which will be clearly disclosed before you proceed. All fees 
-                      are non-refundable unless otherwise stated.
-                    </p>
-                  </div>
-                  <div className="bg-gray-50 rounded-xl p-4">
-                    <h4 className="font-medium text-dark mb-2">Escrow Services</h4>
-                    <p className="text-gray-600 text-sm">
-                      For eligible transactions, we may offer escrow services. Terms and conditions for escrow 
-                      services are provided separately.
                     </p>
                   </div>
                 </div>

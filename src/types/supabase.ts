@@ -1,4 +1,4 @@
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+﻿export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export interface Database {
   public: {
@@ -53,16 +53,6 @@ export interface Database {
         Insert: NotificationInsert
         Update: NotificationUpdate
       }
-      boost_plans: {
-        Row: BoostPlan
-        Insert: BoostPlanInsert
-        Update: BoostPlanUpdate
-      }
-      boosted_listings: {
-        Row: BoostedListing
-        Insert: BoostedListingInsert
-        Update: BoostedListingUpdate
-      }
       reports: {
         Row: Report
         Insert: ReportInsert
@@ -72,11 +62,6 @@ export interface Database {
         Row: Review
         Insert: ReviewInsert
         Update: ReviewUpdate
-      }
-      transactions: {
-        Row: Transaction
-        Insert: TransactionInsert
-        Update: TransactionUpdate
       }
       verification_requests: {
         Row: VerificationRequest
@@ -104,11 +89,7 @@ export interface Database {
     Enums: {
       listing_status: 'active' | 'inactive' | 'sold' | 'expired' | 'draft' | 'pending' | 'rejected'
       verification_status: 'pending' | 'approved' | 'rejected' | 'not_submitted'
-      boost_plan_type: 'gold' | 'platinum' | 'diamond'
-      boost_status: 'active' | 'expired' | 'cancelled'
       report_status: 'pending' | 'resolved' | 'dismissed'
-      transaction_status: 'pending' | 'completed' | 'failed' | 'refunded'
-      transaction_type: 'credit' | 'debit'
       user_role: 'user' | 'admin' | 'superadmin'
     }
   }
@@ -250,12 +231,6 @@ export interface Listing {
   condition: string | null
   status: listing_status
   is_featured: boolean
-  is_boosted: boolean
-  boost_type: string | null
-  boost_plan: string | null
-  boost_status: string | null
-  boost_expires_at: string | null
-  boost_priority_score: number
   negotiable: boolean
   views_count: number
   favorites_count: number
@@ -288,12 +263,6 @@ export interface ListingInsert {
   condition?: string | null
   status?: listing_status
   is_featured?: boolean
-  is_boosted?: boolean
-  boost_type?: string | null
-  boost_plan?: string | null
-  boost_status?: string | null
-  boost_expires_at?: string | null
-  boost_priority_score?: number
   negotiable?: boolean
   views_count?: number
   favorites_count?: number
@@ -322,12 +291,6 @@ export interface ListingUpdate {
   condition?: string | null
   status?: listing_status
   is_featured?: boolean
-  is_boosted?: boolean
-  boost_type?: string | null
-  boost_plan?: string | null
-  boost_status?: string | null
-  boost_expires_at?: string | null
-  boost_priority_score?: number
   negotiable?: boolean
   whatsapp_number?: string | null
   phone_number?: string | null
@@ -519,99 +482,6 @@ export interface NotificationUpdate {
   read_at?: string | null
 }
 
-type boost_plan_type = Database['public']['Enums']['boost_plan_type']
-type boost_status = Database['public']['Enums']['boost_status']
-
-export interface BoostPlan {
-  id: string
-  name: string
-  type: boost_plan_type
-  price: number
-  duration_days: number
-  priority_score: number
-  badge_label: string
-  badge_icon: string | null
-  color_scheme: Json | null
-  features: Json | null
-  is_active: boolean
-  sort_order: number
-  created_at: string
-  updated_at: string
-}
-
-export interface BoostPlanInsert {
-  id?: string
-  name: string
-  type: boost_plan_type
-  price: number
-  duration_days: number
-  priority_score?: number
-  badge_label?: string
-  badge_icon?: string | null
-  color_scheme?: Json | null
-  features?: Json | null
-  is_active?: boolean
-  sort_order?: number
-  created_at?: string
-  updated_at?: string
-}
-
-export interface BoostPlanUpdate {
-  name?: string
-  type?: boost_plan_type
-  price?: number
-  duration_days?: number
-  priority_score?: number
-  badge_label?: string
-  badge_icon?: string | null
-  color_scheme?: Json | null
-  features?: Json | null
-  is_active?: boolean
-  sort_order?: number
-  updated_at?: string
-}
-
-export interface BoostedListing {
-  id: string
-  listing_id: string
-  user_id: string
-  plan_id: string
-  boost_type: boost_plan_type
-  status: boost_status
-  start_date: string
-  end_date: string
-  payment_amount: number
-  payment_reference: string | null
-  payment_status: string
-  auto_renew: boolean
-  created_at: string
-  updated_at: string
-}
-
-export interface BoostedListingInsert {
-  id?: string
-  listing_id: string
-  user_id: string
-  plan_id: string
-  boost_type: boost_plan_type
-  status?: boost_status
-  start_date: string
-  end_date: string
-  payment_amount: number
-  payment_reference?: string | null
-  payment_status?: string
-  auto_renew?: boolean
-  created_at?: string
-  updated_at?: string
-}
-
-export interface BoostedListingUpdate {
-  status?: boost_status
-  payment_status?: string
-  auto_renew?: boolean
-  updated_at?: string
-}
-
 type report_status = Database['public']['Enums']['report_status']
 
 export interface Report {
@@ -659,7 +529,6 @@ export interface Review {
   rating: number
   comment: string | null
   is_approved: boolean
-  transaction_id: string | null
   created_at: string
   updated_at: string
 }
@@ -674,7 +543,6 @@ export interface ReviewInsert {
   rating: number
   comment?: string | null
   is_approved?: boolean
-  transaction_id?: string | null
   created_at?: string
   updated_at?: string
 }
@@ -685,44 +553,6 @@ export interface ReviewUpdate {
   is_approved?: boolean
   seller_id?: string | null
   buyer_id?: string | null
-  transaction_id?: string | null
-  updated_at?: string
-}
-
-type transaction_status = Database['public']['Enums']['transaction_status']
-type transaction_type = Database['public']['Enums']['transaction_type']
-
-export interface Transaction {
-  id: string
-  user_id: string
-  type: transaction_type
-  amount: number
-  currency: string
-  reference: string | null
-  description: string | null
-  status: transaction_status
-  metadata: Json | null
-  created_at: string
-  updated_at: string
-}
-
-export interface TransactionInsert {
-  id?: string
-  user_id: string
-  type: transaction_type
-  amount: number
-  currency?: string
-  reference?: string | null
-  description?: string | null
-  status?: transaction_status
-  metadata?: Json | null
-  created_at?: string
-  updated_at?: string
-}
-
-export interface TransactionUpdate {
-  status?: transaction_status
-  metadata?: Json | null
   updated_at?: string
 }
 

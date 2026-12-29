@@ -8,10 +8,7 @@ import { getAdCardImage } from '@/lib/image';
 import { memo, useEffect, useState } from 'react';
 import { subscribeWatermark } from '@/lib/image';
 import { SafeImage } from './SafeImage';
-import PremiumBadge from './PremiumBadge';
-import PromotedBadge from './PromotedBadge';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
-import { getBoostCardClasses } from '@/lib/boost-config';
 import { formatSellerName } from '@/lib/name-format';
 
 interface AdCardProps {
@@ -59,9 +56,6 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
   const safeSlug = ad.slug && ad.slug !== 'undefined' ? ad.slug : `ad-${safeId}`;
   const safeHref = `/ad/${encodeURIComponent(safeSlug)}`;
 
-  const boostType = (ad as any)?.boost_type;
-  const cardBoostClasses = getBoostCardClasses(boostType);
-
   const getLocationDisplay = () => {
     const stateName = ad.state || (typeof ad.location === 'object' ? ad.location?.name : ad.location) || '';
     if (stateName && ad.lga) return `${stateName}, ${ad.lga}`;
@@ -73,7 +67,7 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
   return (
     <Link
       href={safeHref}
-      className={`flex flex-col bg-white rounded-xl overflow-hidden border border-gray-200/70 hover:border-gray-300 hover:shadow-lg transition-all duration-200 group ${cardBoostClasses}`}
+      className="flex flex-col bg-white rounded-xl overflow-hidden border border-gray-200/70 hover:border-gray-300 hover:shadow-lg transition-all duration-200 group"
     >
       <div className="relative w-full overflow-hidden bg-gray-100 rounded-t-xl leading-[0]">
         <SafeImage
@@ -86,9 +80,6 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
           width={imgWidth}
           height={imgHeight}
         />
-        <div className="absolute top-1.5 left-1.5 z-10 flex flex-col gap-1">
-          {boostType && <PremiumBadge boostType={boostType} badgeIcon={(ad as any).badge_icon} size="sm" />}
-        </div>
         {(ad as any).user?.is_verified && (
           <div className="absolute top-1.5 right-1.5 z-10">
             <VerifiedSellerBadge size="sm" />
@@ -130,11 +121,6 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
             </div>
           )}
         </div>
-        {boostType && (
-          <div className="flex items-center justify-end mt-1">
-            <PromotedBadge boostType={boostType} badgeIcon={(ad as any).badge_icon} />
-          </div>
-        )}
       </div>
     </Link>
   );
@@ -146,10 +132,6 @@ const AdCard = memo(AdCardComponent, (prevProps, nextProps) => {
   const na = nextProps.ad as any;
   if (prevProps.ad.id !== nextProps.ad.id) return false;
   if (prevProps.priority !== nextProps.priority) return false;
-  if (pa.is_boosted !== na.is_boosted) return false;
-  if (pa.boost_type !== na.boost_type) return false;
-  if (pa.boost_status !== na.boost_status) return false;
-  if (pa.boost_expires_at !== na.boost_expires_at) return false;
   if (pa.is_featured !== na.is_featured) return false;
   if (prevProps.ad.status !== nextProps.ad.status) return false;
   if (prevProps.ad.price !== nextProps.ad.price) return false;

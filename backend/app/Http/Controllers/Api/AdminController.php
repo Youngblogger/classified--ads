@@ -8,13 +8,7 @@ use App\Models\User;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\Notification;
-use App\Models\Transaction;
-use App\Models\Wallet;
-use App\Models\PaymentIntent;
-use App\Models\BoostedAd;
-use App\Models\Store;
 use App\Models\UserVerification;
-use App\Models\BusinessVerification;
 use App\Services\NotificationService;
 use App\Services\AdminEmailNotificationService;
 use App\Services\CacheService;
@@ -44,9 +38,6 @@ class AdminController extends Controller
             'total_views' => Ad::sum('views'),
             'new_users_today' => User::whereDate('created_at', today())->count(),
             'new_ads_today' => Ad::whereDate('created_at', today())->count(),
-            'active_boosts' => BoostedAd::active()->count(),
-            'total_revenue' => PaymentIntent::where('status', 'paid')->sum('amount'),
-            'pending_payments' => PaymentIntent::where('status', 'pending')->count(),
         ];
 
         $recentAds = Ad::with(['user', 'category', 'location'])
@@ -484,18 +475,6 @@ class AdminController extends Controller
             'message' => $ad->is_featured ? 'Ad featured' : 'Ad unfeatured',
             'ad' => $ad,
             'is_featured' => $ad->is_featured
-        ]);
-    }
-
-    public function promoteAd($id)
-    {
-        $ad = Ad::findOrFail($id);
-        // Toggle promoted status (you might want to add a separate column for this)
-        $ad->update(['is_featured' => true]);
-        
-        return response()->json([
-            'message' => 'Ad promoted',
-            'ad' => $ad
         ]);
     }
 
@@ -977,153 +956,6 @@ class AdminController extends Controller
         return response()->json(['message' => 'Settings updated']);
     }
 
-    // Bank Transfer Management
-    public function bankTransfers(Request $request)
-    {
-        $query = Transaction::with(['user', 'wallet'])
-            ->where('payment_method', 'bank_transfer')
-            ->where('type', 'credit');
-
-        // Filter by status
-        if ($request->status && $request->status !== 'all') {
-            $query->where('status', $request->status);
-        }
-
-        // Search by user email or reference
-        if ($request->search) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('reference', 'like', "%{$search}%")
-                  ->orWhereHas('user', function($userQuery) use ($search) {
-                      $userQuery->where('email', 'like', "%{$search}%")
-                               ->orWhere('name', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        $transfers = $query->orderBy('created_at', 'desc')->paginate(20);
-
-        return response()->json($transfers);
-    }
-
-    public function approveBankTransfer(Request $request, $id)
-    {
-        $request->validate([
-            'admin_note' => 'nullable|string|max:500',
-        ]);
-
-        $transaction = Transaction::with(['user', 'wallet'])->findOrFail($id);
-
-        // Check if already processed
-        if ($transaction->status !== 'pending') {
-            return response()->json([
-                'message' => 'Transaction has already been processed',
-            ], 400);
-        }
-
-        // Use DB transaction for atomicity
-        DB::transaction(function () use ($transaction, $request) {
-            $wallet = $transaction->wallet;
-            $balanceBefore = $wallet->balance;
-
-            // Credit wallet
-            $wallet->increment('balance', $transaction->amount);
-            $wallet->refresh();
-
-            // Update transaction
-            $transaction->update([
-                'status' => 'success',
-                'balance_before' => $balanceBefore,
-                'balance_after' => $wallet->balance,
-                'processed_at' => now(),
-                'processed_by' => $request->user()->id,
-                'admin_note' => $request->admin_note,
-                'is_suspicious' => false, // Clear suspicious flag after manual review
-            ]);
-
-            // Log the action
-            \Illuminate\Support\Facades\Log::info('Bank transfer approved', [
-                'transaction_id' => $transaction->id,
-                'admin_id' => $request->user()->id,
-                'amount' => $transaction->amount,
-            ]);
-        });
-
-        // Send notification to user
-        $transaction->user->notify(new \App\Notifications\WalletFundedNotification(
-            $transaction->amount,
-            'Bank transfer approved'
-        ));
-
-        return response()->json([
-            'message' => 'Bank transfer approved successfully',
-            'transaction' => $transaction->fresh(),
-        ]);
-    }
-
-    public function rejectBankTransfer(Request $request, $id)
-    {
-        $request->validate([
-            'admin_note' => 'required|string|max:500',
-        ]);
-
-        $transaction = Transaction::with(['user', 'wallet'])->findOrFail($id);
-
-        // Check if already processed
-        if ($transaction->status !== 'pending') {
-            return response()->json([
-                'message' => 'Transaction has already been processed',
-            ], 400);
-        }
-
-        // Update transaction
-        $transaction->update([
-            'status' => 'failed',
-            'processed_at' => now(),
-            'processed_by' => $request->user()->id,
-            'admin_note' => $request->admin_note,
-        ]);
-
-        // Log the action
-        \Illuminate\Support\Facades\Log::info('Bank transfer rejected', [
-            'transaction_id' => $transaction->id,
-            'admin_id' => $request->user()->id,
-            'reason' => $request->admin_note,
-        ]);
-
-        return response()->json([
-            'message' => 'Bank transfer rejected',
-            'transaction' => $transaction->fresh(),
-        ]);
-    }
-
-    public function getBankTransferStats()
-    {
-        $stats = [
-            'pending' => Transaction::where('payment_method', 'bank_transfer')
-                ->where('status', 'pending')
-                ->count(),
-            'approved' => Transaction::where('payment_method', 'bank_transfer')
-                ->where('status', 'success')
-                ->count(),
-            'rejected' => Transaction::where('payment_method', 'bank_transfer')
-                ->where('status', 'failed')
-                ->count(),
-            'suspicious' => Transaction::where('payment_method', 'bank_transfer')
-                ->where('is_suspicious', true)
-                ->where('status', 'pending')
-                ->count(),
-            'total_amount_pending' => Transaction::where('payment_method', 'bank_transfer')
-                ->where('status', 'pending')
-                ->sum('amount'),
-            'total_amount_approved' => Transaction::where('payment_method', 'bank_transfer')
-                ->where('status', 'success')
-                ->sum('amount'),
-        ];
-
-        return response()->json($stats);
-    }
-
     // Admin Notifications - Get recent admin-relevant notifications
     public function notifications(Request $request)
     {
@@ -1164,179 +996,6 @@ class AdminController extends Controller
         $notification->update(['is_read' => true]);
         
         return response()->json(['success' => true]);
-    }
-
-    public function payments(Request $request)
-    {
-        $validated = $request->validate([
-            'status' => 'nullable|in:pending,paid,failed,expired,cancelled',
-            'type' => 'nullable|in:boost,wallet,other',
-            'limit' => 'integer|min:1|max:100',
-            'page' => 'integer|min:1',
-        ]);
-
-        $query = PaymentIntent::with(['user', 'ad']);
-
-        if ($validated['status'] ?? null) {
-            $query->where('status', $validated['status']);
-        }
-
-        if ($validated['type'] ?? null) {
-            $query->where('type', $validated['type']);
-        }
-
-        $limit = $validated['limit'] ?? 20;
-        $page = $validated['page'] ?? 1;
-
-        $payments = $query->orderBy('created_at', 'desc')
-            ->paginate($limit, ['*'], 'page', $page);
-
-        return response()->json([
-            'data' => $payments->items(),
-            'meta' => [
-                'total' => $payments->total(),
-                'current_page' => $payments->currentPage(),
-                'per_page' => $payments->perPage(),
-                'last_page' => $payments->lastPage(),
-            ],
-        ]);
-    }
-
-    public function paymentSummary()
-    {
-        $totalRevenue = PaymentIntent::where('status', 'paid')->sum('amount');
-        $pendingCount = PaymentIntent::where('status', 'pending')->count();
-        $failedCount = PaymentIntent::where('status', 'failed')->count();
-        $paidCount = PaymentIntent::where('status', 'paid')->count();
-
-        $revenueByType = PaymentIntent::where('status', 'paid')
-            ->selectRaw('type, SUM(amount) as total, COUNT(*) as count')
-            ->groupBy('type')
-            ->get()
-            ->pluck('total', 'type')
-            ->toArray();
-
-        $recentPayments = PaymentIntent::with(['user', 'ad'])
-            ->orderBy('created_at', 'desc')
-            ->limit(10)
-            ->get();
-
-        return response()->json([
-            'data' => [
-                'total_revenue' => $totalRevenue,
-                'currency' => 'NGN',
-                'payments' => [
-                    'total' => $paidCount + $pendingCount + $failedCount,
-                    'paid' => $paidCount,
-                    'pending' => $pendingCount,
-                    'failed' => $failedCount,
-                ],
-                'revenue_by_type' => $revenueByType,
-                'recent_payments' => $recentPayments,
-            ],
-        ]);
-    }
-
-    public function boosts(Request $request)
-    {
-        $validated = $request->validate([
-            'status' => 'nullable|in:active,expired,cancelled',
-            'boost_type' => 'nullable|in:top,featured,highlight',
-            'limit' => 'integer|min:1|max:100',
-            'page' => 'integer|min:1',
-        ]);
-
-        $query = BoostedAd::with(['ad' => function ($q) {
-            $q->with(['images', 'category', 'location']);
-        }, 'user']);
-
-        if ($validated['status'] ?? null) {
-            $query->where('status', $validated['status']);
-        }
-
-        if ($validated['boost_type'] ?? null) {
-            $query->where('boost_type', $validated['boost_type']);
-        }
-
-        $limit = $validated['limit'] ?? 20;
-        $page = $validated['page'] ?? 1;
-
-        $boosts = $query->orderBy('created_at', 'desc')
-            ->paginate($limit, ['*'], 'page', $page);
-
-        return response()->json([
-            'data' => $boosts->items(),
-            'meta' => [
-                'total' => $boosts->total(),
-                'current_page' => $boosts->currentPage(),
-                'per_page' => $boosts->perPage(),
-                'last_page' => $boosts->lastPage(),
-            ],
-        ]);
-    }
-
-    public function deactivateBoost($id)
-    {
-        $boost = BoostedAd::findOrFail($id);
-
-        if ($boost->status === 'expired' || $boost->status === 'cancelled') {
-            return response()->json(['error' => 'Boost is already inactive'], 400);
-        }
-
-        $boost->update(['status' => 'cancelled']);
-
-        return response()->json(['message' => 'Boost deactivated']);
-    }
-
-    public function extendBoost(Request $request, $id)
-    {
-        $validated = $request->validate([
-            'days' => 'required|integer|min:1|max:365',
-        ]);
-
-        $boost = BoostedAd::findOrFail($id);
-
-        if ($boost->status === 'cancelled') {
-            return response()->json(['error' => 'Cannot extend cancelled boost'], 400);
-        }
-
-        if ($boost->status === 'expired') {
-            $boost->update([
-                'status' => 'active',
-                'end_time' => now()->addDays($validated['days']),
-            ]);
-        } else {
-            $boost->update([
-                'end_time' => $boost->end_time->copy()->addDays($validated['days']),
-            ]);
-        }
-
-        return response()->json([
-            'message' => 'Boost extended',
-            'new_end_time' => $boost->end_time->toISOString(),
-        ]);
-    }
-
-    public function adsWithBoosts(Request $request)
-    {
-        $query = Ad::with(['activeBoost', 'images'])
-            ->whereHas('activeBoost')
-            ->orderBy('created_at', 'desc');
-
-        $limit = $request->input('limit', 20);
-        $page = $request->input('page', 1);
-
-        $ads = $query->paginate($limit, ['*'], 'page', $page);
-
-        return response()->json([
-            'data' => $ads->items(),
-            'meta' => [
-                'total' => $ads->total(),
-                'current_page' => $ads->currentPage(),
-                'per_page' => $ads->perPage(),
-                'last_page' => $ads->lastPage(),
-            ],
-        ]);
     }
 
     // Verification Management
@@ -1387,7 +1046,7 @@ class AdminController extends Controller
         NotificationService::send(
             $verification->user_id,
             'verification_approved',
-            'Verification Approved ✅',
+            'Verification Approved âœ…',
             "Your {$verification->type} verification has been approved!",
             ['type' => $verification->type]
         );
@@ -1418,7 +1077,7 @@ class AdminController extends Controller
         NotificationService::send(
             $verification->user_id,
             'verification_rejected',
-            'Verification Rejected ❌',
+            'Verification Rejected âŒ',
             "Your {$verification->type} verification was not approved. Reason: {$request->reason}",
             ['type' => $verification->type, 'reason' => $request->reason]
         );
@@ -1447,80 +1106,4 @@ class AdminController extends Controller
         return response()->json($stats);
     }
 
-    // Business Verification Management
-    public function businessVerifications(Request $request)
-    {
-        $query = BusinessVerification::with(['user', 'reviewedBy']);
-
-        if ($request->status) {
-            $query->where('status', $request->status);
-        }
-
-        $verifications = $query->orderBy('created_at', 'desc')
-            ->paginate($request->input('per_page', 20));
-
-        return response()->json($verifications);
-    }
-
-    public function businessVerificationDetail($id)
-    {
-        $verification = BusinessVerification::with(['user', 'reviewedBy'])->findOrFail($id);
-        return response()->json($verification);
-    }
-
-    public function approveBusinessVerification(Request $request, $id)
-    {
-        $verification = BusinessVerification::findOrFail($id);
-
-        if ($verification->status !== 'pending') {
-            return response()->json(['message' => 'Verification is not pending'], 400);
-        }
-
-        $admin = $request->user();
-        $verification->approve($admin->id);
-
-        NotificationService::businessBadgeActivated($verification->user, $verification->business_name);
-
-        AuditService::businessVerificationApproved($verification->id, $admin->id, $verification->user_id, $verification->business_name);
-
-        return response()->json(['message' => 'Business verification approved', 'verification' => $verification]);
-    }
-
-    public function rejectBusinessVerification(Request $request, $id)
-    {
-        $request->validate(['reason' => 'required|string']);
-
-        $verification = BusinessVerification::findOrFail($id);
-
-        if ($verification->status !== 'pending') {
-            return response()->json(['message' => 'Verification is not pending'], 400);
-        }
-
-        $admin = $request->user();
-        $verification->reject($request->reason, $admin->id);
-
-        NotificationService::send(
-            $verification->user_id,
-            'business_verification_rejected',
-            'Business Verification Rejected ❌',
-            "Your business verification was not approved. Reason: {$request->reason}",
-            ['business_name' => $verification->business_name, 'reason' => $request->reason]
-        );
-
-        AuditService::businessVerificationRejected($verification->id, $admin->id, $verification->user_id, $verification->business_name, $request->reason);
-
-        return response()->json(['message' => 'Business verification rejected', 'verification' => $verification]);
-    }
-
-    public function businessVerificationStats(Request $request)
-    {
-        $stats = [
-            'total' => BusinessVerification::count(),
-            'pending' => BusinessVerification::where('status', 'pending')->count(),
-            'approved' => BusinessVerification::where('status', 'approved')->count(),
-            'rejected' => BusinessVerification::where('status', 'rejected')->count(),
-        ];
-
-        return response()->json($stats);
-    }
 }

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\UserVerification;
 use App\Services\OtpService;
-use App\Services\ReferralService;
 use App\Services\AdminEmailNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,8 +19,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 class AuthController extends Controller
 {
     public function __construct(
-        private OtpService $otpService,
-        private ReferralService $referralService
+        private OtpService $otpService
     ) {}
     public function forgotPassword(Request $request)
     {
@@ -81,14 +79,12 @@ class AuthController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
             'phone' => 'nullable|string|max:20',
-            'referral_code' => 'nullable|string|max:20',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $referralCode = $request->input('referral_code');
 
         $firstName = $request->input('first_name');
         $lastName = $request->input('last_name');
@@ -113,10 +109,6 @@ class AuthController extends Controller
             'email_verified_at' => null,
             'verified' => false,
         ]);
-
-        if ($referralCode) {
-            $this->referralService->applyReferralCode($referralCode, $user->id);
-        }
 
         // Send email notification to admin about new user registration
         try {
@@ -416,11 +408,6 @@ class AuthController extends Controller
 
         // Delete user's notifications
         $user->notifications()->delete();
-
-        // Delete user's wallet if exists
-        if ($user->wallet) {
-            $user->wallet->delete();
-        }
 
         // Delete email verification
         if ($user->emailVerification) {

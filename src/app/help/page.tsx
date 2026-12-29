@@ -32,7 +32,7 @@ const faqs = [
       },
       {
         q: 'Is it free to post ads?',
-        a: 'Yes, posting basic ads on iList.ng is completely free. We also offer optional paid promotion features to boost your listing visibility.',
+        a: 'Yes, posting ads on iList.ng is completely free.',
       },
       {
         q: 'How long does it take for my ad to be approved?',
@@ -75,19 +75,6 @@ const faqs = [
       {
         q: 'I forgot my password. How do I reset it?',
         a: 'Click "Forgot Password" on the login page. Enter your email address and we will send you a link to reset your password.',
-      },
-    ],
-  },
-  {
-    category: 'Payments & Billing',
-    questions: [
-      {
-        q: 'What payment methods are accepted?',
-        a: 'iList.ng does not process payments directly. Payment methods vary by seller - common options include bank transfer, cash on delivery, and payment apps like OPay or PalmPay.',
-      },
-      {
-        q: 'How do I promote my ad?',
-        a: 'Go to your ad and click "Promote". Choose a promotion plan that suits your needs. Promoted ads appear higher in search results and get more visibility.',
       },
     ],
   },

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\UserVerification;
 use App\Services\OtpService;
-use App\Services\ReferralService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -18,8 +17,7 @@ use Illuminate\Validation\Rules\Password;
 class AuthOtpController extends Controller
 {
     public function __construct(
-        private OtpService $otpService,
-        private ReferralService $referralService
+        private OtpService $otpService
     ) {}
 
     public function register(Request $request): JsonResponse
@@ -31,7 +29,6 @@ class AuthOtpController extends Controller
             'email' => 'required|email|max:255',
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'phone' => 'nullable|string|max:20',
-            'referral_code' => 'nullable|string|max:20',
         ]);
 
         if ($validator->fails()) {
@@ -86,10 +83,6 @@ class AuthOtpController extends Controller
                 'email_verified_at' => null,
                 'verified' => false,
             ]);
-        }
-
-        if ($request->filled('referral_code') && !$user->referred_by) {
-            $this->referralService->applyReferralCode($request->input('referral_code'), $user->id);
         }
 
         UserVerification::updateOrCreate(
@@ -175,11 +168,6 @@ class AuthOtpController extends Controller
         }
 
         RateLimiter::clear($rateLimitKey);
-
-        $referrerCode = $request->cookie('referrer');
-        if ($referrerCode && !$user->referred_by) {
-            $this->referralService->applyReferralCode($referrerCode, $user->id);
-        }
 
         $user->refresh();
         $tokenExpiresAt = now()->addHours(24);

@@ -49,7 +49,7 @@ const allPostsData = [
       <p>Buyers often contact multiple sellers. Respond to inquiries promptly to stay ahead of the competition.</p>
       
       <h2>5. Promote Your Listing</h2>
-      <p>Consider using our promotion features to boost your listing's visibility and reach more potential buyers.</p>
+      <p>Make sure your listing has clear photos, a descriptive title, and an accurate price to attract more potential buyers.</p>
       
       <h2>6. Be Honest About Condition</h2>
       <p>Honesty builds trust. Describe the true condition of your item to avoid disputes and negative reviews.</p>

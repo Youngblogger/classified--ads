@@ -22,7 +22,6 @@ export function syncAllCaches(queryClient: QueryClient): void {
   queryClient.invalidateQueries({ queryKey: adKeys.all });
   invalidateSwrCache(/^ads/);
   invalidateSwrCache('homepage_data');
-  invalidateSwrCache('boosted_ads_listing');
   invalidateSwrCache('search');
   invalidateSwrCache(/^search/);
   invalidateSwrCache('categories');
@@ -33,13 +32,11 @@ export function syncAdListCaches(queryClient: QueryClient): void {
   queryClient.invalidateQueries({ queryKey: adKeys.infinite() });
   queryClient.invalidateQueries({ queryKey: adKeys.homepage() });
   queryClient.invalidateQueries({ queryKey: adKeys.trending() });
-  queryClient.invalidateQueries({ queryKey: adKeys.boosted() });
   queryClient.invalidateQueries({ queryKey: adKeys.search() });
   invalidateSwrCache(/^ads\?/);
   invalidateSwrCache(/^ads\//);
   invalidateSwrCache(/^ads\/similar/);
   invalidateSwrCache('homepage_data');
-  invalidateSwrCache('boosted_ads_listing');
   invalidateSwrCache(/^search\?/);
   invalidateSwrCache(/^search/);
 }
@@ -95,7 +92,6 @@ const listMutationKeys = [
   adKeys.infinite(),
   adKeys.homepage(),
   adKeys.trending(),
-  adKeys.boosted(),
   adKeys.admin(),
 ];
 
@@ -135,8 +131,6 @@ export function extractAdUpdates(row: any): Record<string, any> {
   const scalarFields = [
     'title', 'slug', 'description', 'short_description',
     'price', 'currency', 'condition', 'status',
-    'negotiable', 'is_featured', 'is_boosted',
-    'boost_type', 'boost_status', 'boost_expires_at',
     'views_count', 'favorites_count',
     'whatsapp_number', 'phone_number',
     'state', 'lga', 'city', 'location',
@@ -175,10 +169,6 @@ export function fromSupabaseRow(row: any): any {
     views_count: row.views_count || 0,
     favorites_count: row.favorites_count || 0,
     is_featured: !!row.is_featured,
-    is_boosted: !!row.is_boosted,
-    boost_type: row.boost_type || null,
-    boost_status: row.boost_status || null,
-    boost_expires_at: row.boost_expires_at || null,
     whatsapp: row.whatsapp_number || '',
     phone: row.phone_number || '',
     sellerPhone: row.phone_number || '',
@@ -210,7 +200,6 @@ function swrAdMatcher(key: string): boolean {
     key.startsWith('ads?') ||
     key.startsWith('ads/') ||
     key === 'homepage_data' ||
-    key === 'boosted_ads_listing' ||
     key.startsWith('search?') ||
     key === 'search/trending'
   );
@@ -226,7 +215,6 @@ function isStaleUpdate(cachedAd: any, updates: Record<string, any>): boolean {
 export function isCosmeticOnly(row: Record<string, any>): boolean {
   const relevantFields = ['title', 'slug', 'description', 'short_description',
     'price', 'currency', 'condition', 'status', 'negotiable',
-    'is_featured', 'is_boosted', 'boost_type', 'boost_status', 'boost_expires_at',
     'whatsapp_number', 'phone_number', 'state', 'lga', 'city', 'location',
     'updated_at', 'expires_at', 'metadata'];
 
@@ -257,10 +245,10 @@ export function updateAdInSwrCaches(adId: string | number, updates: Record<strin
         };
       }
 
-      // homepage_data: { featured, recent, boosted } sections
-      if ('featured' in currentData || 'recent' in currentData || 'boosted' in currentData || 'trending' in currentData) {
+      // homepage_data: { featured, recent, trending } sections
+      if ('featured' in currentData || 'recent' in currentData || 'trending' in currentData) {
         const next = { ...currentData };
-        for (const section of ['featured', 'recent', 'boosted', 'trending'] as const) {
+        for (const section of ['featured', 'recent', 'trending'] as const) {
           if (Array.isArray(next[section])) {
             next[section] = next[section].map((ad: any) =>
               String(ad.id) === idStr ? (isStaleUpdate(ad, updates) ? ad : { ...ad, ...updates }) : ad
@@ -299,9 +287,9 @@ export function removeAdFromSwrCaches(adId: string | number): void {
         };
       }
 
-      if ('featured' in currentData || 'recent' in currentData || 'boosted' in currentData || 'trending' in currentData) {
+      if ('featured' in currentData || 'recent' in currentData || 'trending' in currentData) {
         const next = { ...currentData };
-        for (const section of ['featured', 'recent', 'boosted', 'trending'] as const) {
+        for (const section of ['featured', 'recent', 'trending'] as const) {
           if (Array.isArray(next[section])) {
             next[section] = next[section].filter((ad: any) => String(ad.id) !== idStr);
           }
@@ -328,11 +316,9 @@ export function invalidateListCachesOnly(queryClient: QueryClient): void {
   queryClient.invalidateQueries({ queryKey: adKeys.infinite() });
   queryClient.invalidateQueries({ queryKey: adKeys.homepage() });
   queryClient.invalidateQueries({ queryKey: adKeys.trending() });
-  queryClient.invalidateQueries({ queryKey: adKeys.boosted() });
   queryClient.invalidateQueries({ queryKey: adKeys.search() });
   invalidateSwrCache(/^ads\?/);
   invalidateSwrCache('homepage_data');
-  invalidateSwrCache('boosted_ads_listing');
   invalidateSwrCache(/^search\?/);
 }
 
@@ -397,9 +383,7 @@ export function invalidateUserListings(queryClient: QueryClient, userId: string 
 export function invalidateCategoryListings(queryClient: QueryClient, categorySlug?: string): void {
   queryClient.invalidateQueries({ queryKey: adKeys.homepage() });
   queryClient.invalidateQueries({ queryKey: adKeys.trending() });
-  queryClient.invalidateQueries({ queryKey: adKeys.boosted() });
   invalidateSwrCache('homepage_data');
-  invalidateSwrCache('boosted_ads_listing');
   if (categorySlug) {
     invalidateSwrCache(`ads?category=${categorySlug}`);
   }

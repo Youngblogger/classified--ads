@@ -7,14 +7,9 @@ use App\Http\Resources\Api\AdListResource;
 use App\Http\Resources\Api\AdDetailResource;
 use App\Models\Ad;
 use App\Models\AdImage;
-use App\Models\BoostedAd;
-use App\Models\PaymentIntent;
 use App\Services\AdminEmailNotificationService;
-use App\Services\BoostAdService;
-use App\Services\PaymentService;
 use App\Services\RecentlyViewedService;
 use App\Services\CacheService;
-use App\Services\BoostTierService;
 use App\Services\SavedAdService;
 use App\Services\ImageStorageService;
 use App\Services\AdImageCacheService;
@@ -65,10 +60,6 @@ class AdController extends Controller
                 $query->search($request->search);
             }
 
-            $tierService = app(BoostTierService::class);
-            $boostData = $tierService->getBoostedAdsForListing();
-            $boostedIds = $boostData['boosted_ad_ids'] ?? [];
-
             $query->reorder();
             if ($request->sort_by && $request->sort_order) {
                 $allowedSortColumns = ['created_at', 'price', 'views'];
@@ -76,15 +67,6 @@ class AdController extends Controller
                 $sortBy = in_array($request->sort_by, $allowedSortColumns) ? $request->sort_by : 'created_at';
                 $sortOrder = in_array($request->sort_order, $allowedSortOrders) ? $request->sort_order : 'desc';
                 $query->orderBy($sortBy, $sortOrder);
-            } elseif (!empty($boostedIds)) {
-                $driver = $query->getConnection()->getDriverName();
-                $idList = implode(',', array_map('intval', $boostedIds));
-                if ($driver === 'mysql') {
-                    $query->orderByRaw("FIELD(id, {$idList}) DESC");
-                } else {
-                    $query->orderByRaw("CASE id " . implode(' ', array_map(fn($i, $id) => "WHEN {$id} THEN {$i}", range(count($boostedIds), 1), $boostedIds)) . " END DESC");
-                }
-                $query->orderBy('created_at', 'desc');
             } else {
                 $query->orderBy('created_at', 'desc');
             }
@@ -93,14 +75,6 @@ class AdController extends Controller
             $lastPage = (int) ceil($totalCount / $limit);
 
             $allAds = $query->paginate($limit, ['*'], 'page', $page);
-
-            try {
-                $sortCallback = $tierService->getPrioritySortCallback();
-                $sorted = $allAds->getCollection()->sortByDesc($sortCallback)->values();
-                $allAds->setCollection($sorted);
-            } catch (\Exception $e) {
-                Log::warning('Boost priority sort failed', ['error' => $e->getMessage()]);
-            }
 
             return AdListResource::collection($allAds)
                 ->response()
@@ -164,7 +138,6 @@ class AdController extends Controller
                 'category.categoryFields',
                 'location',
                 'user',
-                'activeBoost.plan',
             ])
                 ->where('slug', $slug)
                 ->active()
@@ -510,7 +483,7 @@ $userId = $request->user()?->id;
             $limit = min((int) $request->input('limit', 20), 50);
             $page = max((int) $request->input('page', 1), 1);
 
-            $query = Ad::with(['images', 'category', 'location', 'activeBoost.plan', 'user'])
+            $query = Ad::with(['images', 'category', 'location', 'user'])
                 ->where('user_id', $user->id)
                 ->orderBy('created_at', 'desc');
 
@@ -672,11 +645,6 @@ $userId = $request->user()?->id;
         }
 
         $ad->update(['status' => 'sold']);
-
-        $activeBoost = $ad->activeBoost;
-        if ($activeBoost) {
-            $activeBoost->update(['status' => 'expired']);
-        }
 
         CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
 

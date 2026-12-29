@@ -1,8 +1,8 @@
 import {
   Bell, ThumbsUp, ThumbsDown, AlertTriangle, CheckCircle, Clock,
-  MessageSquare, Package, CreditCard, TrendingUp, Shield, Ban, FileText,
-  Star, Megaphone, Heart, Wallet, Store, BadgeCheck, Sparkles, Eye,
-  UserPlus, Search, ShieldAlert,
+  MessageSquare, Package, Shield, Ban, FileText,
+  Star, Megaphone, Heart, BadgeCheck, Sparkles, Eye,
+  Search, ShieldAlert,
 } from 'lucide-react';
 import type { Notification } from '@/types';
 
@@ -20,17 +20,6 @@ export const NOTIFICATION_ICONS: Record<string, any> = {
   ad_pending: Clock,
   new_message: MessageSquare,
   new_ad_followed: Package,
-  payment_received: CreditCard,
-  payment_approved: CreditCard,
-  payment_rejected: CreditCard,
-  payment_success: CreditCard,
-  payment_expired: Clock,
-  promotion_activated: TrendingUp,
-  promotion_expired: TrendingUp,
-  boost_activated: TrendingUp,
-  boost: TrendingUp,
-  wallet_funding: Wallet,
-  wallet_funded: Wallet,
   account_verified: Shield,
   account_suspended: AlertTriangle,
   account_banned: Ban,
@@ -38,7 +27,6 @@ export const NOTIFICATION_ICONS: Record<string, any> = {
   seller_verified: BadgeCheck,
   seller_verification_revoked: ShieldAlert,
   seller_badge_activated: BadgeCheck,
-  business_badge_activated: BadgeCheck,
   verification_submitted: FileText,
   verification_approved: BadgeCheck,
   verification_rejected: ShieldAlert,
@@ -51,11 +39,6 @@ export const NOTIFICATION_ICONS: Record<string, any> = {
   admin_login: Shield,
   new_favorite: Heart,
   system_notice: AlertTriangle,
-  store_created: Store,
-  store_verified: BadgeCheck,
-  store_suspended: AlertTriangle,
-  store_activated: CheckCircle,
-  store_followed: UserPlus,
   saved_search_match: Search,
   new_view: Eye,
   welcome: Sparkles,
@@ -69,17 +52,6 @@ export const NOTIFICATION_COLORS: Record<string, string> = {
   ad_pending: 'bg-amber-100 text-amber-600',
   new_message: 'bg-blue-100 text-blue-600',
   new_ad_followed: 'bg-violet-100 text-violet-600',
-  payment_received: 'bg-emerald-100 text-emerald-600',
-  payment_approved: 'bg-emerald-100 text-emerald-600',
-  payment_rejected: 'bg-red-100 text-red-600',
-  payment_success: 'bg-emerald-100 text-emerald-600',
-  payment_expired: 'bg-slate-100 text-slate-600',
-  promotion_activated: 'bg-purple-100 text-purple-600',
-  promotion_expired: 'bg-slate-100 text-slate-600',
-  boost_activated: 'bg-purple-100 text-purple-600',
-  boost: 'bg-purple-100 text-purple-600',
-  wallet_funding: 'bg-emerald-100 text-emerald-600',
-  wallet_funded: 'bg-emerald-100 text-emerald-600',
   account_verified: 'bg-emerald-100 text-emerald-600',
   account_suspended: 'bg-amber-100 text-amber-600',
   account_banned: 'bg-red-100 text-red-600',
@@ -87,7 +59,6 @@ export const NOTIFICATION_COLORS: Record<string, string> = {
   seller_verified: 'bg-emerald-100 text-emerald-600',
   seller_verification_revoked: 'bg-amber-100 text-amber-600',
   seller_badge_activated: 'bg-emerald-100 text-emerald-600',
-  business_badge_activated: 'bg-blue-100 text-blue-600',
   verification_submitted: 'bg-blue-100 text-blue-600',
   verification_approved: 'bg-emerald-100 text-emerald-600',
   verification_rejected: 'bg-red-100 text-red-600',
@@ -100,11 +71,6 @@ export const NOTIFICATION_COLORS: Record<string, string> = {
   admin_login: 'bg-slate-100 text-slate-600',
   new_favorite: 'bg-red-100 text-red-600',
   system_notice: 'bg-slate-100 text-slate-600',
-  store_created: 'bg-blue-100 text-blue-600',
-  store_verified: 'bg-emerald-100 text-emerald-600',
-  store_suspended: 'bg-red-100 text-red-600',
-  store_activated: 'bg-emerald-100 text-emerald-600',
-  store_followed: 'bg-blue-100 text-blue-600',
   saved_search_match: 'bg-violet-100 text-violet-600',
   new_view: 'bg-blue-100 text-blue-600',
   welcome: 'bg-violet-100 text-violet-600',
@@ -127,17 +93,6 @@ const TYPE_LABELS: Record<string, string> = {
   new_message: 'New Message',
   new_ad_followed: 'New Listing',
   new_favorite: 'Ad Saved',
-  payment_received: 'Payment Received',
-  payment_approved: 'Payment Approved',
-  payment_rejected: 'Payment Rejected',
-  payment_success: 'Payment Successful',
-  payment_expired: 'Payment Expired',
-  promotion_activated: 'Promotion Activated',
-  promotion_expired: 'Promotion Expired',
-  boost_activated: 'Boost Activated',
-  boost: 'Boost',
-  wallet_funding: 'Wallet Funding',
-  wallet_funded: 'Wallet Funded',
   account_verified: 'Account Verified',
   account_suspended: 'Account Suspended',
   account_banned: 'Account Banned',
@@ -145,7 +100,6 @@ const TYPE_LABELS: Record<string, string> = {
   seller_verified: 'Seller Verified',
   seller_verification_revoked: 'Verification Removed',
   seller_badge_activated: 'Seller Badge',
-  business_badge_activated: 'Business Badge',
   verification_submitted: 'Verification Submitted',
   verification_approved: 'Verification Approved',
   verification_rejected: 'Verification Rejected',
@@ -157,11 +111,6 @@ const TYPE_LABELS: Record<string, string> = {
   admin_broadcast: 'Announcement',
   system_notice: 'Notice',
   admin_login: 'Security Alert',
-  store_created: 'Store Created',
-  store_verified: 'Store Verified',
-  store_suspended: 'Store Suspended',
-  store_activated: 'Store Activated',
-  store_followed: 'New Store Follower',
   saved_search_match: 'Saved Search Match',
   new_view: 'Ad View',
   welcome: 'Welcome',
@@ -297,32 +246,6 @@ export function getNotificationAction(
 
     case 'saved_search_match':
       return viewListing;
-
-    case 'promotion_activated':
-    case 'promotion_expired':
-    case 'boost_activated':
-    case 'boost':
-      return slug
-        ? { label: 'View Promoted Listing', href: `/ad/${slug}` }
-        : { label: 'View Promoted Listing', href: '/dashboard/my-ads' };
-
-    case 'payment_received':
-    case 'payment_approved':
-    case 'payment_rejected':
-    case 'payment_success':
-    case 'payment_expired':
-    case 'wallet_funding':
-    case 'wallet_funded':
-      return { label: 'View Wallet', href: '/dashboard/wallet' };
-
-    case 'store_created':
-    case 'store_verified':
-    case 'store_activated':
-      return d.store_slug ? { label: 'View Store', href: `/store/${d.store_slug}` } : null;
-
-    case 'store_followed':
-      if (d.store_slug) return { label: 'View Store', href: `/store/${d.store_slug}` };
-      return d.follower_id ? { label: 'View Profile', href: `/seller/${d.follower_id}` } : null;
 
     case 'verification_rejected':
     case 'verification_documents_requested':

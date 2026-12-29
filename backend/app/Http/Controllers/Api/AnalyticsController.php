@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Ad;
 use App\Models\AdAnalytic;
-use App\Models\Store;
-use App\Models\StoreAnalytic;
 use App\Models\AnalyticsEvent;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -343,91 +341,12 @@ class AnalyticsController extends Controller
         }
     }
 
-    public function storePerformance(Request $request)
-    {
-        try {
-            $store = Store::where('user_id', $request->user()->id)->first();
-
-            if (!$store) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No store found',
-                ], 404);
-            }
-
-            $period = $request->get('period', '30d');
-            $endDate = now()->toDateString();
-            $startDate = match($period) {
-                '7d' => now()->subDays(7)->toDateString(),
-                '90d' => now()->subDays(90)->toDateString(),
-                'all' => '2020-01-01',
-                default => now()->subDays(30)->toDateString(),
-            };
-
-            $stats = StoreAnalytic::where('store_id', $store->id)
-                ->whereBetween('date', [$startDate, $endDate])
-                ->selectRaw('
-                    COALESCE(SUM(views), 0) as total_views,
-                    COALESCE(SUM(unique_visitors), 0) as total_unique_visitors,
-                    COALESCE(SUM(contact_clicks), 0) as total_contact_clicks,
-                    COALESCE(SUM(whatsapp_clicks), 0) as total_whatsapp_clicks,
-                    COALESCE(SUM(phone_clicks), 0) as total_phone_clicks
-                ')
-                ->first();
-
-            $daily = StoreAnalytic::where('store_id', $store->id)
-                ->whereBetween('date', [$startDate, $endDate])
-                ->groupBy('date')
-                ->orderBy('date')
-                ->selectRaw('
-                    date,
-                    SUM(views) as views,
-                    SUM(unique_visitors) as unique_visitors,
-                    SUM(contact_clicks) as contact_clicks,
-                    SUM(whatsapp_clicks) as whatsapp_clicks,
-                    SUM(phone_clicks) as phone_clicks
-                ')
-                ->get();
-
-            return response()->json([
-                'store' => [
-                    'id' => $store->id,
-                    'name' => $store->name,
-                    'slug' => $store->slug,
-                    'followers_count' => $store->followers_count,
-                    'active_ads_count' => $store->active_ads_count,
-                ],
-                'stats' => [
-                    'total_views' => (int) $stats->total_views,
-                    'total_unique_visitors' => (int) $stats->total_unique_visitors,
-                    'total_contact_clicks' => (int) $stats->total_contact_clicks,
-                    'total_whatsapp_clicks' => (int) $stats->total_whatsapp_clicks,
-                    'total_phone_clicks' => (int) $stats->total_phone_clicks,
-                ],
-                'daily' => $daily,
-            ]);
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Analytics store performance failed: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'No store found',
-            ], 404);
-        }
-    }
-
     public function trackEvent(Request $request)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100',
             'ad_id' => 'sometimes|string',
-            'package_type' => 'sometimes|string',
-            'package_price' => 'sometimes|numeric',
-            'reference' => 'sometimes|string',
-            'duration_days' => 'sometimes|integer',
             'error' => 'sometimes|string',
-            'payment_method' => 'sometimes|string',
-            'available' => 'sometimes|numeric',
-            'required' => 'sometimes|numeric',
             'timestamp' => 'sometimes|integer',
         ]);
 

@@ -112,14 +112,6 @@ class ThrottleUploads
             ];
         }
 
-        if ($user->role === 'premium' || $user->is_premium) {
-            return [
-                'uploads_per_minute' => 15,
-                'uploads_per_hour' => 100,
-                'uploads_per_day' => 500,
-            ];
-        }
-
         return [
             'uploads_per_minute' => 10,
             'uploads_per_hour' => 50,

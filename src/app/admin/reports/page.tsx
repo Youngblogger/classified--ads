@@ -39,7 +39,6 @@ export default function ReportsPage() {
   const triggerCacheSync = useCallback(() => {
     invalidateSwrCache(/^ads\?/);
     invalidateSwrCache('homepage_data');
-    invalidateSwrCache('boosted_ads_listing');
     invalidateSwrCache(/^search/);
     invalidateSwrCache(/^secure-control-9ja/);
     notifyCacheInvalidation();

@@ -125,41 +125,18 @@ class MeiliSearchService
 
         $ads = [];
         if (!empty($adIds)) {
-            $ads = Ad::with(['images', 'category', 'location', 'user', 'activeBoost.plan'])
+            $ads = Ad::with(['images', 'category', 'location', 'user'])
                 ->whereIn('id', $adIds)
                 ->active()
                 ->get()
                 ->keyBy('id');
         }
 
-        $boostData = app(BoostTierService::class)->getBoostedAdsForListing();
-        $boostDataMap = $boostData['boost_data'] ?? [];
-
-        $boostedHits = [];
-        $regularHits = [];
+        $formatted = [];
         foreach ($hits as $hit) {
             $ad = $ads[$hit['id']] ?? null;
             if (!$ad) continue;
-            $isBoosted = isset($boostDataMap[$ad->id]);
-            $entry = [
-                'score' => $hit['_rankingScore'] ?? 0,
-                'ad' => $ad,
-                'is_boosted' => $isBoosted,
-                'boost_priority' => $boostDataMap[$ad->id]['priority_score'] ?? 0,
-            ];
-            if ($isBoosted) {
-                $boostedHits[] = $entry;
-            } else {
-                $regularHits[] = $entry;
-            }
-        }
-
-        usort($boostedHits, fn($a, $b) => $b['boost_priority'] <=> $a['boost_priority']);
-        $scored = array_merge($boostedHits, $regularHits);
-
-        $formatted = [];
-        foreach ($scored as $entry) {
-            $formatted[] = $this->formatResult($entry['ad']);
+            $formatted[] = $this->formatResult($ad);
         }
 
         return [
@@ -303,14 +280,12 @@ class MeiliSearchService
             'ai_summary' => $ad->ai_summary ?? '',
             'created_at' => $ad->created_at?->timestamp ?? time(),
             'updated_at' => $ad->updated_at?->timestamp ?? time(),
-            'priority_score' => (float) ($ad->activeBoost?->priority_score ?? 0),
         ];
     }
 
     private function formatResult($ad): array
     {
         $image = $ad->images->first();
-        $boost = $ad->activeBoost;
 
         return [
             'id' => $ad->id,
@@ -327,9 +302,6 @@ class MeiliSearchService
             'lga' => $ad->lga,
             'is_featured' => (bool) $ad->is_featured,
             'is_verified' => (bool) $ad->is_verified,
-            'is_boosted' => $boost !== null,
-            'boost_type' => $boost?->boost_type,
-            'boost_priority_score' => $boost?->priority_score ?? 0,
             'user' => $ad->user ? [
                 'id' => $ad->user->id,
                 'name' => $ad->user->name,

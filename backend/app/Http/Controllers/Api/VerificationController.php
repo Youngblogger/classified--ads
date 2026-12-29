@@ -207,7 +207,6 @@ class VerificationController extends Controller
                 'is_email_verified' => $isEmailVerified,
                 'is_identity_verified' => $isIdentityVerified,
                 'is_verified_seller' => (bool) ($user->is_verified_seller ?? false),
-                'is_verified_business' => (bool) ($user->is_verified_business ?? false),
                 'verification_progress' => $completedCount . '/3',
                 'badges' => $badges,
             ]);
@@ -218,7 +217,6 @@ class VerificationController extends Controller
                 'is_email_verified' => false,
                 'is_identity_verified' => false,
                 'is_verified_seller' => false,
-                'is_verified_business' => false,
                 'verification_progress' => '0/3',
                 'badges' => [],
             ]);

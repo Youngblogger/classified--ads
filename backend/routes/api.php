@@ -15,17 +15,12 @@ use App\Http\Controllers\Api\FontController;
 use App\Http\Controllers\Api\IconController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\MessageController;
-use App\Http\Controllers\Api\WalletController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SellerReviewController;
 use App\Http\Controllers\Api\WatermarkController;
 use App\Http\Controllers\Api\SearchController;
-use App\Http\Controllers\Api\PaymentWebhookController;
-use App\Http\Controllers\Api\PaymentVerificationController;
-use App\Http\Controllers\Api\ReferralController;
-use App\Http\Controllers\Api\CreditController;
 use App\Http\Controllers\Api\SocialPostController;
 use App\Http\Controllers\Api\SocialSettingsController;
 use App\Http\Controllers\Api\AdminAuthController;
@@ -35,12 +30,9 @@ use App\Http\Controllers\Api\CloudinaryController;
 use App\Http\Controllers\Api\AdModerationController;
 use App\Http\Controllers\Api\GrowthController;
 use App\Http\Controllers\Api\AdminAnalyticsController;
-use App\Http\Controllers\Api\AdminBoostController;
-use App\Http\Controllers\Api\StoreController;
 use App\Http\Controllers\Api\SavedSearchController;
 use App\Http\Controllers\Api\VerificationController;
 use App\Http\Controllers\Api\AnalyticsController;
-use App\Http\Controllers\Api\BusinessVerificationController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -61,7 +53,6 @@ Route::post('/admin/watermark/logo', [WatermarkController::class, 'uploadLogo'])
 // Public auth routes
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])->name('register')->middleware('throttle:5,1');
-    Route::post('/validate-referral-code', [ReferralController::class, 'validateCode']);
     Route::post('/login', [AuthController::class, 'login'])->name('login')->middleware('throttle:10,1');
     Route::match(['get', 'post'], '/google', [AuthController::class, 'google'])->middleware('throttle:10,1');
     Route::post('/password/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
@@ -110,7 +101,6 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     Route::post('/ads/{id}/reject', [AdminController::class, 'rejectAd']);
     Route::post('/ads/{id}/verify', [AdminController::class, 'verifyAd']);
     Route::post('/ads/{id}/feature', [AdminController::class, 'featureAd']);
-    Route::post('/ads/{id}/promote', [AdminController::class, 'promoteAd']);
     Route::post('/ads/{id}/reprocess', [AdminController::class, 'reprocessAd']);
     Route::post('/ads/{id}/deactivate', [AdminController::class, 'deactivateAd']);
     Route::post('/ads/{id}/suspend', [AdminController::class, 'suspendAd']);
@@ -181,11 +171,6 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     Route::delete('/fonts/{id}', [FontController::class, 'destroy']);
     Route::post('/fonts/{id}/default', [FontController::class, 'setDefault']);
     
-    // Bank Transfers
-    Route::get('/bank-transfers', [AdminController::class, 'bankTransfers']);
-    Route::get('/bank-transfers/stats', [AdminController::class, 'getBankTransferStats']);
-    Route::post('/bank-transfers/{id}/approve', [AdminController::class, 'approveBankTransfer']);
-    Route::post('/bank-transfers/{id}/reject', [AdminController::class, 'rejectBankTransfer']);
     
     // Banners
     Route::get('/banners', [BannerController::class, 'index']);
@@ -207,38 +192,9 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     Route::post('/social/settings/test', [SocialSettingsController::class, 'test']);
     Route::delete('/social/settings/{platform}', [SocialSettingsController::class, 'destroy']);
 
-    // Payments Management
-    Route::get('/payments', [AdminController::class, 'payments']);
-    Route::get('/payments/summary', [AdminController::class, 'paymentSummary']);
-
-    // Boost Management
-    Route::get('/boosts', [AdminController::class, 'boosts']);
-    Route::get('/boosts/active-ads', [AdminController::class, 'adsWithBoosts']);
-    Route::post('/boosts/{id}/deactivate', [AdminController::class, 'deactivateBoost']);
-    Route::post('/boosts/{id}/extend', [AdminController::class, 'extendBoost']);
-
-    // Boost Management
-    Route::get('/boost/plans', [AdminBoostController::class, 'plans']);
-    Route::post('/boost/plans', [AdminBoostController::class, 'createPlan']);
-    Route::put('/boost/plans/{id}', [AdminBoostController::class, 'updatePlan']);
-    Route::delete('/boost/plans/{id}', [AdminBoostController::class, 'deletePlan']);
-    Route::get('/boost/boosts', [AdminBoostController::class, 'allBoosts']);
-    Route::get('/boost/summary', [AdminBoostController::class, 'boostSummary']);
-    Route::post('/boost/boosts/{id}/deactivate', [AdminBoostController::class, 'deactivateBoost']);
-    Route::post('/boost/boosts/{id}/extend', [AdminBoostController::class, 'extendBoost']);
-
     // Analytics
     Route::get('/analytics/summary', [AdminAnalyticsController::class, 'summary']);
     Route::get('/analytics/trends', [AdminAnalyticsController::class, 'trends']);
-    Route::get('/analytics/revenue', [AdminAnalyticsController::class, 'revenueBreakdown']);
-
-    // Store Management
-    Route::get('/stores', [StoreController::class, 'adminIndex']);
-    Route::get('/stores/{id}', [StoreController::class, 'showById']);
-    Route::post('/stores/{id}/verify', [StoreController::class, 'adminVerify']);
-    Route::post('/stores/{id}/suspend', [StoreController::class, 'adminSuspend']);
-    Route::post('/stores/{id}/activate', [StoreController::class, 'adminActivate']);
-    Route::delete('/stores/{id}', [StoreController::class, 'adminDelete']);
 
     // Personal Verification Management
     Route::get('/verifications', [AdminController::class, 'verifications']);
@@ -247,12 +203,6 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     Route::post('/verifications/{id}/reject', [AdminController::class, 'rejectVerification']);
     Route::get('/verifications/stats', [AdminController::class, 'verificationStats']);
 
-    // Business Verification Management
-    Route::get('/business-verifications', [AdminController::class, 'businessVerifications']);
-    Route::get('/business-verifications/{id}', [AdminController::class, 'businessVerificationDetail']);
-    Route::post('/business-verifications/{id}/approve', [AdminController::class, 'approveBusinessVerification']);
-    Route::post('/business-verifications/{id}/reject', [AdminController::class, 'rejectBusinessVerification']);
-    Route::get('/business-verifications/stats', [AdminController::class, 'businessVerificationStats']);
 });
 
 // =====================================================
@@ -308,13 +258,6 @@ Route::prefix('locations')->middleware('cache-response:3600')->group(function ()
     Route::get('/{slug}', [LocationController::class, 'show']);
 });
 
-// Public Store Routes
-Route::prefix('stores')->group(function () {
-    Route::get('/{slug}', [StoreController::class, 'show']);
-    Route::get('/by-user/{userId}', [StoreController::class, 'getByUser']);
-    Route::get('/check-slug', [StoreController::class, 'checkSlug']);
-});
-
 // Analytics tracking routes (no auth required - used by frontend tracking)
 Route::post('/analytics/record-view/{adId}', [AnalyticsController::class, 'recordView']);
 Route::post('/analytics/record-click/{adId}', [AnalyticsController::class, 'recordClick']);
@@ -362,8 +305,6 @@ Route::prefix('ads')->middleware(['throttle:public-api', 'cache-response:300'])-
     Route::get('/featured', [AdController::class, 'featured']);
     Route::get('/recent', [AdController::class, 'recent']);
     Route::get('/similar', [AdController::class, 'similarAds']);
-    Route::get('/boost-prices', [GrowthController::class, 'getBoostPrices']);
-    Route::get('/boost-plans', [GrowthController::class, 'getBoostPlans']);
     Route::post('/{id}/track-click', [GrowthController::class, 'trackClick']);
     Route::get('/{id}/share-link', [GrowthController::class, 'getShareLink']);
     Route::get('/{slug}', [AdController::class, 'show'])->where('slug', '^(?=.*[a-z])[a-z0-9\-]+$');
@@ -396,7 +337,6 @@ Route::middleware('auth.api')->group(function () {
 
     // Ads - protected routes (must be before /{slug} wildcard)
     Route::post('/ads', [AdController::class, 'store'])->middleware(['throttle:post-ad', 'verified']);
-    Route::post('/ads/boost-on-publish', [AdController::class, 'boostOnPublish'])->middleware(['throttle:post-ad', 'verified']);
     Route::get('/ads/{id}', [AdController::class, 'showById'])->where('id', '[0-9]+');
     Route::match(['post', 'put'], '/ads/{id}', [AdController::class, 'updateById'])->where('id', '[0-9]+');
     Route::put('/ads/{slug}', [AdController::class, 'update']);
@@ -412,19 +352,13 @@ Route::middleware('auth.api')->group(function () {
     Route::put('/ads/{adId}/images/{imageId}', [AdImageController::class, 'update']);
     Route::delete('/ads/{adId}/images/{imageId}', [AdImageController::class, 'destroy']);
 
-    // Growth & Monetization
-    Route::get('/my-boosts', [GrowthController::class, 'myBoosts']);
-    Route::post('/boosts/{id}/deactivate', [GrowthController::class, 'deactivateBoost']);
+    // Saved ads & recently viewed
     Route::post('/ads/{id}/save', [GrowthController::class, 'saveAd']);
     Route::delete('/ads/{id}/unsave', [GrowthController::class, 'unsaveAd']);
     Route::get('/ads/{id}/saved-check', [GrowthController::class, 'checkSavedStatus']);
     Route::get('/user/saved-ads', [GrowthController::class, 'getSavedAds']);
     Route::get('/user/recently-viewed', [GrowthController::class, 'getRecentlyViewed']);
     Route::delete('/user/recently-viewed', [GrowthController::class, 'clearRecentlyViewed']);
-
-    // Wallet (authenticated history)
-    Route::get('/wallet/transactions', [WalletController::class, 'transactions']);
-    Route::get('/wallet/bank-transfer-proof/{reference}', [WalletController::class, 'showBankTransferProof']);
 
     // Notifications
     Route::post('/notifications', [NotificationController::class, 'store']);
@@ -473,40 +407,6 @@ Route::middleware('auth.api')->group(function () {
     Route::post('/seller-reviews/{reviewId}/helpful', [SellerReviewController::class, 'markHelpful']);
     Route::post('/seller-reviews/{reviewId}/report', [SellerReviewController::class, 'reportReview']);
 
-    // Referral System
-    Route::get('/referral/my-code', [ReferralController::class, 'myCode']);
-    Route::get('/referral/my-referrals', [ReferralController::class, 'myReferrals']);
-    Route::get('/referral/referred-by-me', [ReferralController::class, 'referredByMe']);
-    Route::get('/referral/stats', [ReferralController::class, 'stats']);
-    Route::get('/referral/leaderboard', [ReferralController::class, 'leaderboard']);
-    Route::post('/referral/apply', [ReferralController::class, 'apply']);
-    Route::post('/referral/reward', [ReferralController::class, 'reward']);
-    Route::post('/referral/validate', [ReferralController::class, 'validateCode']);
-
-    // Credit System
-    Route::get('/credits/balance', [CreditController::class, 'balance']);
-    Route::get('/credits/history', [CreditController::class, 'history']);
-    Route::get('/credits/features', [CreditController::class, 'features']);
-    Route::post('/credits/use', [CreditController::class, 'use']);
-    Route::post('/credits/check-balance', [CreditController::class, 'checkBalance']);
-
-    // Pending Payment Management
-    Route::get('/payments/pending', [PaymentVerificationController::class, 'pendingPayments']);
-    Route::post('/payments/{paymentIntentId}/cancel', [PaymentVerificationController::class, 'cancelPayment']);
-
-    // Store Management
-    Route::get('/my-store', [StoreController::class, 'myStore']);
-    Route::post('/stores', [StoreController::class, 'store']);
-    Route::match(['post', 'put'], '/stores/update', [StoreController::class, 'update']);
-    Route::post('/stores/upload-logo', [StoreController::class, 'uploadLogo']);
-    Route::post('/stores/upload-banner', [StoreController::class, 'uploadBanner']);
-    Route::post('/stores/{storeId}/follow', [StoreController::class, 'follow']);
-    Route::delete('/stores/{storeId}/unfollow', [StoreController::class, 'unfollow']);
-    Route::get('/stores/{storeId}/check-follow', [StoreController::class, 'checkFollow']);
-    Route::get('/stores/{storeId}/followers', [StoreController::class, 'followers']);
-    Route::get('/store/analytics', [StoreController::class, 'analytics']);
-    Route::get('/store/dashboard-analytics', [StoreController::class, 'dashboardAnalytics']);
-
     // Saved Searches
     Route::get('/saved-searches', [SavedSearchController::class, 'index']);
     Route::post('/saved-searches', [SavedSearchController::class, 'store']);
@@ -523,12 +423,6 @@ Route::middleware('auth.api')->group(function () {
     Route::get('/verifications/status', [VerificationController::class, 'getStatus']);
     Route::post('/verifications/upload', [VerificationController::class, 'uploadDocument']);
 
-    // Business Verification (separate from personal)
-    Route::get('/business-verification', [BusinessVerificationController::class, 'myBusinessVerification']);
-    Route::post('/business-verification', [BusinessVerificationController::class, 'submit']);
-    Route::get('/business-verification/status', [BusinessVerificationController::class, 'getStatus']);
-    Route::post('/business-verification/upload', [BusinessVerificationController::class, 'uploadDocument']);
-
     // Seller Analytics
     Route::get('/analytics/overview', [AnalyticsController::class, 'overview']);
     Route::get('/analytics/ad-performance', [AnalyticsController::class, 'adPerformance']);
@@ -536,7 +430,6 @@ Route::middleware('auth.api')->group(function () {
     Route::get('/analytics/daily', [AnalyticsController::class, 'dailyBreakdown']);
     Route::get('/analytics/trends', [AnalyticsController::class, 'trends']);
     Route::get('/analytics/top-ads', [AnalyticsController::class, 'topAds']);
-    Route::get('/analytics/store', [AnalyticsController::class, 'storePerformance']);
 });
 
 // Follow System (auth resolved in controller: Sanctum token or verified Laravel token; no body user_id trust)
@@ -552,30 +445,6 @@ Route::get('/sellers/suggested', [FollowController::class, 'suggestedSellers']);
 // Review like/unlike (no auth.api - uses body-based user_id to support Supabase auth)
 Route::post('/reviews/{reviewId}/like', [ReviewController::class, 'likeReview'])->middleware('throttle:30,1');
 Route::delete('/reviews/{reviewId}/like', [ReviewController::class, 'unlikeReview'])->middleware('throttle:30,1');
-
-// Wallet & Boosts (no auth.api - uses body-based user_id + email to support Supabase auth)
-Route::get('/wallet', [WalletController::class, 'index']);
-Route::get('/wallet/balance', [WalletController::class, 'balance']);
-Route::post('/wallet/fund', [WalletController::class, 'fund']);
-Route::post('/wallet/verify', [WalletController::class, 'verify']);
-Route::post('/wallet/check-balance', [WalletController::class, 'checkBalance']);
-Route::post('/wallet/bank-transfer-proof', [WalletController::class, 'bankTransferProof']);
-Route::get('/ads/{id}/boost-status', [GrowthController::class, 'getBoostStatus']);
-Route::get('/ads/{id}/boost-renewal-check', [GrowthController::class, 'checkRenewal']);
-Route::post('/ads/{id}/boost', [GrowthController::class, 'boostAd'])->middleware('throttle:boost');
-Route::post('/ads/{id}/post-submission-boost', [GrowthController::class, 'postSubmissionBoost'])->middleware('throttle:boost');
-Route::post('/ads/{id}/boost-renew', [GrowthController::class, 'renewBoost'])->middleware('throttle:boost');
-
-Route::post('/webhooks/paystack', [PaymentWebhookController::class, 'handlePaystackWebhook']);
-
-// Payment verification routes (no auth - callback polling)
-Route::post('/payments/verify', [PaymentVerificationController::class, 'verify']);
-Route::get('/payments/status/{reference}', [PaymentVerificationController::class, 'status']);
-
-// Payment callback (redirect from Paystack)
-Route::get('/payments/callback', function () {
-    return response()->json(['message' => 'Payment processed. Check your dashboard.']);
-})->name('payments.callback');
 
 Route::get('/test', function () {
     return response()->json(['success' => true, 'message' => 'API is working!']);

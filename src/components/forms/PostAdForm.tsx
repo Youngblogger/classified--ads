@@ -27,7 +27,6 @@ import { hashFile } from '@/lib/imageHasher';
 import { createUploadQueue } from '@/lib/uploadEngine';
 import { UploadingImage } from '@/types';
 import ImageUploadCard from '@/components/ui/ImageUploadCard';
-import BoostAdModal from '@/components/ui/BoostAdModal';
 import StepIndicator from '@/components/ui/StepIndicator';
 import DraftRestoreModal from '@/components/ui/DraftRestoreModal';
 import PostAdPreview from '@/components/forms/PostAdPreview';
@@ -164,13 +163,9 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState('');
   const [draftRestored, setDraftRestored] = useState(false);
-  const [showDraftModal, setShowDraftModal] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<PostAdDraft | null>(null);
 
-  const [showPostModal, setShowPostModal] = useState(false);
-  const [postedAdId, setPostedAdId] = useState<number | null>(null);
-  const [postedAdSlug, setPostedAdSlug] = useState<string | undefined>(undefined);
-  const [postedAdImage, setPostedAdImage] = useState<string | undefined>(undefined);
+  const [showDraftModal, setShowDraftModal] = useState(false);
 
   const [categories, setCategories] = useState<any[]>([]);
 
@@ -700,7 +695,6 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
       // Reset form
       setStep(1); setTitle(''); setDescription(''); setPrice(''); setCategoryId(null);
       setLocationId(null); setSelectedStateName(''); setLgaId(''); setCondition('');
-      setPostedAdImage(images[0]?.preview);
       setImages([]); setAttributes({});
       clearDraft();
 
@@ -719,14 +713,11 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
       invalidateSwrCache('homepage_data');
       queryClient.invalidateQueries({ queryKey: adKeys.all });
 
-      setPostedAdId(adId);
-      setPostedAdSlug(adSlug);
       if (onSuccess) onSuccess(adId);
 
       setTimeout(() => {
         setSubmissionStep(null);
         setIsSubmitting(false);
-        setShowPostModal(true);
       }, 800);
     } catch (err: any) {
       setSubmissionStep(null);
@@ -1119,20 +1110,6 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
         selectedStateId={locationId}
         selectedLga={lgaId}
         selectedFullLocation={locationBreadcrumb}
-      />
-
-      {/* Post-Submission Boost Modal */}
-      <BoostAdModal
-        isOpen={showPostModal}
-        onClose={() => { setShowPostModal(false); window.location.href = '/'; }}
-        adId={postedAdId || 0}
-        adSlug={postedAdSlug}
-        adTitle={title}
-        adImage={postedAdImage}
-        adPrice={price}
-        adLocation={locationBreadcrumb || undefined}
-        adCategory={categoryBreadcrumb || undefined}
-        showInitialStep={true}
       />
 
       {/* Submission progress overlay */}

@@ -8,11 +8,8 @@ import { favoritesApi } from '@/lib/api';
 import { formatPrice, getAdImageUrl } from '@/lib/utils';
 import { formatSellerName } from '@/lib/name-format';
 import { EmptyState } from '@/components/ui/EmptyState';
-import PremiumBadge from '@/components/ui/PremiumBadge';
-import { getBoostCardClasses, getBoostConfig } from '@/lib/boost-config';
 import toast from 'react-hot-toast';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
-import BusinessVerifiedBadge from '@/components/verification/BusinessVerifiedBadge';
 
 // Icons
 const HeartIcon = ({ className }: { className?: string }) => (
@@ -52,7 +49,6 @@ interface FavoriteAd {
   user?: {
     name: string;
     is_verified_seller?: boolean;
-    is_verified_business?: boolean;
   };
   created_at: string;
 }
@@ -153,12 +149,10 @@ export default function FavoritesPage() {
       {/* Favorites Grid */}
       {!loading && filteredFavorites.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
-          {filteredFavorites.map((item) => {
-            const boostCardClasses = getBoostCardClasses((item.ad as any).boost_type);
-            return (
+          {filteredFavorites.map((item) => (
             <div
               key={item.id}
-              className={`bg-white rounded-2xl shadow-card overflow-hidden hover:shadow-card-hover transition-all duration-300 group ${boostCardClasses}`}
+              className="bg-white rounded-2xl shadow-card overflow-hidden hover:shadow-card-hover transition-all duration-300 group"
             >
               {/* Image */}
               <div className="relative aspect-square bg-gray-100">
@@ -181,7 +175,6 @@ export default function FavoritesPage() {
                     </div>
                   );
                 })()}
-                <PremiumBadge boostType={(item.ad as any).boost_type} badgeIcon={(item.ad as any).badge_icon} size="sm" />
               </div>
 
               {/* Content */}
@@ -229,17 +222,11 @@ export default function FavoritesPage() {
                         </>
                       )}
                     </div>
-                    {((item.ad as any).boost_status === 'active' || (item.ad as any).is_boosted) && (
-                      <span className={`boost-plan-tag boost-plan-tag--${(getBoostConfig((item.ad as any).boost_type)?.displayName || 'Gold').toLowerCase()}`}>
-                        {getBoostConfig((item.ad as any).boost_type)?.displayName || 'Gold'} Plan
-                      </span>
-                    )}
                   </div>
                   {item.ad.user && (
                     <div className="flex items-center gap-1">
                       <span>By {formatSellerName(item.ad.user)}</span>
                       {item.ad.user.is_verified_seller && <VerifiedSellerBadge size="sm" />}
-                      {item.ad.user.is_verified_business && <BusinessVerifiedBadge size="sm" />}
                     </div>
                   )}
                 </div>
@@ -252,8 +239,7 @@ export default function FavoritesPage() {
                 </Link>
               </div>
             </div>
-            );
-          })}
+          ))}
         </div>
       )}
     </div>

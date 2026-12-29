@@ -47,12 +47,6 @@ export default function AdPosted({
         View Your Ad
       </CTAButton>
 
-      <Text style={{ fontSize: '13px', lineHeight: '20px', color: COLORS.textSecondary, textAlign: 'center', margin: '12px 0 0', fontFamily: FONT.body }}>
-        Want more visibility?{' '}
-        <Link href={`https://classified-ads-nu.vercel.app/ads/${adSlug}/boost`} style={{ color: COLORS.primary, textDecoration: 'underline' }}>
-          Boost this ad
-        </Link>
-      </Text>
     </EmailLayout>
   );
 }

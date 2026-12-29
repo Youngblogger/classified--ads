@@ -210,19 +210,16 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
   }
 
   if (endpoint === 'homepage_data') {
-    const [featuredRes, recentRes, boostedRes, catsRes] = await Promise.all([
+    const [featuredRes, recentRes, catsRes] = await Promise.all([
       http.get('/ads/featured'),
       http.get('/ads/recent'),
-      http.get('/ads', { params: { limit: 20, is_boosted: 1 } }),
       http.get('/categories'),
     ]);
     throwIfHttpError(featuredRes, endpoint);
     throwIfHttpError(recentRes, endpoint);
-    throwIfHttpError(boostedRes, endpoint);
     throwIfHttpError(catsRes, endpoint);
     let featured = normalizeAds(featuredRes?.data?.data || []);
     let recent = normalizeAds(recentRes?.data?.data || []);
-    let boosted = normalizeAds((boostedRes?.data?.data || []).filter((a: any) => a.is_boosted));
     const categories = (catsRes?.data?.data || []);
 
     return {
@@ -230,17 +227,10 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
         featured,
         recent,
         latest: recent,
-        boosted: boosted.length > 0 ? boosted : featured.slice(0, 10),
         categories,
         banners: [],
       }
     };
-  }
-
-  if (endpoint.startsWith('boosted_ads_listing')) {
-    const res = await http.get('/ads', { params: { limit: 50 } });
-    throwIfHttpError(res, endpoint);
-    return normalizeAds((res?.data?.data || []).filter((a: any) => a.is_boosted));
   }
 
   if (endpoint.startsWith('ads?')) {
@@ -350,7 +340,7 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
         autocomplete_suggestions: responseData.autocomplete_suggestions || [],
       };
     }
-    /* [DEBUG] ads endpoint — /ads (AdListResource, full boost metadata) */
+    // ads endpoint — /ads (AdListResource)
     console.debug('[AdsFetch] Using /ads endpoint (browsing)');
     const adParams = await buildBrowseParams(params);
     const res = await http.get('/ads', { params: adParams as any });
@@ -603,22 +593,6 @@ export function useTrendingAds() {
   return { trending: data?.data || [], isLoading, isError: !!error };
 }
 
-export function useBoostedAds() {
-  const { data, error, isLoading } = useSWR(
-    'boosted_ads_listing',
-    fetchFromLaravel,
-    {
-      revalidateOnFocus: false,
-      dedupingInterval: 30000,
-      refreshInterval: 60000,
-      errorRetryCount: 2,
-      shouldRetryOnError: (error) => !isPermanentError(error),
-    }
-  );
-
-  return { boostedAds: data || [], isLoading, isError: !!error };
-}
-
 export function useSearch(query: string, params: Record<string, any> = {}) {
   const debouncedQuery = useDebounce(query, 400);
 
@@ -744,8 +718,7 @@ export function useRecommendations(limit: number = 10) {
       }
     };
 
-    // Priority order: boosted > featured > trending > latest
-    pushUnique(homepageData?.boosted);
+    // Priority order: featured > trending > latest
     pushUnique(homepageData?.featured);
     pushUnique(trendingData?.data);
     pushUnique(homepageData?.latest);

@@ -105,7 +105,7 @@ export default function PrivacyPolicyPage() {
                     </div>
                     <div>
                       <h4 className="font-medium text-dark">Service Providers</h4>
-                      <p className="text-gray-600 text-sm">We may share information with vendors who assist in operating our platform, including payment processors and hosting providers.</p>
+                      <p className="text-gray-600 text-sm">We may share information with vendors who assist in operating our platform, and hosting providers.</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">

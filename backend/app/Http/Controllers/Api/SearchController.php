@@ -8,7 +8,6 @@ use App\Models\SearchAnalytic;
 use App\Services\MeiliSearchService;
 use App\Services\SearchService;
 use App\Services\MonitoringService;
-use App\Services\BoostTierService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -17,18 +16,15 @@ class SearchController extends Controller
     private MeiliSearchService $meiliSearch;
     private SearchService $dbSearch;
     private MonitoringService $monitoring;
-    private BoostTierService $boostTier;
 
     public function __construct(
         MeiliSearchService $meiliSearch,
         SearchService $dbSearch,
-        MonitoringService $monitoring,
-        BoostTierService $boostTier
+        MonitoringService $monitoring
     ) {
         $this->meiliSearch = $meiliSearch;
         $this->dbSearch = $dbSearch;
         $this->monitoring = $monitoring;
-        $this->boostTier = $boostTier;
     }
 
     public function search(Request $request)

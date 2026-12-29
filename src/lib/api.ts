@@ -76,7 +76,6 @@ export const authApi = {
     email: string,
     password: string,
     phone?: string,
-    referralCode?: string,
     firstName?: string,
     lastName?: string,
   ) => {
@@ -88,7 +87,6 @@ export const authApi = {
       password,
       password_confirmation: password,
       phone,
-      referral_code: referralCode,
     });
     const data = response.data;
     if ((response.status === 201 || response.status === 200) && data?.success) {
@@ -122,7 +120,7 @@ export const authApi = {
     lastName?: string,
   ) => {
     // Laravel registration with 6-digit OTP email verification.
-    return authApi.registerLaravel(name, email, password, phone, undefined, firstName, lastName);
+    return authApi.registerLaravel(name, email, password, phone, firstName, lastName);
   },
   logout: async () => {
     if (typeof window !== 'undefined') {
@@ -1095,117 +1093,6 @@ export const notificationsPreferencesApi = {
 };
 
 // ==============================
-//  PROMOTIONS API
-// ==============================
-export const promotionsApi = {
-  getPlans: async () => {
-    const res = await http.get('/ads/boost-plans');
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to load boost plans', status: res?.status });
-    }
-    const plans = res?.data?.data || res?.data || [];
-    return sbResponse({ data: (Array.isArray(plans) ? plans : []).map((p: any) => ({
-      id: p.id, name: p.name, type: p.type, price: p.price,
-      duration_days: p.duration_days, priority_score: p.priority_score,
-      badge_label: p.badge_label, badge_icon: p.badge_icon,
-      color_scheme: p.color_scheme, features: p.features,
-    })) });
-  },
-  buy: async (data: { ad_id: number; plan_id: number; payment_method: string }) => {
-    if (!getUserId()) return sbError({ message: 'Not authenticated' });
-    const res = await http.post(`/ads/${data.ad_id}/boost`, data);
-    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
-      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to purchase promotion', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Promotion purchased' } });
-  },
-  verifyPayment: async (reference: string) => {
-    const res = await http.post('/payments/verify', { reference });
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to verify payment', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Payment verified' } });
-  },
-  getMyPromotions: async () => {
-    if (!getUserId()) return sbResponse({ data: [] });
-    const res = await http.get('/my-boosts');
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to load promotions', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || [] });
-  },
-  getAdPromotions: async (adId: number) => {
-    const res = await http.get(`/ads/${adId}/boost-status`);
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to load ad boost status', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || [] });
-  },
-  cancel: async (promotionId: number) => {
-    const res = await http.post(`/boosts/${promotionId}/deactivate`);
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to cancel promotion', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Cancelled' } });
-  },
-};
-
-// ==============================
-//  WALLET API
-// ==============================
-export const walletApi = {
-  getBalance: async () => {
-    const res = await http.get('/wallet/balance');
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to load wallet balance', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { balance: 0, currency: 'NGN' } });
-  },
-  getTransactions: async () => {
-    const res = await http.get('/wallet/transactions');
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to load wallet transactions', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || [], meta: res?.data?.meta || null });
-  },
-  fundWallet: async (amount: number, method: string) => {
-    const res = await http.post('/wallet/fund', { amount, method });
-    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
-      const message = res?.data?.error || res?.data?.message || 'Failed to initiate funding';
-      throw new Error(message);
-    }
-    return sbResponse({ data: res?.data?.data || res?.data });
-  },
-  verifyPayment: async (reference: string) => {
-    const res = await http.post('/wallet/verify', { reference });
-    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
-      const message = res?.data?.error || res?.data?.message || 'Failed to verify payment';
-      throw new Error(message);
-    }
-    return sbResponse({ data: res?.data?.data || res?.data });
-  },
-  checkBalance: async (amount: number) => {
-    const res = await http.post('/wallet/check-balance', { amount });
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to check balance', status: res?.status });
-    }
-    const sufficient = res?.data?.data?.sufficient ?? res?.data?.sufficient
-      ?? res?.data?.has_enough_balance ?? res?.data?.data?.has_enough_balance;
-    return sbResponse({ data: { sufficient: Boolean(sufficient), ...(res?.data?.data || res?.data || {}) } });
-  },
-  uploadBankProof: async (reference: string, proof: File) => {
-    const formData = new FormData();
-    formData.append('reference', reference);
-    formData.append('proof', proof);
-    const res = await http.post('/wallet/bank-transfer-proof', formData);
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to upload proof', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data });
-  },
-};
-
-// ==============================
 //  IMAGE UPLOAD API
 // ==============================
 const uploadDiag = (msg: string, data?: any) => {
@@ -1277,45 +1164,9 @@ export const imageUploadApi = {
 };
 
 // ==============================
-//  GROWTH & BOOST API
+//  SAVED ADS & ENGAGEMENT API
 // ==============================
 export const growthApi = {
-  getBoostPrices: async () => {
-    const res = await http.get('/ads/boost-prices');
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to load boost prices', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || [] });
-  },
-  myBoosts: async () => {
-    if (!getUserId()) return sbResponse({ data: [] });
-    const res = await http.get('/my-boosts');
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to load boosts', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || [] });
-  },
-  boostAd: async (adId: string | number, data: any) => {
-    const res = await http.post(`/ads/${adId}/boost`, data);
-    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
-      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to boost ad', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data });
-  },
-  postSubmissionBoost: async (adId: string | number, data: any) => {
-    const res = await http.post(`/ads/${adId}/post-submission-boost`, data);
-    if (res?.status < 200 || res?.status >= 300 || res?.data?.success === false) {
-      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to boost ad', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data });
-  },
-  getBoostStatus: async (adId: string | number) => {
-    const res = await http.get(`/ads/${adId}/boost-status`);
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to load boost status', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || { is_boosted: false } });
-  },
   saveAd: async (adId: number) => {
     if (!getUserId()) return sbError({ message: 'Not authenticated' });
     const res = await http.post(`/ads/${adId}/save`);
@@ -1375,176 +1226,6 @@ export const growthApi = {
 };
 
 // ==============================
-//  PAYMENT API
-// ==============================
-export const paymentApi = {
-  verifyPayment: async (reference: string) => {
-    const res = await http.post('/payments/verify', { reference });
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to verify payment', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Verified' } });
-  },
-  getPaystackPublicKey: async () => sbResponse({ data: { public_key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || '' } }),
-  getPendingPayments: async () => {
-    const res = await http.get('/payments/pending');
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to load pending payments', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || [] });
-  },
-  cancelPayment: async (id: number) => {
-    const res = await http.post(`/payments/${id}/cancel`);
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Failed to cancel payment', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Cancelled' } });
-  },
-};
-
-// ==============================
-//  ADMIN BANK TRANSFERS API
-// ==============================
-export const adminBankTransfersApi = {
-  getTransfers: async (status?: string) => {
-    try {
-      const params = status && status !== 'all' ? { status } : undefined;
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/bank-transfers`, params);
-      return sbResponse({ data: res?.data || [] });
-    } catch (e: any) { return sbError(e); }
-  },
-  getStats: async () => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/bank-transfers/stats`);
-      return sbResponse({ data: res?.data || { total: 0, pending: 0, approved: 0, rejected: 0 } });
-    } catch (e: any) { return sbError(e); }
-  },
-  approve: async (id: number) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/bank-transfers/${id}/approve`);
-      return sbResponse({ data: res?.data || { message: 'Approved' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  reject: async (id: number, note?: string) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/bank-transfers/${id}/reject`, { note });
-      return sbResponse({ data: res?.data || { message: 'Rejected' } });
-    } catch (e: any) { return sbError(e); }
-  },
-};
-
-// ==============================
-//  STORE API
-// ==============================
-export const storeApi = {
-  getMyStore: async () => {
-    if (!getUserId()) return sbError({ message: 'Not authenticated' });
-    const res = await http.get('/my-store');
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load store', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data });
-  },
-  getBySlug: async (slug: string) => {
-    const res = await http.get(`/stores/${encodeURIComponent(slug)}`);
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Store not found', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || null });
-  },
-  getByUser: async (userId: number) => {
-    const res = await http.get(`/stores/by-user/${encodeURIComponent(String(userId))}`);
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || 'Store not found', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data });
-  },
-  create: async (formData: FormData) => {
-    if (!getUserId()) return sbError({ message: 'Not authenticated' });
-    const res = await http.post('/stores', formData);
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to create store', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Created' } });
-  },
-  update: async (formData: FormData) => {
-    if (!getUserId()) return sbError({ message: 'Not authenticated' });
-    formData.append('_method', 'PUT');
-    const res = await http.post('/stores/update', formData);
-    if (res?.status < 200 || res?.status >= 300) {
-      return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to update store', status: res?.status });
-    }
-    return sbResponse({ data: res?.data?.data || res?.data || { message: 'Updated' } });
-  },
-  uploadLogo: async (file: File) => {
-    if (!getUserId()) return sbError({ message: 'Not authenticated' });
-    const formData = new FormData();
-    formData.append('logo', file);
-    const res = await http.post('/stores/upload-logo', formData);
-    const url = res?.data?.data?.url || res?.data?.url;
-    if (res?.status < 200 || res?.status >= 300 || !url) {
-      return sbError({ message: res?.data?.error || 'Failed to upload store logo', status: res?.status });
-    }
-    return sbResponse({ data: { url } });
-  },
-  uploadBanner: async (file: File) => {
-    if (!getUserId()) return sbError({ message: 'Not authenticated' });
-    const formData = new FormData();
-    formData.append('banner', file);
-    const res = await http.post('/stores/upload-banner', formData);
-    const url = res?.data?.data?.url || res?.data?.url;
-    if (res?.status < 200 || res?.status >= 300 || !url) {
-      return sbError({ message: res?.data?.error || 'Failed to upload store banner', status: res?.status });
-    }
-    return sbResponse({ data: { url } });
-  },
-  follow: async (storeId: number) => {
-    const res = await http.post(`/stores/${storeId}/follow`);
-    if (!res.data || res.status >= 400) throw new Error(res?.data?.message || 'Follow failed');
-    return sbResponse({ data: res?.data?.data || { message: 'Followed' } });
-  },
-  unfollow: async (storeId: number) => {
-    const res = await http.delete(`/stores/${storeId}/unfollow`);
-    if (!res.data || res.status >= 400) throw new Error(res?.data?.message || 'Unfollow failed');
-    return sbResponse({ data: res?.data?.data || { message: 'Unfollowed' } });
-  },
-  checkFollow: async (storeId: number) => {
-    try {
-      const res = await http.get(`/stores/${storeId}/check-follow`);
-      const is_following = res?.data?.data?.is_following ?? res?.data?.is_following ?? false;
-      return sbResponse({ data: { is_following } });
-    } catch { return sbResponse({ data: { is_following: false } }); }
-  },
-  getFollowers: async (storeId: number) => {
-    try {
-      const res = await http.get(`/stores/${storeId}/followers`);
-      return sbResponse({ data: res?.data?.data || [] });
-    } catch { return sbResponse({ data: [] }); }
-  },
-  getAnalytics: async (period?: string) => {
-    try {
-      const res = await http.get('/store/analytics', { params: { period } as any });
-      return sbResponse({ data: res?.data?.data || {} });
-    } catch { return sbResponse({ data: {} }); }
-  },
-  getDashboardAnalytics: async () => {
-    try {
-      const res = await http.get('/store/dashboard-analytics');
-      return sbResponse({ data: res?.data?.data || {} });
-    } catch { return sbResponse({ data: {} }); }
-  },
-  checkSlug: async (slug: string) => {
-    try {
-      const res = await http.get('/stores/check-slug', { params: { slug } as any });
-      const available = res?.data?.data?.available ?? res?.data?.available ?? true;
-      return sbResponse({ data: { available } });
-    } catch { return sbResponse({ data: { available: true } }); }
-  },
-};
-
-
-
-// ==============================
 //  ADMIN VERIFICATION API
 // ==============================
 export const adminVerificationApi = {
@@ -1576,84 +1257,6 @@ export const adminVerificationApi = {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/verifications/stats`);
       return sbResponse({ data: res?.data || { total: 0, pending: 0, approved: 0, rejected: 0 } });
-    } catch (e: any) { return sbError(e); }
-  },
-};
-
-// ==============================
-//  ADMIN BUSINESS VERIFICATION API
-// ==============================
-export const adminBusinessVerificationApi = {
-  getAll: async (params?: any) => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/business-verifications`, params);
-      return sbResponse({ data: res?.data || [], meta: res?.meta || buildMeta(0, params?.page || 1, params?.per_page || 20) });
-    } catch (e: any) { return sbError(e); }
-  },
-  getById: async (id: number) => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/business-verifications/${id}`);
-      return sbResponse({ data: res?.data || null });
-    } catch (e: any) { return sbError(e); }
-  },
-  approve: async (id: number) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/business-verifications/${id}/approve`);
-      return sbResponse({ data: res?.data || { message: 'Approved' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  reject: async (id: number, reason: string) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/business-verifications/${id}/reject`, { reason });
-      return sbResponse({ data: res?.data || { message: 'Rejected' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  getStats: async () => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/business-verifications/stats`);
-      return sbResponse({ data: res?.data || { total: 0, pending: 0, approved: 0, rejected: 0 } });
-    } catch (e: any) { return sbError(e); }
-  },
-};
-
-// ==============================
-//  ADMIN STORE API
-// ==============================
-export const adminStoreApi = {
-  getAll: async (params?: any) => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/stores`, params);
-      return sbResponse({ data: res?.data || [], meta: res?.meta || buildMeta(0, params?.page || 1, params?.per_page || 20) });
-    } catch (e: any) { return sbError(e); }
-  },
-  getById: async (id: number) => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/stores/${id}`);
-      return sbResponse({ data: res?.data || null });
-    } catch (e: any) { return sbError(e); }
-  },
-  verify: async (id: number) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/stores/${id}/verify`);
-      return sbResponse({ data: res?.data || { message: 'Verified' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  suspend: async (id: number) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/stores/${id}/suspend`);
-      return sbResponse({ data: res?.data || { message: 'Suspended' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  activate: async (id: number) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/stores/${id}/activate`);
-      return sbResponse({ data: res?.data || { message: 'Activated' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  delete: async (id: number) => {
-    try {
-      const res: any = await adminDelete(`/${STEALTH_PREFIX}/stores/${id}`);
-      return sbResponse({ data: res?.data || { message: 'Deleted' } });
     } catch (e: any) { return sbError(e); }
   },
 };
@@ -1715,62 +1318,6 @@ export const adminApi = {
       return sbResponse({ stats: d });
     } catch (e: any) { return sbError(e); }
   },
-  getPaymentStats: async () => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/payments/summary`);
-      return sbResponse({ data: res?.data || {} });
-    } catch (e: any) { return sbError(e); }
-  },
-  getPayments: async (params?: any) => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/payments`, params);
-      return sbResponse({ data: res?.data || [], meta: res?.meta || buildMeta(0, params?.page || 1, params?.per_page || 20) });
-    } catch (e: any) { return sbError(e); }
-  },
-  getFinancialSummary: async () => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/payments/summary`);
-      return sbResponse({ data: res?.data || {} });
-    } catch (e: any) { return sbError(e); }
-  },
-  approvePayment: async (id: number) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/payments/${id}/approve`);
-      return sbResponse({ data: res?.data || { message: 'Approved' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  rejectPayment: async (id: number) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/payments/${id}/reject`);
-      return sbResponse({ data: res?.data || { message: 'Rejected' } });
-    } catch (e: any) { return sbError(e); }
-  },
-
-  getBoosts: async (params?: any) => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/boosts`, params);
-      return sbResponse({ data: res?.data || [], meta: res?.meta || buildMeta(0, params?.page || 1, params?.per_page || 20) });
-    } catch (e: any) { return sbError(e); }
-  },
-  getBoostActiveAds: async () => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/boosts/active-ads`);
-      return sbResponse({ data: res?.data || [] });
-    } catch (e: any) { return sbError(e); }
-  },
-  deactivateBoost: async (id: number) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/boosts/${id}/deactivate`);
-      return sbResponse({ data: res?.data || { message: 'Deactivated' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  extendBoost: async (id: number, days: number) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/boosts/${id}/extend`, { days });
-      return sbResponse({ data: res?.data || { message: 'Extended' } });
-    } catch (e: any) { return sbError(e); }
-  },
-
   getUsers: async (params?: any) => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/users`, params);
@@ -1847,12 +1394,6 @@ export const adminApi = {
     try {
       const res: any = await adminFetch(`/${STEALTH_PREFIX}/ads/${id}/feature`, { method: 'POST' });
       return sbResponse({ data: res?.data || { message: 'Featured' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  promoteAd: async (id: number) => {
-    try {
-      const res: any = await adminFetch(`/${STEALTH_PREFIX}/ads/${id}/promote`, { method: 'POST' });
-      return sbResponse({ data: res?.data || { message: 'Promoted' } });
     } catch (e: any) { return sbError(e); }
   },
   deleteAd: async (id: number) => {
@@ -1935,106 +1476,6 @@ export const adminApi = {
     } catch (e: any) {
       return adminApi.resolveReport(id);
     }
-  },
-
-  getAdminWallet: async () => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/wallets`);
-      return sbResponse({ data: res?.data || res?.summary || { balance: 0 } });
-    } catch (e: any) { return sbError(e); }
-  },
-  creditUser: async (userId: number, amount: number, description: string) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/wallets/credit`, { user_id: userId, amount, description });
-      return sbResponse({ data: res?.data || { message: 'Credited' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  debitUser: async (userId: number, amount: number, description: string) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/wallets/debit`, { user_id: userId, amount, description });
-      return sbResponse({ data: res?.data || { message: 'Debited' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  adminWithdraw: async (amount: number, bankName: string, accountNumber: string, accountName: string, description?: string) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/withdraw`, { amount, bank_name: bankName, account_number: accountNumber, account_name: accountName, description });
-      return sbResponse({ data: res?.data || { message: 'Withdrawal initiated' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  getTransactions: async (params?: any) => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/transactions`, params);
-      return sbResponse({ data: res?.data || [], meta: res?.meta || buildMeta(0, params?.page || 1, params?.per_page || 20) });
-    } catch (e: any) { return sbError(e); }
-  },
-
-  getWallets: async (params?: any) => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/wallets`, params);
-      return sbResponse({ data: res?.data || [], meta: res?.meta || buildMeta(0, params?.page || 1, params?.per_page || 20) });
-    } catch (e: any) { return sbError(e); }
-  },
-  creditWallet: async (id: number, amount: number, description: string) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/wallets/${id}/credit`, { amount, description });
-      return sbResponse({ data: res?.data || { message: 'Credited' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  debitWallet: async (id: number, amount: number, description: string) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/wallets/${id}/debit`, { amount, description });
-      return sbResponse({ data: res?.data || { message: 'Debited' } });
-    } catch (e: any) { return sbError(e); }
-  },
-
-  getPromotions: async () => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/promotions`);
-      return sbResponse({ data: res?.data || [] });
-    } catch (e: any) { return sbError(e); }
-  },
-  createPromotion: async (data: any) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/promotions`, data);
-      return sbResponse({ data: res?.data || { message: 'Created' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  updatePromotion: async (id: number, data: any) => {
-    try {
-      const res: any = await adminPut(`/${STEALTH_PREFIX}/promotions/${id}`, data);
-      return sbResponse({ data: res?.data || { message: 'Updated' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  deletePromotion: async (id: number) => {
-    try {
-      const res: any = await adminDelete(`/${STEALTH_PREFIX}/promotions/${id}`);
-      return sbResponse({ data: res?.data || { message: 'Deleted' } });
-    } catch (e: any) { return sbError(e); }
-  },
-
-  getPromotionPlans: async () => {
-    try {
-      const res: any = await adminGet(`/${STEALTH_PREFIX}/boost/plans`);
-      return sbResponse({ data: res?.data || [] });
-    } catch (e: any) { return sbError(e); }
-  },
-  createPromotionPlan: async (data: any) => {
-    try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/boost/plans`, data);
-      return sbResponse({ data: res?.data || { message: 'Created' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  updatePromotionPlan: async (id: number, data: any) => {
-    try {
-      const res: any = await adminPut(`/${STEALTH_PREFIX}/boost/plans/${id}`, data);
-      return sbResponse({ data: res?.data || { message: 'Updated' } });
-    } catch (e: any) { return sbError(e); }
-  },
-  deletePromotionPlan: async (id: number) => {
-    try {
-      const res: any = await adminDelete(`/${STEALTH_PREFIX}/boost/plans/${id}`);
-      return sbResponse({ data: res?.data || { message: 'Deleted' } });
-    } catch (e: any) { return sbError(e); }
   },
 
   getBanners: async () => {

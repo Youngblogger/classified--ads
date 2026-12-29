@@ -258,23 +258,6 @@ class NotificationService
         return \App\Models\Follow::where('following_id', $ad->user_id)->count();
     }
 
-    // Store Notifications
-    public static function storeCreated($store)
-    {
-        return self::send($store->user_id, 'store_created', 'Store Created 🏪',
-            "Your store '{$store->name}' has been created successfully.",
-            ['store_id' => $store->id, 'store_slug' => $store->slug]
-        );
-    }
-
-    public static function newStoreFollower($store, $follower)
-    {
-        return self::send($store->user_id, 'store_followed', 'New Store Follower 👥',
-            "{$follower->name} is now following your store '{$store->name}'.",
-            ['store_id' => $store->id, 'follower_id' => $follower->id, 'follower_name' => $follower->name]
-        );
-    }
-
     // Verification Notifications
     public static function verificationSubmitted($userId, $type)
     {

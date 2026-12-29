@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { sortAdsByBoostPriority } from '@/lib/boost-config';
 import { computeFinalRankingScore } from '@/lib/ranking-engine';
 
 const RE_RANK_INTERVAL = 300000;
@@ -16,13 +15,6 @@ function idsChanged<T extends { id?: number | string }>(a: T[], b: T[]): boolean
 
 interface RankableAd {
   id?: number | string;
-  is_boosted?: boolean;
-  boost_type?: string | null;
-  boost_plan?: string | null;
-  boost_status?: string | null;
-  boost_expires_at?: string | null;
-  boost_views_today?: number;
-  max_daily_boost_views?: number;
   views?: number;
   saves?: number;
   messages?: number;
@@ -56,7 +48,7 @@ export function useAdRanking<T extends RankableAd>(ads: T[]): T[] {
       ...ad,
       _rankingScore: computeFinalRankingScore(ad),
     }));
-    return sortAdsByBoostPriority(withScores as any) as T[];
+    return withScores.sort((a: any, b: any) => (b._rankingScore ?? 0) - (a._rankingScore ?? 0)) as T[];
   });
   const dataRef = useRef(ads);
 
@@ -67,13 +59,7 @@ export function useAdRanking<T extends RankableAd>(ads: T[]): T[] {
         ...ad,
         _rankingScore: computeFinalRankingScore(ad),
       }));
-      const sorted = sortAdsByBoostPriority(withScores as any) as T[];
-
-      sorted.sort((a: any, b: any) => {
-        const boostDiff = (b.is_boosted ? 1 : 0) - (a.is_boosted ? 1 : 0);
-        if (boostDiff !== 0) return boostDiff;
-        return (b._rankingScore ?? 0) - (a._rankingScore ?? 0);
-      });
+      const sorted = withScores.sort((a: any, b: any) => (b._rankingScore ?? 0) - (a._rankingScore ?? 0)) as T[];
 
       setRanked(sorted);
     }
@@ -85,13 +71,7 @@ export function useAdRanking<T extends RankableAd>(ads: T[]): T[] {
         ...ad,
         _rankingScore: computeFinalRankingScore(ad),
       }));
-      const sorted = sortAdsByBoostPriority(withScores as any) as T[];
-      sorted.sort((a: any, b: any) => {
-        const boostDiff = (b.is_boosted ? 1 : 0) - (a.is_boosted ? 1 : 0);
-        if (boostDiff !== 0) return boostDiff;
-        return (b._rankingScore ?? 0) - (a._rankingScore ?? 0);
-      });
-      return sorted;
+      return withScores.sort((a: any, b: any) => (b._rankingScore ?? 0) - (a._rankingScore ?? 0)) as T[];
     });
   }, []);
 

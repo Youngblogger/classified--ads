@@ -11,16 +11,14 @@ import RelatedAds from '@/components/ads/RelatedAds';
 import LatestReviews from '@/components/reviews/LatestReviews';
 import AdSpecifications from '@/components/ads/AdSpecifications';
 import ReportAdModal from '@/components/ui/ReportAdModal';
-import BoostAdModal from '@/components/ui/BoostAdModal';
 import { SafeImage } from '@/components/ui/SafeImage';
 import Tooltip from '@/components/ui/Tooltip';
 import { DynamicChatModal } from '@/lib/dynamicImports';
 import { copyToClipboard } from '@/lib/share';
 import { useAuthStore } from '@/lib/store';
 import { requireAuth } from '@/lib/require-auth';
-import { Heart, Phone, ChevronRight, MessageCircle, Home, CheckCircle, Flag, ImageIcon, Zap, Ban, X } from 'lucide-react';
+import { Heart, Phone, ChevronRight, MessageCircle, Home, CheckCircle, Flag, ImageIcon, Ban, X } from 'lucide-react';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
-import BusinessVerifiedBadge from '@/components/verification/BusinessVerifiedBadge';
 import toast from 'react-hot-toast';
 import { formatPrice, getAdGalleryUrls, getAdImageUrl, FALLBACK_IMAGE } from '@/lib/utils';
 import { formatSellerName } from '@/lib/name-format';
@@ -124,8 +122,6 @@ export default function AdDetailPage() {
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const [mouseDown, setMouseDown] = useState<number | null>(null);
   const [currentUrl, setCurrentUrl] = useState<string>('');
-  const [showBoostModal, setShowBoostModal] = useState(false);
-  const [boostButtonLoading, setBoostButtonLoading] = useState(false);
   const [showFullscreen, setShowFullscreen] = useState(false);
   const { user } = useAuthStore();
   const viewRecordedRef = useRef<string | null>(null);
@@ -653,7 +649,6 @@ export default function AdDetailPage() {
                   {/* Verification Badges */}
                   <div className="flex items-center gap-3 mb-4">
                     {ad.user?.is_verified_seller && <VerifiedSellerBadge size="md" showLabel />}
-                    {ad.user?.is_verified_business && <BusinessVerifiedBadge size="md" showLabel />}
                   </div>
 
                   {/* Location, Views */}
@@ -682,31 +677,6 @@ export default function AdDetailPage() {
 
             {/* Right Column - Seller & Contact */}
             <div className="space-y-2 sm:space-y-px lg:max-w-sm min-w-0">
-              {/* Boost Ad Card - Owner Only */}
-              {user && ad.user && user.id === ad.user.id && (
-                <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl shadow-sm p-5 border border-amber-200">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Zap className="w-5 h-5 text-amber-500" />
-                    <h3 className="font-semibold text-gray-900">Boost this Ad</h3>
-                  </div>
-                  <p className="text-xs text-gray-600 mb-4">Get more views and sell faster by boosting your ad to the top.</p>
-                  <button
-                    onClick={() => {
-                      setBoostButtonLoading(true);
-                      setTimeout(() => {
-                        setShowBoostModal(true);
-                        setBoostButtonLoading(false);
-                      }, 400);
-                    }}
-                    disabled={boostButtonLoading}
-                    className="w-full py-2.5 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 disabled:opacity-80 text-white rounded-xl font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-sm"
-                  >
-                    <Zap className={`w-4 h-4 ${boostButtonLoading ? 'animate-spin' : ''}`} />
-                    <span>{boostButtonLoading ? 'Opening...' : 'Boost Now'}</span>
-                  </button>
-                </div>
-              )}
-
               {/* Seller Card */}
               {(() => {
                 const sellerId = ad?.user?.id ?? ad?.user_id ?? (ad as any)?.owner_id ?? null;
@@ -1000,16 +970,6 @@ export default function AdDetailPage() {
         adId={Number(ad.id)}
         isOpen={showReportModal}
         onClose={() => setShowReportModal(false)}
-      />
-
-      {/* Boost Ad Modal */}
-      <BoostAdModal
-        adId={ad.id}
-        adTitle={ad.title}
-        isOpen={showBoostModal}
-        onClose={() => setShowBoostModal(false)}
-        adCategory={ad.category}
-        adPrice={ad.price}
       />
     </div>
   );

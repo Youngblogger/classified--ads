@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
   Menu, ThumbsUp, ThumbsDown, AlertTriangle, CheckCircle, Clock,
-  MessageSquare, Package, CreditCard, TrendingUp, Shield, Ban, FileText,
+  MessageSquare, Package, Shield, Ban, FileText,
   Star, Megaphone, Heart, Bell,
 } from 'lucide-react';
 import { useAuthStore, useUIStore, useGlobalStore } from '@/lib/store';

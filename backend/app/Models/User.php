@@ -14,7 +14,7 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
-    protected $appends = ['avatar_url', 'full_avatar_url', 'has_store', 'verification_progress', 'review_display_name'];
+    protected $appends = ['avatar_url', 'full_avatar_url', 'verification_progress', 'review_display_name'];
 
     /**
      * The attributes that are mass assignable.
@@ -41,13 +41,9 @@ class User extends Authenticatable
         'email_verified_at',
         'is_verified_seller',
         'seller_verified_at',
-        'is_verified_business',
-        'business_verified_at',
         'banned_at',
         'suspended_at',
         'ban_reason',
-        'referral_code',
-        'referred_by',
         'profile_completed',
         'notification_settings',
     ];
@@ -74,9 +70,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'verified' => 'boolean',
             'is_verified_seller' => 'boolean',
-            'is_verified_business' => 'boolean',
             'seller_verified_at' => 'datetime',
-            'business_verified_at' => 'datetime',
             'notification_settings' => 'array',
         ];
     }
@@ -112,16 +106,6 @@ class User extends Authenticatable
             ->orWhere('receiver_id', $this->id);
     }
 
-    public function wallet()
-    {
-        return $this->hasOne(\App\Models\Wallet::class);
-    }
-
-    public function transactions()
-    {
-        return $this->hasManyThrough(\App\Models\Transaction::class, \App\Models\Wallet::class);
-    }
-
     public function followers()
     {
         return $this->hasMany(\App\Models\Follow::class, 'following_id');
@@ -130,11 +114,6 @@ class User extends Authenticatable
     public function following()
     {
         return $this->hasMany(\App\Models\Follow::class, 'follower_id');
-    }
-
-    public function store()
-    {
-        return $this->hasOne(\App\Models\Store::class);
     }
 
     public function savedSearches()
@@ -150,17 +129,6 @@ class User extends Authenticatable
     public function verifiedVerifications()
     {
         return $this->verifications()->where('status', 'approved');
-    }
-
-    public function storeFollowers()
-    {
-        return $this->hasMany(\App\Models\StoreFollower::class);
-    }
-
-    public function followedStores()
-    {
-        return $this->belongsToMany(\App\Models\Store::class, 'store_followers', 'user_id', 'store_id')
-            ->withTimestamps();
     }
 
     public function followersCount(): int
@@ -231,33 +199,6 @@ class User extends Authenticatable
         return $baseUrl . $avatar;
     }
 
-    // Referral Relationships
-    public function referrer()
-    {
-        return $this->belongsTo(User::class, 'referred_by');
-    }
-
-    public function referrals()
-    {
-        return $this->hasMany(Referral::class, 'referrer_id');
-    }
-
-    public function referredUsers()
-    {
-        return $this->hasMany(User::class, 'referred_by');
-    }
-
-    // Credit Relationships
-    public function creditBalance()
-    {
-        return $this->hasOne(CreditBalance::class);
-    }
-
-    public function creditLedger()
-    {
-        return $this->hasMany(CreditLedger::class);
-    }
-
     // Recently Viewed Categories
     public function recentlyViewedCategories()
     {
@@ -269,38 +210,6 @@ class User extends Authenticatable
     public function viewedCategories()
     {
         return $this->hasMany(CategoryView::class);
-    }
-
-    // Get tier based on referral count
-    public function getReferralTier(): string
-    {
-        $completedReferrals = $this->referrals()->where('status', 'completed')->count();
-        
-        if ($completedReferrals >= 25) {
-            return 'gold';
-        } elseif ($completedReferrals >= 10) {
-            return 'silver';
-        }
-        return 'bronze';
-    }
-
-    // Get tier multiplier
-    public function getReferralMultiplier(): float
-    {
-        return match($this->getReferralTier()) {
-            'gold' => 2.0,
-            'silver' => 1.5,
-            default => 1.0,
-        };
-    }
-
-    public function getHasStoreAttribute(): bool
-    {
-        try {
-            return $this->store()->exists();
-        } catch (\Exception $e) {
-            return false;
-        }
     }
 
     public function getVerificationProgressAttribute(): array
@@ -373,26 +282,4 @@ class User extends Authenticatable
         return $this->review_display_name;
     }
 
-    public function businessVerification()
-    {
-        return $this->hasOne(BusinessVerification::class)->latestOfMany();
-    }
-
-    public function businessVerifications()
-    {
-        return $this->hasMany(BusinessVerification::class);
-    }
-
-    // Generate unique referral code
-    public static function generateReferralCode(): string
-    {
-        $code = strtoupper(substr(uniqid(), -6));
-        
-        // Ensure uniqueness
-        while (User::where('referral_code', $code)->exists()) {
-            $code = strtoupper(substr(uniqid(), -6));
-        }
-        
-        return $code;
-    }
 }

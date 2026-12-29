@@ -158,20 +158,6 @@ class AdminEmailNotificationService
         return self::send($subject, 'Suspicious Activity Detected', $message, ['user_id' => $user->id]);
     }
 
-    public static function paymentReceived($payment)
-    {
-        $subject = "Payment Received: ₦" . number_format($payment->amount, 2);
-        $message = "A payment has been successfully processed.\n\n" .
-                   "User: {$payment->user->name} ({$payment->user->email})\n" .
-                   "Amount: ₦" . number_format($payment->amount, 2) . "\n" .
-                   "Type: " . ($payment->type ?? 'Wallet Top-up') . "\n" .
-                   "Reference: {$payment->reference}\n" .
-                   "Date: {$payment->created_at->format('Y-m-d H:i:s')}\n\n" .
-                   "View in admin panel: " . url("/admin/payments");
-        
-        return self::send($subject, 'Payment Received', $message, ['payment_id' => $payment->id]);
-    }
-
     public static function bulkUserRegistration($count, $timeframe)
     {
         $subject = "Bulk User Registration Alert";
@@ -234,35 +220,4 @@ class AdminEmailNotificationService
         return self::send($subject, 'Ad Requires Approval', $message, ['ad_id' => $ad->id]);
     }
 
-    public static function newBankTransfer($transfer)
-    {
-        $subject = "New Bank Transfer: ₦" . number_format($transfer->amount, 2);
-        $message = "A new bank transfer has been submitted for verification.\n\n" .
-                   "User: {$transfer->user->name} ({$transfer->user->email})\n" .
-                   "Amount: ₦" . number_format($transfer->amount, 2) . "\n" .
-                   "Bank: {$transfer->bank_name}\n" .
-                   "Account Number: {$transfer->account_number}\n" .
-                   "Account Name: {$transfer->account_name}\n" .
-                   "Reference: {$transfer->reference}\n" .
-                   "Status: Pending Verification\n" .
-                   "Date: {$transfer->created_at->format('Y-m-d H:i:s')}\n\n" .
-                   "View in admin panel: " . url("/admin/bank-transfers");
-        
-        return self::send($subject, 'New Bank Transfer', $message, ['transfer_id' => $transfer->id]);
-    }
-
-    public static function walletWithdrawalRequest($withdrawal)
-    {
-        $subject = "Withdrawal Request: ₦" . number_format($withdrawal->amount, 2);
-        $message = "A new withdrawal request requires approval.\n\n" .
-                   "User: {$withdrawal->user->name} ({$withdrawal->user->email})\n" .
-                   "Amount: ₦" . number_format($withdrawal->amount, 2) . "\n" .
-                   "Bank: {$withdrawal->bank_name}\n" .
-                   "Account Number: {$withdrawal->account_number}\n" .
-                   "Account Name: {$withdrawal->account_name}\n" .
-                   "Date: {$withdrawal->created_at->format('Y-m-d H:i:s')}\n\n" .
-                   "View in admin panel: " . url("/admin/wallets");
-        
-        return self::send($subject, 'Withdrawal Request', $message, ['withdrawal_id' => $withdrawal->id]);
-    }
 }

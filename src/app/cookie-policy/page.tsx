@@ -164,7 +164,6 @@ export default function CookiePolicyPage() {
                 <div className="bg-gray-50 rounded-xl p-4 space-y-3">
                   {[
                     { name: 'Google Analytics', purpose: 'Usage analytics and performance tracking' },
-                    { name: 'Payment Providers', purpose: 'Secure payment processing' },
                     { name: 'Social Media', purpose: 'Social sharing and login features' },
                     { name: 'Advertising Networks', purpose: 'Relevant ad delivery and tracking' }
                   ].map((item, index) => (

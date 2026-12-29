@@ -388,18 +388,9 @@ class SearchService
 
         if (!is_iterable($ads)) return $results;
 
-        $boostData = app(BoostTierService::class)->getBoostedAdsForListing();
-        $boostDataMap = $boostData['boost_data'] ?? [];
-        $boostedAdIds = $boostData['boosted_ad_ids'] ?? [];
-
         foreach ($ads as $ad) {
             if (!$ad) continue;
             $score = 0;
-
-            $isBoosted = isset($boostDataMap[$ad->id]);
-            if ($isBoosted) {
-                $score += 10000 + ($boostDataMap[$ad->id]['priority_score'] ?? 0);
-            }
 
             $adTitle = strtolower($ad->title ?? '');
             $adTags = is_array($ad->tags) ? $ad->tags : [];
@@ -453,8 +444,6 @@ class SearchService
             $results[] = [
                 'score' => $score,
                 'ad' => $ad,
-                'is_boosted' => $isBoosted,
-                'boost_priority' => $boostDataMap[$ad->id]['priority_score'] ?? 0,
             ];
         }
 

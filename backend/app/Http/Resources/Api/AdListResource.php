@@ -8,7 +8,6 @@ class AdListResource extends JsonResource
 {
     public function toArray($request): array
     {
-        $boost = $this->relationLoaded('activeBoost') ? $this->activeBoost : null;
         $images = $this->relationLoaded('images') ? $this->images : collect();
         $image = $images->first();
         $category = $this->relationLoaded('category') ? $this->category : null;
@@ -30,16 +29,6 @@ class AdListResource extends JsonResource
             'views' => $this->views,
             'created_at' => $this->created_at?->toIso8601String(),
             'is_verified' => (bool) $this->is_verified,
-            'is_boosted' => $boost !== null,
-            'boost_status' => $boost ? 'active' : null,
-            'boost_type' => $boost?->boost_type,
-            'boost_plan' => $boost?->plan?->type ?? $boost?->boost_type,
-            'boost_end_time' => $boost?->end_time?->toIso8601String(),
-            'boost_expires_at' => $boost?->end_time?->toIso8601String(),
-            'plan_name' => $boost?->plan?->name,
-            'badge_label' => $boost?->badge_label,
-            'badge_icon' => $boost?->plan?->badge_icon,
-            'boost_priority_score' => $boost?->priority_score ?? 0,
             'image' => $image ? [
                 'id' => $image->id,
                 'url' => $image->url,

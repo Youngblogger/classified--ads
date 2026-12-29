@@ -45,12 +45,6 @@ return [
         'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
     ],
 
-    'paystack' => [
-        'secret_key' => env('PAYSTACK_SECRET_KEY'),
-        'public_key' => env('PAYSTACK_PUBLIC_KEY'),
-        'webhook_secret' => env('PAYSTACK_WEBHOOK_SECRET'),
-    ],
-
     'cloudinary' => [
         'cloud_name' => env('CLOUDINARY_CLOUD_NAME'),
         'api_key' => env('CLOUDINARY_API_KEY'),

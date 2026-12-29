@@ -55,12 +55,6 @@ const StarIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-const WalletIcon = ({ className }: { className?: string }) => (
-  <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-  </svg>
-);
-
 const UserIcon = ({ className }: { className?: string }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -108,7 +102,6 @@ const navigation: NavItem[] = [
   { name: 'My Ads', href: '/dashboard/my-ads', icon: AdIcon },
   { name: 'Saved Ads', href: '/dashboard/favorites', icon: HeartIcon },
   { name: 'Messages', href: '/dashboard/messages', icon: MessageIcon },
-  { name: 'Wallet', href: '/dashboard/wallet', icon: WalletIcon },
   { name: 'Notifications', href: '/notifications', icon: BellIcon },
   { name: 'Reviews', href: '/dashboard/reviews', icon: StarIcon },
   { name: 'Settings', href: '/dashboard/settings', icon: SettingsIcon },

@@ -101,18 +101,6 @@ export function useRealtimeNotifications({ userId, onNotification }: UseRealtime
   }, [userId, queryClient]);
 }
 
-export function useBoostedListingsRealtime() {
-  const queryClient = useQueryClient();
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      invalidateListCachesOnly(queryClient);
-      swrMutate(() => true, undefined, false);
-    }, POLL_INTERVAL);
-    return () => clearInterval(interval);
-  }, [queryClient]);
-}
-
 export function cleanupAllRealtimeChannels(): void {
   // no-op: polling intervals are cleaned up on unmount
 }

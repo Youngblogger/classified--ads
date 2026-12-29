@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const verifications = verificationsResult.data || {};
   const identity = verifications.identity?.verification || null;
   const isVerified = Boolean(
-    status.is_verified_seller || status.is_identity_verified || status.is_verified_business,
+    status.is_verified_seller || status.is_identity_verified,
   );
   const badgesCount = (status.badges || []).length;
 

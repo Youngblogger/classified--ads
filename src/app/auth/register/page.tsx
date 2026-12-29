@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -91,7 +91,6 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [referralCode, setReferralCode] = useState<string>('');
 
   const [formData, setFormData] = useState<RegisterFormData>({
     name: '',
@@ -102,10 +101,6 @@ export default function RegisterPage() {
   const [formErrors, setFormErrors] = useState<FormErrors>({});
 
   useEffect(() => {
-    const ref = searchParams.get('ref');
-    if (ref) {
-      setReferralCode(ref);
-    }
     if (typeof window !== 'undefined' && urlRedirect) {
       localStorage.setItem('authRedirect', urlRedirect);
       sessionStorage.setItem('authRedirect', urlRedirect);
@@ -163,10 +158,7 @@ export default function RegisterPage() {
     setIsLoading(true);
     
     try {
-      const registrationData = {
-        ...formData,
-        ...(referralCode && { referral_code: referralCode }),
-      };
+      const registrationData = { ...formData };
       
       const response = await fetch(`${API_URL}/auth/register-otp`, {
         method: 'POST',
@@ -337,7 +329,7 @@ export default function RegisterPage() {
                       className={`w-full pl-11 pr-12 py-3.5 border-2 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-transparent text-base font-medium text-gray-900 placeholder-gray-400 ${
                         formErrors.password_confirmation ? 'border-red-500 bg-red-50' : 'border-gray-200 bg-white'
                       }`}
-                      placeholder="••••••••"
+                      placeholder="ΓÇóΓÇóΓÇóΓÇóΓÇóΓÇóΓÇóΓÇó"
                       required
                       minLength={8}
                     />

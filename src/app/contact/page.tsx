@@ -56,7 +56,6 @@ const faqs = [
   'How do I delete my account?',
   'How do I report a suspicious listing?',
   'How do I promote my ad?',
-  'What payment methods are accepted?',
 ];
 
 export default function ContactPage() {
@@ -207,7 +206,6 @@ export default function ContactPage() {
                         <option value="general">General Inquiry</option>
                         <option value="account">Account Issue</option>
                         <option value="listing">Listing Problem</option>
-                        <option value="payment">Payment Issue</option>
                         <option value="technical">Technical Support</option>
                         <option value="feedback">Feedback</option>
                         <option value="other">Other</option>

@@ -7,7 +7,6 @@ import {
   FileText,
   DollarSign,
   Flag,
-  Wallet,
   MessageSquare,
   CheckCircle,
   Check,
@@ -30,9 +29,7 @@ interface Notification {
 const notificationIcons: Record<string, { icon: React.ComponentType<{ className?: string }>; color: string }> = {
   user: { icon: UserPlus, color: 'sky' },
   ad: { icon: FileText, color: 'purple' },
-  payment: { icon: DollarSign, color: 'green' },
   report: { icon: Flag, color: 'red' },
-  wallet: { icon: Wallet, color: 'amber' },
   message: { icon: MessageSquare, color: 'pink' },
 };
 
@@ -123,7 +120,7 @@ export default function NotificationsPage() {
       </div>
 
       <div className="flex gap-2 border-b border-gray-200 pb-4 overflow-x-auto">
-        {['all', 'unread', 'user', 'ad', 'payment', 'report'].map((f) => (
+        {['all', 'unread', 'user', 'ad', 'report'].map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
