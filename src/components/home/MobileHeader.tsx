@@ -15,7 +15,13 @@ import { formatSellerName, getUserInitials } from '@/lib/name-format';
 import { useScrollDirection } from '@/hooks/useScrollDirection';
 import MobileSearchPage from '@/components/ui/MobileSearchPage';
 
-export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => void }) {
+export default function MobileHeader({
+  onMenuToggle,
+  hideSearch = false,
+}: {
+  onMenuToggle?: () => void;
+  hideSearch?: boolean;
+}) {
   const router = useRouter();
   const { selectedLocation } = useGlobalStore();
   const { toggleLocationModal, toggleLoginModal } = useUIStore();
@@ -259,25 +265,29 @@ export default function MobileHeader({ onMenuToggle }: { onMenuToggle?: () => vo
         </div>
 
         {/* Search Bar */}
-        <div className="px-3 pb-3 pt-1.5">
-          <div className="bg-white rounded-[18px] border border-slate-200/90 shadow-[0_6px_18px_rgba(15,23,42,0.10)] p-1.5">
-            <button
-              onClick={() => setSearchOpen(true)}
-              className="flex items-center gap-2.5 w-full px-3.5 py-3 bg-slate-50/80 rounded-xl border border-slate-200 active:bg-slate-100 hover:border-slate-300 transition-colors cursor-pointer text-left"
-              aria-label="Open search"
-            >
-              <Search className="w-4 h-4 text-primary-600 flex-shrink-0" />
-              <span className="text-[13px] text-slate-500 flex-1 truncate">Search phones, cars, properties...</span>
-              <span className="hidden xs:inline-flex items-center px-2.5 py-1 rounded-lg bg-primary-600 text-white text-[11px] font-semibold shrink-0">
-                Search
-              </span>
-            </button>
+        {!hideSearch && (
+          <div className="px-3 pb-3 pt-1.5">
+            <div className="bg-white rounded-[18px] border border-slate-200/90 shadow-[0_6px_18px_rgba(15,23,42,0.10)] p-1.5">
+              <button
+                onClick={() => setSearchOpen(true)}
+                className="flex items-center gap-2.5 w-full px-3.5 py-3 bg-slate-50/80 rounded-xl border border-slate-200 active:bg-slate-100 hover:border-slate-300 transition-colors cursor-pointer text-left"
+                aria-label="Open search"
+              >
+                <Search className="w-4 h-4 text-primary-600 flex-shrink-0" />
+                <span className="text-[13px] text-slate-500 flex-1 truncate">Search phones, cars, properties...</span>
+                <span className="hidden xs:inline-flex items-center px-2.5 py-1 rounded-lg bg-primary-600 text-white text-[11px] font-semibold shrink-0">
+                  Search
+                </span>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </header>
 
       {/* Mobile Search Page */}
-      <MobileSearchPage isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+      {!hideSearch && (
+        <MobileSearchPage isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+      )}
     </>
   );
 }

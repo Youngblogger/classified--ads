@@ -216,96 +216,115 @@ export default function NotificationsPage() {
         : "You're all caught up!";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold text-gray-900">Notifications</h1>
-          <p className="text-gray-500 text-sm mt-1">
-            {unreadCount > 0 ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}` : 'All caught up!'}
+          <p className="mt-1 text-sm text-gray-500">
+            {unreadCount > 0
+              ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
+              : 'All caught up!'}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={markAllAsRead}
             disabled={markAllBusy || unreadCount === 0}
-            className="flex items-center gap-2 px-3 py-2 min-h-[44px] text-sm font-medium text-primary-600 hover:bg-primary-50 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {markAllBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
-            Mark all as read
+            {markAllBusy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle className="h-4 w-4" />
+            )}
+            <span className="hidden sm:inline">Mark all as read</span>
+            <span className="sm:hidden">Mark all read</span>
           </button>
           <button
             type="button"
             onClick={() => setConfirmDeleteAll(true)}
             disabled={!loading && notifications.length === 0 && unreadCount === 0}
-            className="flex items-center gap-2 px-3 py-2 min-h-[44px] text-sm font-medium text-red-600 hover:bg-red-50 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Trash2 className="w-4 h-4" />
-            Delete All
+            <Trash2 className="h-4 w-4" />
+            <span className="hidden sm:inline">Delete all</span>
+            <span className="sm:hidden">Clear</span>
           </button>
           <Link
             href="/dashboard/notifications/preferences"
-            className="flex items-center gap-2 px-3 py-2 min-h-[44px] text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
+            aria-label="Notification preferences"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
           >
-            <Settings className="w-4 h-4" />
-            Preferences
+            <Settings className="h-4 w-4" />
+            <span className="hidden sm:inline">Preferences</span>
           </Link>
         </div>
       </div>
 
-      {/* Read/unread filter */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {READ_FILTERS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => setReadFilter(option.value)}
-            aria-pressed={readFilter === option.value}
-            className={`px-4 py-2 min-h-[40px] rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-              readFilter === option.value
-                ? 'bg-primary-600 text-white'
-                : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      {/* Read/unread filter + list */}
+      <div className="rounded-xl border border-gray-200 bg-white">
+        <div
+          className="flex items-center gap-1 overflow-x-auto rounded-t-xl border-b border-gray-100 px-3"
+          role="tablist"
+          aria-label="Filter notifications"
+        >
+          {READ_FILTERS.map((option) => {
+            const active = readFilter === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setReadFilter(option.value)}
+                className={`-mb-px min-h-[44px] whitespace-nowrap border-b-2 px-3 text-sm font-medium transition-colors ${
+                  active
+                    ? 'border-primary-600 text-primary-700'
+                    : 'border-transparent text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
 
-      <div className="bg-white rounded-2xl shadow-card overflow-hidden">
         {loading ? (
-          <div className="p-4 space-y-4" aria-label="Loading notifications">
+          <div className="divide-y divide-gray-100" aria-label="Loading notifications">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-gray-200 animate-pulse flex-shrink-0" />
+              <div key={i} className="flex items-start gap-3 p-4 sm:px-5">
+                <div className="mt-1.5 h-2 w-2 flex-shrink-0 animate-pulse rounded-full bg-gray-200" />
                 <div className="flex-1 space-y-2">
-                  <div className="h-3 w-3/4 bg-gray-200 rounded animate-pulse" />
-                  <div className="h-2 w-1/2 bg-gray-200 rounded animate-pulse" />
+                  <div className="h-3.5 w-2/3 animate-pulse rounded bg-gray-200" />
+                  <div className="h-3 w-1/2 animate-pulse rounded bg-gray-100" />
                 </div>
               </div>
             ))}
           </div>
         ) : error ? (
-          <div className="p-8 text-center">
-            <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-3">
-              <AlertTriangle className="w-6 h-6 text-red-500" />
+          <div className="px-5 py-10 text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
+              <AlertTriangle className="h-6 w-6 text-red-500" />
             </div>
-            <h2 className="text-base font-semibold text-gray-900 mb-1">Couldn&apos;t load notifications</h2>
-            <p className="text-sm text-gray-500 mb-4">{error}</p>
+            <h2 className="mb-1 text-base font-semibold text-gray-900">
+              Couldn&apos;t load notifications
+            </h2>
+            <p className="mb-4 text-sm text-gray-500">{error}</p>
             <button
               type="button"
               onClick={() => fetchPage(readFilter, 1, false)}
-              className="min-h-[44px] px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-xl transition-colors"
+              className="min-h-[44px] rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700"
             >
               Try again
             </button>
           </div>
         ) : notifications.length === 0 ? (
-          <div className="p-8 text-center">
-            <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-              <Bell className="w-6 h-6 text-gray-400" />
+          <div className="px-5 py-10 text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100">
+              <Bell className="h-6 w-6 text-gray-400" />
             </div>
-            <h2 className="text-base font-semibold text-gray-900 mb-1">{emptyTitle}</h2>
+            <h2 className="mb-1 text-base font-semibold text-gray-900">{emptyTitle}</h2>
             <p className="text-sm text-gray-500">
               New notifications will appear here when there&apos;s something to share.
             </p>
@@ -314,64 +333,93 @@ export default function NotificationsPage() {
           <div className="divide-y divide-gray-100">
             {notifications.map((notification) => {
               const unread = isNotificationUnread(notification);
-              const relativeTime = formatNotificationRelativeTime(getNotificationDateValue(notification));
+              const relativeTime = formatNotificationRelativeTime(
+                getNotificationDateValue(notification)
+              );
               const busy = busyId === notification.id;
               const deleting = deletingId === notification.id;
 
               return (
                 <div
                   key={notification.id}
-                  className={`flex items-start gap-2 p-3 sm:p-4 hover:bg-gray-50 transition-colors ${unread ? 'bg-primary-50/50' : ''}`}
+                  className={`flex items-start gap-2 p-4 transition-colors hover:bg-gray-50 sm:gap-3 sm:px-5 ${
+                    unread ? 'bg-primary-50/40' : ''
+                  }`}
                 >
-                  <Link
-                    href={`/notifications/${notification.id}`}
-                    className="flex items-start gap-3 flex-1 min-w-0"
+                  <span
+                    className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${
+                      unread ? 'bg-primary-600' : 'bg-transparent'
+                    }`}
                   >
-                    <div className="flex-1 min-w-0">
-                      <p className={`text-sm break-words text-gray-900 ${unread ? 'font-semibold' : 'font-medium'}`}>
+                    {unread && <span className="sr-only">Unread</span>}
+                  </span>
+                  <Link href={`/notifications/${notification.id}`} className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <p
+                        className={`break-words text-sm leading-snug text-gray-900 ${
+                          unread ? 'font-semibold' : 'font-medium'
+                        }`}
+                      >
                         {notification.title}
                       </p>
-                      <p className="text-xs text-gray-500 mt-0.5 line-clamp-2 break-words">{notification.message}</p>
-                      <p className="text-[11px] text-gray-400 mt-1.5 flex items-center gap-1.5 flex-wrap">
-                        {unread && <span className="w-1.5 h-1.5 rounded-full bg-primary-500 inline-block" aria-label="Unread" />}
-                        <span>{getNotificationTypeLabel(notification.type)}</span>
-                        {relativeTime && <span>· {relativeTime}</span>}
-                      </p>
+                      {relativeTime && (
+                        <span className="mt-0.5 flex-shrink-0 whitespace-nowrap text-[11px] text-gray-400">
+                          {relativeTime}
+                        </span>
+                      )}
                     </div>
+                    <p className="mt-0.5 line-clamp-2 break-words text-sm text-gray-500">
+                      {notification.message}
+                    </p>
+                    <span className="mt-1.5 inline-block text-[11px] text-gray-400">
+                      {getNotificationTypeLabel(notification.type)}
+                    </span>
                   </Link>
-                  <div className="flex items-center gap-0.5 flex-shrink-0">
+                  <div className="flex flex-shrink-0 items-center gap-0.5">
                     {unread ? (
                       <button
                         type="button"
                         onClick={() => markAsRead(notification)}
                         disabled={busy}
-                        className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors disabled:opacity-50"
+                        className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-gray-400 transition-colors hover:bg-primary-50 hover:text-primary-600 disabled:opacity-50"
                         title="Mark as read"
                         aria-label="Mark as read"
                       >
-                        {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+                        {busy ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <CheckCircle className="h-4 w-4" />
+                        )}
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => markAsUnread(notification)}
                         disabled={busy}
-                        className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors disabled:opacity-50"
+                        className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-gray-400 transition-colors hover:bg-primary-50 hover:text-primary-600 disabled:opacity-50"
                         title="Mark as unread"
                         aria-label="Mark as unread"
                       >
-                        {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <MailOpen className="w-4 h-4" />}
+                        {busy ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <MailOpen className="h-4 w-4" />
+                        )}
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => deleteNotification(notification)}
                       disabled={deleting}
-                      className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                      className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                       title="Delete"
                       aria-label="Delete notification"
                     >
-                      {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                      {deleting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
                     </button>
                   </div>
                 </div>
@@ -381,12 +429,12 @@ export default function NotificationsPage() {
         )}
 
         {!loading && !error && notifications.length > 0 && page < lastPage && (
-          <div className="p-3 text-center border-t border-gray-100">
+          <div className="border-t border-gray-100 p-2 text-center">
             <button
               type="button"
               onClick={() => fetchPage(readFilter, page + 1, true)}
               disabled={loadingMore}
-              className="min-h-[44px] px-5 py-2 text-sm font-medium text-primary-600 hover:bg-primary-50 rounded-lg transition-colors disabled:opacity-50"
+              className="min-h-[44px] w-full rounded-lg px-5 py-2 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-50 disabled:opacity-50"
             >
               {loadingMore ? 'Loading...' : 'Load more'}
             </button>

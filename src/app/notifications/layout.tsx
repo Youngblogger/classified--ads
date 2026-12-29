@@ -5,8 +5,7 @@ import { Bell } from 'lucide-react';
 import { useAuthStore, useUIStore } from '@/lib/store';
 import { useAuthContext } from '@/components/providers/AuthProvider';
 import { saveRedirectPath } from '@/lib/require-auth';
-import ResponsiveHeader from '@/components/home/ResponsiveHeader';
-import Footer from '@/components/layout/Footer';
+import AccountShell from '@/components/dashboard/AccountShell';
 
 export default function NotificationsLayout({ children }: { children: React.ReactNode }) {
   const { user: authUser, token, hasHydrated } = useAuthStore();
@@ -62,15 +61,8 @@ export default function NotificationsLayout({ children }: { children: React.Reac
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <ResponsiveHeader variant="default" />
-      {/* Spacer for the fixed header: MobileHeader (top row + search) measures
-          ~134px on mobile and renders no spacer of its own. */}
-      <div className="h-[134px] md:h-20" />
-      <main className="flex-1 w-full min-w-0 overflow-x-hidden max-w-3xl mx-auto px-4 sm:px-6 py-6 pb-20 md:pb-10">
-        {children}
-      </main>
-      <Footer />
-    </div>
+    <AccountShell>
+      <div className="mx-auto w-full max-w-3xl">{children}</div>
+    </AccountShell>
   );
 }

@@ -3,27 +3,69 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ImageIcon, MapPin, Eye, X, Ban, RefreshCw, Pencil, Trash2, ExternalLink, Search, Play, PauseCircle } from 'lucide-react';
+import {
+  ImageIcon,
+  MapPin,
+  Eye,
+  X,
+  RefreshCw,
+  Pencil,
+  Trash2,
+  ExternalLink,
+  Search,
+  Play,
+  PauseCircle,
+  Plus,
+  CalendarDays,
+  CheckCircle2,
+  MoreHorizontal,
+} from 'lucide-react';
 import { adsApi } from '@/lib/api';
-import { getAdImageUrl, FALLBACK_IMAGE } from '@/lib/utils';
+import { getAdThumbnailUrl, FALLBACK_IMAGE } from '@/lib/utils';
+import { formatSellerName } from '@/lib/name-format';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/store';
-import { Clock, ShieldCheck } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useCloseAd, useDeleteAd, usePauseAd, useReactivateAd, useRenewAd } from '@/hooks/mutations/useAdMutations';
 
-type StatusFilter = 'all' | 'active' | 'paused' | 'pending' | 'sold' | 'expired';
+type StatusFilter = 'all' | 'active' | 'pending' | 'inactive' | 'sold';
 
-const statusConfig: Record<string, { label: string; class: string }> = {
-  active: { label: 'Active', class: 'bg-green-100 text-green-800' },
-  paused: { label: 'Paused', class: 'bg-amber-100 text-amber-800' },
-  pending: { label: 'Pending', class: 'bg-yellow-100 text-yellow-800' },
-  sold: { label: 'Sold', class: 'bg-gray-100 text-gray-800' },
-  expired: { label: 'Expired', class: 'bg-red-100 text-red-800' },
-  rejected: { label: 'Rejected', class: 'bg-red-100 text-red-800' },
-  suspended: { label: 'Suspended', class: 'bg-red-100 text-red-800' },
+const STATUS_TABS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'inactive', label: 'Inactive' },
+  { value: 'sold', label: 'Sold' },
+];
+
+const statusConfig: Record<string, { label: string; dot: string; badge: string }> = {
+  active: { label: 'Active', dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700' },
+  pending: { label: 'Pending', dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700' },
+  paused: { label: 'Paused', dot: 'bg-gray-400', badge: 'bg-gray-100 text-gray-600' },
+  expired: { label: 'Expired', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700' },
+  sold: { label: 'Sold', dot: 'bg-blue-500', badge: 'bg-blue-50 text-blue-700' },
+  rejected: { label: 'Rejected', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700' },
+  suspended: { label: 'Suspended', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700' },
 };
+
+function getStatusMeta(status?: string) {
+  if (status && statusConfig[status]) return statusConfig[status];
+  return {
+    label: status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Unknown',
+    dot: 'bg-gray-400',
+    badge: 'bg-gray-100 text-gray-600',
+  };
+}
+
+function matchesStatusFilter(ad: any, filter: StatusFilter): boolean {
+  const status = ad?.status || '';
+  if (filter === 'all') return true;
+  if (filter === 'active') return status === 'active';
+  if (filter === 'pending') return status === 'pending';
+  if (filter === 'sold') return status === 'sold';
+  return !['active', 'pending', 'sold'].includes(status);
+}
 
 const formatPrice = (price: number | string): string => {
   const numPrice = typeof price === 'number' ? price : parseFloat(String(price) || '0');
@@ -31,30 +73,110 @@ const formatPrice = (price: number | string): string => {
 };
 
 const formatDate = (dateString: string): string => {
+  if (!dateString) return '';
   const date = new Date(dateString);
-  return date.toLocaleDateString('en-US', { 
-    year: 'numeric', 
-    month: 'long', 
-    day: 'numeric' 
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
   });
 };
 
-function AdSkeleton() {
+function getAdThumbnail(ad: any): string {
+  let imageUrl = '';
+  if (ad?.image) imageUrl = getAdThumbnailUrl(ad.image);
+  if (!imageUrl && Array.isArray(ad?.images) && ad.images.length > 0) {
+    const primaryImage = ad.images.find((img: any) => img?.is_primary) || ad.images[0];
+    imageUrl = getAdThumbnailUrl(primaryImage);
+  }
+  if (!imageUrl && ad?.main_image) imageUrl = getAdThumbnailUrl(ad.main_image);
+  if (!imageUrl && Array.isArray(ad?.slider_images) && ad.slider_images.length > 0) {
+    imageUrl = getAdThumbnailUrl(ad.slider_images[0]);
+  }
+  return imageUrl || '';
+}
+
+function getAdLocation(ad: any): string {
+  const state = ad?.state || ad?.location?.name || '';
+  const lga = ad?.lga || '';
+  return state && lga ? `${state}, ${lga}` : state || lga || 'N/A';
+}
+
+function MyAdsListSkeleton() {
   return (
-    <div className="bg-white rounded-2xl shadow-card overflow-hidden">
-      <div className="aspect-square bg-gray-200 animate-pulse" />
-      <div className="p-4 space-y-3">
-        <div className="h-4 bg-gray-200 rounded w-3/4 animate-pulse" />
-        <div className="h-3 bg-gray-200 rounded w-1/2 animate-pulse" />
-        <div className="h-5 bg-gray-200 rounded w-1/3 animate-pulse" />
-        <div className="flex justify-between">
-          <div className="h-3 bg-gray-200 rounded w-16 animate-pulse" />
-          <div className="h-3 bg-gray-200 rounded w-20 animate-pulse" />
+    <div className="divide-y divide-gray-100" aria-label="Loading your ads">
+      {[1, 2, 3, 4].map((i) => (
+        <div key={i} className="flex gap-3 p-3 sm:gap-4 sm:p-4">
+          <div className="h-20 w-20 flex-shrink-0 animate-pulse rounded-lg bg-gray-200 sm:h-24 sm:w-24" />
+          <div className="flex flex-1 flex-col gap-2">
+            <div className="h-4 w-2/3 animate-pulse rounded bg-gray-200" />
+            <div className="h-4 w-24 animate-pulse rounded bg-gray-200" />
+            <div className="mt-1 h-3 w-1/2 animate-pulse rounded bg-gray-100" />
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 pt-2">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-8 bg-gray-200 rounded-lg animate-pulse" />
-          ))}
+      ))}
+    </div>
+  );
+}
+
+interface ConfirmModalProps {
+  title: string;
+  children: React.ReactNode;
+  confirmLabel: string;
+  busyLabel: string;
+  busy: boolean;
+  confirmClassName: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+function ConfirmModal({
+  title,
+  children,
+  confirmLabel,
+  busyLabel,
+  busy,
+  confirmClassName,
+  onCancel,
+  onConfirm,
+}: ConfirmModalProps) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl sm:p-6">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100"
+            aria-label="Close"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="mb-6 text-sm text-gray-600">{children}</div>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="min-h-[44px] flex-1 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className={`min-h-[44px] flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${confirmClassName}`}
+          >
+            {busy ? busyLabel : confirmLabel}
+          </button>
         </div>
       </div>
     </div>
@@ -69,35 +191,36 @@ export default function MyAdsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [ads, setAds] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ show: boolean; adId: number | null; adSlug: string | null; adTitle: string | null }>({
     show: false,
     adId: null,
     adSlug: null,
-    adTitle: null
+    adTitle: null,
   });
   const [deleting, setDeleting] = useState(false);
   const [closeModal, setCloseModal] = useState<{ show: boolean; adId: number | null; adTitle: string | null }>({
     show: false,
     adId: null,
-    adTitle: null
+    adTitle: null,
   });
   const [closing, setClosing] = useState(false);
   const [renewModal, setRenewModal] = useState<{ show: boolean; adId: number | null; adTitle: string | null }>({
     show: false,
     adId: null,
-    adTitle: null
+    adTitle: null,
   });
   const [renewing, setRenewing] = useState(false);
   const [pauseModal, setPauseModal] = useState<{ show: boolean; adId: number | null; adTitle: string | null }>({
     show: false,
     adId: null,
-    adTitle: null
+    adTitle: null,
   });
   const [pausing, setPausing] = useState(false);
   const [reactivateModal, setReactivateModal] = useState<{ show: boolean; adId: number | null; adTitle: string | null }>({
     show: false,
     adId: null,
-    adTitle: null
+    adTitle: null,
   });
   const [reactivating, setReactivating] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
@@ -112,10 +235,20 @@ export default function MyAdsPage() {
     if (!hasHydrated || currentUserId === undefined) return;
     try {
       setLoading(true);
-      const params = statusFilter === 'all' ? {} : { status: statusFilter };
-      const res = await adsApi.getMyAds(params);
-      const fetchedAds = (res.data as any)?.data ?? [];
-      setAds(fetchedAds);
+      const collected: any[] = [];
+      let page = 1;
+      let lastPage = 1;
+
+      do {
+        const res = await adsApi.getMyAds({ page, limit: 50 });
+        const payload = res.data as any;
+        const pageAds = payload?.data ?? [];
+        collected.push(...pageAds);
+        lastPage = payload?.meta?.last_page ?? 1;
+        page += 1;
+      } while (page <= lastPage && page <= 20);
+
+      setAds(collected);
     } catch (error) {
       console.error('Failed to fetch ads:', error);
       setAds([]);
@@ -123,15 +256,24 @@ export default function MyAdsPage() {
       setLoading(false);
       setIsInitialLoad(false);
     }
-  }, [statusFilter, currentUserId, hasHydrated]);
+  }, [currentUserId, hasHydrated]);
 
   useEffect(() => {
     fetchAds();
   }, [fetchAds]);
 
-  const filteredAds = ads.filter(ad => {
+  const countFor = useCallback(
+    (filter: StatusFilter) => ads.filter((ad) => matchesStatusFilter(ad, filter)).length,
+    [ads]
+  );
+
+  const query = searchQuery.trim().toLowerCase();
+  const filteredAds = ads.filter((ad) => {
+    if (!matchesStatusFilter(ad, statusFilter)) return false;
+    if (!query) return true;
     const title = (ad.title || '').toLowerCase();
-    return title.includes(searchQuery.toLowerCase());
+    const location = getAdLocation(ad).toLowerCase();
+    return title.includes(query) || location.includes(query);
   });
 
   const handleDeleteClick = (adId: number, adSlug: string, adTitle: string) => {
@@ -141,9 +283,10 @@ export default function MyAdsPage() {
   const confirmDelete = async () => {
     if (!deleteModal.adId || !deleteModal.adSlug) return;
     setDeleting(true);
+    const { adId, adSlug } = deleteModal;
     setDeleteModal({ show: false, adId: null, adSlug: null, adTitle: null });
     deleteAdMutation.mutate(
-      { slug: deleteModal.adSlug, id: deleteModal.adId },
+      { slug: adSlug, id: adId },
       {
         onSettled: () => {
           setDeleting(false);
@@ -160,8 +303,9 @@ export default function MyAdsPage() {
   const confirmClose = async () => {
     if (!closeModal.adId) return;
     setClosing(true);
+    const adId = closeModal.adId;
     setCloseModal({ show: false, adId: null, adTitle: null });
-    closeAdMutation.mutate(closeModal.adId, {
+    closeAdMutation.mutate(adId, {
       onSettled: () => {
         setClosing(false);
         fetchAds();
@@ -176,8 +320,9 @@ export default function MyAdsPage() {
   const confirmPause = async () => {
     if (!pauseModal.adId) return;
     setPausing(true);
+    const adId = pauseModal.adId;
     setPauseModal({ show: false, adId: null, adTitle: null });
-    pauseAdMutation.mutate(pauseModal.adId, {
+    pauseAdMutation.mutate(adId, {
       onSettled: () => {
         setPausing(false);
         fetchAds();
@@ -192,8 +337,9 @@ export default function MyAdsPage() {
   const confirmReactivate = async () => {
     if (!reactivateModal.adId) return;
     setReactivating(true);
+    const adId = reactivateModal.adId;
     setReactivateModal({ show: false, adId: null, adTitle: null });
-    reactivateAdMutation.mutate(reactivateModal.adId, {
+    reactivateAdMutation.mutate(adId, {
       onSettled: () => {
         setReactivating(false);
         fetchAds();
@@ -208,8 +354,9 @@ export default function MyAdsPage() {
   const confirmRenew = async () => {
     if (!renewModal.adId) return;
     setRenewing(true);
+    const adId = renewModal.adId;
     setRenewModal({ show: false, adId: null, adTitle: null });
-    renewAdMutation.mutate(renewModal.adId, {
+    renewAdMutation.mutate(adId, {
       onSettled: () => {
         setRenewing(false);
         fetchAds();
@@ -217,130 +364,151 @@ export default function MyAdsPage() {
     });
   };
 
-  const getStatusCount = (status: StatusFilter) => {
-    if (status === 'all') return ads.length;
-    return ads.filter(ad => ad.status === status).length;
-  };
-
   if (isInitialLoad || !hasHydrated) {
     return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
+      <div className="mx-auto w-full max-w-5xl space-y-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="h-8 w-48 bg-gray-200 rounded animate-pulse" />
-            <div className="h-4 w-64 bg-gray-100 rounded mt-2 animate-pulse" />
+            <div className="h-8 w-40 animate-pulse rounded bg-gray-200" />
+            <div className="mt-2 h-4 w-64 animate-pulse rounded bg-gray-100" />
           </div>
+          <div className="h-11 w-full animate-pulse rounded-lg bg-gray-200 sm:w-40" />
         </div>
-        <div className="bg-white rounded-2xl p-4 shadow-card">
-          <div className="flex gap-4">
-            <div className="flex-1 h-10 bg-gray-200 rounded-xl animate-pulse" />
-            <div className="flex gap-2">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="w-20 h-10 bg-gray-200 rounded-xl animate-pulse" />
-              ))}
-            </div>
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+          <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-3">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="h-9 w-16 animate-pulse rounded-lg bg-gray-100" />
+            ))}
           </div>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
-          {[1, 2, 3, 4].map((i) => (
-            <AdSkeleton key={i} />
-          ))}
+          <MyAdsListSkeleton />
         </div>
       </div>
     );
   }
 
+  const fullName = authUser ? formatSellerName(authUser) : '';
+  const firstName = fullName && fullName !== 'Anonymous User' ? fullName.split(' ')[0] : '';
+
   return (
-    <div className="space-y-6">
-      {/* Header Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="mx-auto w-full max-w-5xl space-y-5">
+      {/* Page heading */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">My Ads</h2>
-          <p className="text-gray-500 text-sm mt-1">Manage and track your listings</p>
+          <h1 className="text-2xl font-bold text-gray-900">My Ads</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Welcome back{firstName ? `, ${firstName}` : ''}. Manage your ads and post new ones.
+          </p>
         </div>
+        <Link
+          href="/dashboard/post-ad"
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-700 sm:w-auto"
+        >
+          <Plus className="h-4 w-4" strokeWidth={2.5} />
+          Post a Free Ad
+        </Link>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-2xl p-4 shadow-card">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-4">
-          {/* Search */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search your ads..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
-            />
+      {/* Filters + ads list */}
+      <div className="rounded-xl border border-gray-200 bg-white">
+        <div className="flex flex-col gap-3 rounded-t-xl border-b border-gray-100 px-3 pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4">
+          <div
+            className="-mx-1 flex min-w-0 items-center gap-1 overflow-x-auto sm:mx-0"
+            role="tablist"
+            aria-label="Filter ads by status"
+          >
+            {STATUS_TABS.map((tab) => {
+              const active = statusFilter === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setStatusFilter(tab.value)}
+                  className={`-mb-px min-h-[44px] whitespace-nowrap border-b-2 px-3 text-sm font-medium transition-colors ${
+                    active
+                      ? 'border-primary-600 text-primary-700'
+                      : 'border-transparent text-gray-500 hover:text-gray-900'
+                  }`}
+                >
+                  {tab.label}
+                  <span className={`ml-1 text-xs ${active ? 'text-primary-500' : 'text-gray-400'}`}>
+                    ({countFor(tab.value)})
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Status Filter Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 lg:pb-0">
-            {(['all', 'active', 'paused', 'pending', 'sold', 'expired'] as StatusFilter[]).map((status) => (
-              <button
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
-                  statusFilter === status
-                    ? 'bg-primary-600 text-white'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                {status.charAt(0).toUpperCase() + status.slice(1)}
-                <span className={`ml-1.5 ${statusFilter === status ? 'text-primary-200' : 'text-gray-400'}`}>
-                  ({getStatusCount(status)})
-                </span>
-              </button>
-            ))}
+          <div className="pb-2 sm:w-56 sm:pb-0">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search your ads..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search your ads"
+                className="h-10 w-full rounded-lg border border-gray-200 bg-gray-50 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+              />
+            </div>
           </div>
         </div>
-      </div>
 
-      {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
-          {[1, 2, 3, 4].map((i) => (
-            <AdSkeleton key={i} />
-          ))}
-        </div>
-      ) : filteredAds.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
-          {filteredAds.map((ad) => {
-            return (
-            <div
-              key={ad.id}
-              className="bg-white rounded-[7px] border border-gray-200/70 hover:border-gray-300 overflow-hidden hover:shadow-lg transition-all duration-200 group"
-            >
-              {/* Image */}
-              <div className="relative aspect-square bg-gray-100">
-                {(() => {
-                  let imageUrl = '';
-                  
-                  if (ad.image) {
-                    imageUrl = getAdImageUrl(ad.image);
-                  }
-                  
-                  if (!imageUrl && Array.isArray(ad.images) && ad.images.length > 0) {
-                    const primaryImage = ad.images.find((img: any) => img?.is_primary) || ad.images[0];
-                    imageUrl = getAdImageUrl(primaryImage);
-                  }
-                  
-                  if (!imageUrl && ad.main_image) {
-                    imageUrl = getAdImageUrl(ad.main_image);
-                  }
-                  
-                  if (!imageUrl && Array.isArray(ad.slider_images) && ad.slider_images.length > 0) {
-                    imageUrl = getAdImageUrl(ad.slider_images[0]);
-                  }
-                  
-                  return imageUrl ? (
-                    <>
+        {loading ? (
+          <MyAdsListSkeleton />
+        ) : filteredAds.length === 0 ? (
+          <EmptyState
+            icon="search"
+            title={ads.length === 0 ? "You haven't posted any ads yet" : 'No ads found'}
+            description={
+              ads.length === 0
+                ? 'Post your first ad and start selling on iList.'
+                : searchQuery
+                  ? `No results for "${searchQuery}"`
+                  : `You don't have any ${statusFilter === 'all' ? '' : statusFilter + ' '}ads right now.`
+            }
+            actionLabel="Post a Free Ad"
+            onAction={() => router.push('/dashboard/post-ad')}
+          />
+        ) : (
+          <div className="divide-y divide-gray-100">
+            {filteredAds.map((ad) => {
+              const status = ad.status || '';
+              const statusMeta = getStatusMeta(status);
+              const isActive = status === 'active';
+              const isPending = status === 'pending';
+              const isPaused = status === 'paused';
+              const isSold = status === 'sold';
+              const isExpired = status === 'expired';
+              const canClose = isActive;
+              const canRenew = isSold || isExpired;
+              const canDelete = !isActive;
+              const showMore = isActive || isPending || isPaused || isSold || isExpired || canDelete;
+              const thumbnail = getAdThumbnail(ad);
+              const adHref = `/ad/${ad.slug || `ad-${ad.id}`}`;
+              const location = getAdLocation(ad);
+              const published = formatDate(ad.created_at);
+              const menuOpen = openMenuId === ad.id;
+
+              return (
+                <div
+                  key={ad.id}
+                  className="flex gap-3 p-3 transition-colors hover:bg-gray-50/70 last:rounded-b-xl sm:gap-4 sm:p-4"
+                >
+                  {/* Thumbnail */}
+                  <Link
+                    href={adHref}
+                    className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg bg-gray-100 sm:h-24 sm:w-24"
+                    aria-label={`View ${ad.title}`}
+                  >
+                    {thumbnail ? (
                       <Image
-                        src={imageUrl}
+                        src={thumbnail}
                         alt={ad.title}
                         fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                        className="object-cover group-hover:scale-105 transition-transform duration-300"
+                        sizes="96px"
+                        className="object-cover"
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
                           if (target.src !== FALLBACK_IMAGE) {
@@ -348,417 +516,285 @@ export default function MyAdsPage() {
                           }
                         }}
                       />
-                      <div className="absolute bottom-2 left-2 flex items-center gap-1 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded-full">
-                        <ImageIcon className="w-3 h-3" />
-                        <span>{ad.images_count || 1}</span>
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center">
+                        <ImageIcon className="h-8 w-8 text-gray-400" />
+                      </span>
+                    )}
+                  </Link>
+
+                  {/* Details */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={adHref}
+                          className="line-clamp-2 text-sm font-semibold leading-snug text-gray-900 transition-colors hover:text-primary-700 sm:text-[15px]"
+                        >
+                          {ad.title}
+                        </Link>
+                        <p className="mt-1 text-sm font-bold text-primary-700 sm:text-base">
+                          {formatPrice(ad.price)}
+                        </p>
                       </div>
-                    </>
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-gray-200">
-                      <ImageIcon className="w-12 h-12 text-gray-400" />
+
+                      <div className="flex flex-shrink-0 items-center gap-1">
+                        <Link
+                          href={`/ad/edit/${ad.id}`}
+                          aria-label={`Edit ${ad.title}`}
+                          className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2 text-xs font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 sm:px-3"
+                        >
+                          <Pencil className="h-4 w-4" />
+                          <span className="hidden sm:inline">Edit</span>
+                        </Link>
+
+                        {showMore && (
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() => setOpenMenuId(menuOpen ? null : ad.id)}
+                              aria-label={`More actions for ${ad.title}`}
+                              aria-haspopup="menu"
+                              aria-expanded={menuOpen}
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition-colors hover:border-gray-300 hover:bg-gray-50"
+                            >
+                              <MoreHorizontal className="h-5 w-5" />
+                            </button>
+
+                            {menuOpen && (
+                              <>
+                                <div
+                                  className="fixed inset-0 z-10"
+                                  onClick={() => setOpenMenuId(null)}
+                                  aria-hidden="true"
+                                />
+                                <div
+                                  role="menu"
+                                  className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
+                                >
+                                  {isActive && (
+                                    <Link
+                                      href={adHref}
+                                      role="menuitem"
+                                      onClick={() => setOpenMenuId(null)}
+                                      className="flex min-h-[40px] items-center gap-2.5 px-3 text-sm text-gray-700 hover:bg-gray-50"
+                                    >
+                                      <ExternalLink className="h-4 w-4 text-gray-400" />
+                                      View ad
+                                    </Link>
+                                  )}
+                                  {isActive && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        handlePauseClick(ad.id, ad.title);
+                                      }}
+                                      className="flex min-h-[40px] w-full items-center gap-2.5 px-3 text-left text-sm text-gray-700 hover:bg-gray-50"
+                                    >
+                                      <PauseCircle className="h-4 w-4 text-gray-400" />
+                                      Pause
+                                    </button>
+                                  )}
+                                  {isPaused && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        handleReactivateClick(ad.id, ad.title);
+                                      }}
+                                      className="flex min-h-[40px] w-full items-center gap-2.5 px-3 text-left text-sm text-gray-700 hover:bg-gray-50"
+                                    >
+                                      <Play className="h-4 w-4 text-gray-400" />
+                                      Reactivate
+                                    </button>
+                                  )}
+                                  {canRenew && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        handleRenewClick(ad.id, ad.title);
+                                      }}
+                                      className="flex min-h-[40px] w-full items-center gap-2.5 px-3 text-left text-sm text-gray-700 hover:bg-gray-50"
+                                    >
+                                      <RefreshCw className="h-4 w-4 text-gray-400" />
+                                      Renew ad
+                                    </button>
+                                  )}
+                                  {canClose && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        handleCloseClick(ad.id, ad.title);
+                                      }}
+                                      className="flex min-h-[40px] w-full items-center gap-2.5 px-3 text-left text-sm text-gray-700 hover:bg-gray-50"
+                                    >
+                                      <CheckCircle2 className="h-4 w-4 text-gray-400" />
+                                      Mark as sold
+                                    </button>
+                                  )}
+                                  {canDelete && (
+                                    <>
+                                      <div className="my-1 border-t border-gray-100" />
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setOpenMenuId(null);
+                                          handleDeleteClick(ad.id, ad.slug || `ad-${ad.id}`, ad.title);
+                                        }}
+                                        className="flex min-h-[40px] w-full items-center gap-2.5 px-3 text-left text-sm text-red-600 hover:bg-red-50"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                        Delete
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  );
-                })()}
-                <div className="absolute top-3 right-3">
-                  <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${(statusConfig[ad.status as keyof typeof statusConfig]?.class) || 'bg-gray-100 text-gray-800'}`}>
-                    {(statusConfig[ad.status as keyof typeof statusConfig]?.label) || ad.status || 'Unknown'}
-                  </span>
-                </div>
-                {ad.status === 'pending' && (
-                  <div className="absolute bottom-3 left-3">
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                      Awaiting admin approval
-                    </span>
+
+                    {/* Status + meta */}
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${statusMeta.badge}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`} />
+                        {statusMeta.label}
+                      </span>
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
+                        <span className="truncate">{location}</span>
+                      </span>
+                      {published && (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <CalendarDays className="h-3.5 w-3.5 flex-shrink-0" />
+                          {published}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                        <Eye className="h-3.5 w-3.5 flex-shrink-0" />
+                        {ad.views || 0} {Number(ad.views || 0) === 1 ? 'view' : 'views'}
+                      </span>
+                    </div>
+
+                    {isPending && (
+                      <p className="mt-1.5 text-[11px] text-amber-600">Awaiting admin approval</p>
+                    )}
                   </div>
-                )}
-              </div>
-
-              {/* Content */}
-              <div className="p-2">
-                <Link href={`/ad/${ad.slug || `ad-${ad.id}`}`} className="block group/link">
-                  <h3 className="font-medium text-gray-900 text-sm leading-snug truncate group-hover/link:text-primary-600 transition-colors">{ad.title}</h3>
-                </Link>
-
-                <p className="text-base font-bold text-primary-600 leading-tight mb-1">
-                  {formatPrice(ad.price)}
-                </p>
-
-                {ad.short_description && (
-                  <p className="text-sm text-gray-500 mb-2 line-clamp-2">{ad.short_description}</p>
-                )}
-                
-                {/* Location */}
-                {(ad.location?.name || ad.state || ad.lga) && (
-                  <div className="flex items-center gap-1 text-sm text-gray-500 mb-2">
-                    <MapPin className="w-3.5 h-3.5" />
-                    <span>
-                      {(() => {
-                        const state = ad.state || ad.location?.name || '';
-                        const lga = ad.lga || '';
-                        return state && lga ? `${state}, ${lga}` : (state || lga || 'N/A');
-                      })()}
-                    </span>
-                  </div>
-                )}
-
-                {/* Stats */}
-                <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
-                  <div className="flex items-center gap-1">
-                    <Eye className="w-4 h-4" />
-                    <span>{ad.views || 0} views</span>
-                  </div>
-                  <span>{formatDate(ad.created_at)}</span>
                 </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
-                {/* Actions - Jiji/OLX style */}
-                <div className="border-t border-gray-100 pt-3">
-                  {ad.status === 'active' && (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        onClick={() => router.push(`/ad/${ad.slug || `ad-${ad.id}`}`)}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 rounded-xl text-sm sm:text-xs font-semibold text-blue-700 hover:from-blue-100 hover:to-indigo-100 hover:border-blue-300 hover:shadow-md hover:shadow-blue-100 active:scale-95 transition-all duration-200"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-                        <span>View</span>
-                      </button>
-                      <Link
-                        href={`/ad/edit/${ad.id}`}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-sky-50 to-cyan-50 border border-sky-200 rounded-xl text-sm sm:text-xs font-semibold text-sky-700 hover:from-sky-100 hover:to-cyan-100 hover:border-sky-300 hover:shadow-md hover:shadow-sky-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Pencil className="w-3.5 h-3.5 shrink-0 group-hover:rotate-12 transition-transform duration-200" />
-                        <span>Edit</span>
-                      </Link>
-                      <button
-                        onClick={() => handlePauseClick(ad.id, ad.title)}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-amber-50 to-yellow-50 border border-amber-200 rounded-xl text-sm sm:text-xs font-semibold text-amber-700 hover:from-amber-100 hover:to-yellow-100 hover:border-amber-300 hover:shadow-md hover:shadow-amber-100 active:scale-95 transition-all duration-200"
-                      >
-                        <PauseCircle className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-                        <span>Pause</span>
-                      </button>
-                      <button
-                        onClick={() => handleCloseClick(ad.id, ad.title)}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-gray-50 to-slate-100 border border-gray-200 rounded-xl text-sm sm:text-xs font-semibold text-gray-700 hover:from-gray-100 hover:to-slate-200 hover:border-gray-300 hover:shadow-md hover:shadow-gray-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Ban className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-                        <span>Sold</span>
-                      </button>
-                    </div>
-                  )}
-                  {ad.status === 'pending' && (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <Link
-                        href={`/ad/edit/${ad.id}`}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-sky-50 to-cyan-50 border border-sky-200 rounded-xl text-sm sm:text-xs font-semibold text-sky-700 hover:from-sky-100 hover:to-cyan-100 hover:border-sky-300 hover:shadow-md hover:shadow-sky-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Pencil className="w-3.5 h-3.5 shrink-0 group-hover:rotate-12 transition-transform" />
-                        <span>Edit</span>
-                      </Link>
-                      <button
-                        onClick={() => handleDeleteClick(ad.id, ad.slug || `ad-${ad.id}`, ad.title)}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-red-50 to-rose-50 border border-red-200 rounded-xl text-sm sm:text-xs font-semibold text-red-600 hover:from-red-100 hover:to-rose-100 hover:border-red-300 hover:shadow-md hover:shadow-red-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-                        <span>Delete</span>
-                      </button>
-                    </div>
-                  )}
-                  {ad.status === 'paused' && (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        onClick={() => handleReactivateClick(ad.id, ad.title)}
-                        className="group col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 bg-gradient-to-r from-emerald-500 to-green-600 text-white rounded-xl text-sm sm:text-xs font-bold tracking-wide hover:from-emerald-600 hover:to-green-700 hover:shadow-lg hover:shadow-emerald-200 active:scale-95 transition-all duration-200 shadow-sm"
-                      >
-                        <Play className="w-4 h-4 shrink-0 group-hover:scale-110 transition-transform" />
-                        <span>Reactivate</span>
-                      </button>
-                      <Link
-                        href={`/ad/edit/${ad.id}`}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-sky-50 to-cyan-50 border border-sky-200 rounded-xl text-sm sm:text-xs font-semibold text-sky-700 hover:from-sky-100 hover:to-cyan-100 hover:border-sky-300 hover:shadow-md hover:shadow-sky-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Pencil className="w-3.5 h-3.5 shrink-0 group-hover:rotate-12 transition-transform" />
-                        <span>Edit</span>
-                      </Link>
-                      <button
-                        onClick={() => handleDeleteClick(ad.id, ad.slug || `ad-${ad.id}`, ad.title)}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-red-50 to-rose-50 border border-red-200 rounded-xl text-sm sm:text-xs font-semibold text-red-600 hover:from-red-100 hover:to-rose-100 hover:border-red-300 hover:shadow-md hover:shadow-red-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-                        <span>Delete</span>
-                      </button>
-                      <button
-                        onClick={() => handleCloseClick(ad.id, ad.title)}
-                        className="group col-span-2 flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-gray-50 to-slate-100 border border-gray-200 rounded-xl text-sm sm:text-xs font-semibold text-gray-700 hover:from-gray-100 hover:to-slate-200 hover:border-gray-300 hover:shadow-md hover:shadow-gray-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Ban className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-                        <span>Mark as Sold</span>
-                      </button>
-                    </div>
-                  )}
-                  {ad.status === 'sold' && (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        onClick={() => handleRenewClick(ad.id, ad.title)}
-                        className="group col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl text-sm sm:text-xs font-bold tracking-wide hover:from-emerald-600 hover:to-teal-700 hover:shadow-lg hover:shadow-emerald-200 active:scale-95 transition-all duration-200 shadow-sm"
-                      >
-                        <RefreshCw className="w-4 h-4 shrink-0 group-hover:rotate-180 transition-transform duration-500" />
-                        <span>Renew Ad</span>
-                      </button>
-                      <Link
-                        href={`/ad/edit/${ad.id}`}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-sky-50 to-cyan-50 border border-sky-200 rounded-xl text-sm sm:text-xs font-semibold text-sky-700 hover:from-sky-100 hover:to-cyan-100 hover:border-sky-300 hover:shadow-md hover:shadow-sky-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Pencil className="w-3.5 h-3.5 shrink-0 group-hover:rotate-12 transition-transform" />
-                        <span>Edit</span>
-                      </Link>
-                      <button
-                        onClick={() => handleDeleteClick(ad.id, ad.slug || `ad-${ad.id}`, ad.title)}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-red-50 to-rose-50 border border-red-200 rounded-xl text-sm sm:text-xs font-semibold text-red-600 hover:from-red-100 hover:to-rose-100 hover:border-red-300 hover:shadow-md hover:shadow-red-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-                        <span>Delete</span>
-                      </button>
-                    </div>
-                  )}
-                  {ad.status === 'rejected' && (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <Link
-                        href={`/ad/edit/${ad.id}`}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-sky-50 to-cyan-50 border border-sky-200 rounded-xl text-sm sm:text-xs font-semibold text-sky-700 hover:from-sky-100 hover:to-cyan-100 hover:border-sky-300 hover:shadow-md hover:shadow-sky-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Pencil className="w-3.5 h-3.5 shrink-0 group-hover:rotate-12 transition-transform" />
-                        <span>Edit & Resubmit</span>
-                      </Link>
-                      <button
-                        onClick={() => handleDeleteClick(ad.id, ad.slug || `ad-${ad.id}`, ad.title)}
-                        className="group flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-red-50 to-rose-50 border border-red-200 rounded-xl text-sm sm:text-xs font-semibold text-red-600 hover:from-red-100 hover:to-rose-100 hover:border-red-300 hover:shadow-md hover:shadow-red-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-                        <span>Delete</span>
-                      </button>
-                    </div>
-                  )}
-                  {ad.status === 'expired' && (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        onClick={() => handleRenewClick(ad.id, ad.title)}
-                        className="group col-span-2 flex items-center justify-center gap-1.5 px-3 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl text-sm sm:text-xs font-bold tracking-wide hover:from-emerald-600 hover:to-teal-700 hover:shadow-lg hover:shadow-emerald-200 active:scale-95 transition-all duration-200 shadow-sm"
-                      >
-                        <RefreshCw className="w-4 h-4 shrink-0 group-hover:rotate-180 transition-transform duration-500" />
-                        <span>Renew Ad</span>
-                      </button>
-                      <button
-                        onClick={() => handleDeleteClick(ad.id, ad.slug || `ad-${ad.id}`, ad.title)}
-                        className="group col-span-2 flex items-center justify-center gap-1.5 px-2.5 py-2 bg-gradient-to-br from-red-50 to-rose-50 border border-red-200 rounded-xl text-sm sm:text-xs font-semibold text-red-600 hover:from-red-100 hover:to-rose-100 hover:border-red-300 hover:shadow-md hover:shadow-red-100 active:scale-95 transition-all duration-200"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 shrink-0 group-hover:scale-110 transition-transform" />
-                        <span>Delete</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-            );
-          })}
-        </div>
-      ) : (
-        <EmptyState
-          icon="search"
-          title="No ads found"
-          description={searchQuery ? `No results for "${searchQuery}"` : "You don't have any ads yet"}
-          actionLabel="Post Your First Ad"
-          onAction={() => window.location.href = '/dashboard/post-ad'}
-          className="bg-white rounded-2xl shadow-card"
-        />
-      )}
-
-      {/* Delete Confirmation Modal */}
+      {/* Delete confirmation */}
       {deleteModal.show && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Delete Ad</h3>
-              <button 
-                onClick={() => setDeleteModal({ show: false, adId: null, adSlug: null, adTitle: null })}
-                className="p-1 hover:bg-gray-100 rounded-full"
-              >
-                <X className="w-5 h-5 text-gray-500" />
-              </button>
-            </div>
-            <p className="text-gray-600 mb-6">
-              Are you sure you want to delete <span className="font-semibold">&quot;{deleteModal.adTitle}&quot;</span>? This action cannot be undone.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setDeleteModal({ show: false, adId: null, adSlug: null, adTitle: null })}
-                className="flex-1 px-4 py-2.5 bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 rounded-xl font-medium hover:from-gray-200 hover:to-gray-300 hover:shadow-md active:scale-95 transition-all duration-200"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmDelete}
-                disabled={deleting}
-                className="flex-1 px-4 py-2.5 bg-gradient-to-r from-red-600 to-rose-600 text-white rounded-xl font-medium hover:from-red-700 hover:to-rose-700 hover:shadow-lg hover:shadow-red-200 active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {deleting ? 'Deleting...' : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal
+          title="Delete Ad"
+          confirmLabel="Delete"
+          busyLabel="Deleting..."
+          busy={deleting}
+          confirmClassName="bg-red-600 hover:bg-red-700"
+          onCancel={() => setDeleteModal({ show: false, adId: null, adSlug: null, adTitle: null })}
+          onConfirm={confirmDelete}
+        >
+          <p>
+            Are you sure you want to delete{' '}
+            <span className="font-semibold text-gray-900">&quot;{deleteModal.adTitle}&quot;</span>?
+            This action cannot be undone.
+          </p>
+        </ConfirmModal>
       )}
 
-      {/* Close Confirmation Modal */}
+      {/* Mark as sold confirmation */}
       {closeModal.show && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Close Ad</h3>
-              <button 
-                onClick={() => setCloseModal({ show: false, adId: null, adTitle: null })}
-                className="p-1 hover:bg-gray-100 rounded-full"
-              >
-                <X className="w-5 h-5 text-gray-500" />
-              </button>
-            </div>
-            <p className="text-gray-600 mb-2">
-              Are you sure you want to close <span className="font-semibold">&quot;{closeModal.adTitle}&quot;</span>?
-            </p>
-            <p className="text-sm text-gray-500 mb-6">
-              The ad will be marked as sold and hidden from the marketplace.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setCloseModal({ show: false, adId: null, adTitle: null })}
-                className="flex-1 px-4 py-2.5 bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 rounded-xl font-medium hover:from-gray-200 hover:to-gray-300 hover:shadow-md active:scale-95 transition-all duration-200"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmClose}
-                disabled={closing}
-                className="flex-1 px-4 py-2.5 bg-gradient-to-r from-gray-700 to-slate-800 text-white rounded-xl font-medium hover:from-gray-800 hover:to-slate-900 hover:shadow-lg hover:shadow-gray-200 active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {closing ? 'Closing...' : 'Close Ad'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal
+          title="Mark as Sold"
+          confirmLabel="Mark as Sold"
+          busyLabel="Updating..."
+          busy={closing}
+          confirmClassName="bg-primary-600 hover:bg-primary-700"
+          onCancel={() => setCloseModal({ show: false, adId: null, adTitle: null })}
+          onConfirm={confirmClose}
+        >
+          <p>
+            Mark <span className="font-semibold text-gray-900">&quot;{closeModal.adTitle}&quot;</span>{' '}
+            as sold?
+          </p>
+          <p className="mt-2 text-gray-500">The ad will be hidden from the marketplace.</p>
+        </ConfirmModal>
       )}
 
-      {/* Renew Confirmation Modal */}
+      {/* Renew confirmation */}
       {renewModal.show && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Renew Ad</h3>
-              <button 
-                onClick={() => setRenewModal({ show: false, adId: null, adTitle: null })}
-                className="p-1 hover:bg-gray-100 rounded-full"
-              >
-                <X className="w-5 h-5 text-gray-500" />
-              </button>
-            </div>
-            <p className="text-gray-600 mb-2">
-              Reactivate <span className="font-semibold">&quot;{renewModal.adTitle}&quot;</span>?
-            </p>
-            <p className="text-sm text-gray-500 mb-6">
-              The ad will be submitted for re-approval. Once approved, it will be visible again.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setRenewModal({ show: false, adId: null, adTitle: null })}
-                className="flex-1 px-4 py-2.5 bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 rounded-xl font-medium hover:from-gray-200 hover:to-gray-300 hover:shadow-md active:scale-95 transition-all duration-200"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmRenew}
-                disabled={renewing}
-                className="flex-1 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl font-medium hover:from-emerald-600 hover:to-teal-700 hover:shadow-lg hover:shadow-emerald-200 active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {renewing ? 'Renewing...' : 'Renew Ad'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal
+          title="Renew Ad"
+          confirmLabel="Renew Ad"
+          busyLabel="Renewing..."
+          busy={renewing}
+          confirmClassName="bg-primary-600 hover:bg-primary-700"
+          onCancel={() => setRenewModal({ show: false, adId: null, adTitle: null })}
+          onConfirm={confirmRenew}
+        >
+          <p>
+            Renew <span className="font-semibold text-gray-900">&quot;{renewModal.adTitle}&quot;</span>?
+          </p>
+          <p className="mt-2 text-gray-500">
+            The ad will be submitted for re-approval. Once approved, it will be visible again.
+          </p>
+        </ConfirmModal>
       )}
 
-      {/* Pause Confirmation Modal */}
+      {/* Pause confirmation */}
       {pauseModal.show && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Pause Ad</h3>
-              <button 
-                onClick={() => setPauseModal({ show: false, adId: null, adTitle: null })}
-                className="p-1 hover:bg-gray-100 rounded-full"
-              >
-                <X className="w-5 h-5 text-gray-500" />
-              </button>
-            </div>
-            <p className="text-gray-600 mb-2">
-              Pause <span className="font-semibold">&quot;{pauseModal.adTitle}&quot;</span>?
-            </p>
-            <p className="text-sm text-gray-500 mb-6">
-              The ad will be hidden from search results. You can reactivate it anytime.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setPauseModal({ show: false, adId: null, adTitle: null })}
-                className="flex-1 px-4 py-2.5 bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 rounded-xl font-medium hover:from-gray-200 hover:to-gray-300 hover:shadow-md active:scale-95 transition-all duration-200"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmPause}
-                disabled={pausing}
-                className="flex-1 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-600 text-white rounded-xl font-medium hover:from-amber-600 hover:to-orange-700 hover:shadow-lg hover:shadow-amber-200 active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {pausing ? 'Pausing...' : 'Pause Ad'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal
+          title="Pause Ad"
+          confirmLabel="Pause Ad"
+          busyLabel="Pausing..."
+          busy={pausing}
+          confirmClassName="bg-primary-600 hover:bg-primary-700"
+          onCancel={() => setPauseModal({ show: false, adId: null, adTitle: null })}
+          onConfirm={confirmPause}
+        >
+          <p>
+            Pause <span className="font-semibold text-gray-900">&quot;{pauseModal.adTitle}&quot;</span>?
+          </p>
+          <p className="mt-2 text-gray-500">
+            The ad will be hidden from search results. You can reactivate it anytime.
+          </p>
+        </ConfirmModal>
       )}
 
-      {/* Reactivate Confirmation Modal */}
+      {/* Reactivate confirmation */}
       {reactivateModal.show && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Reactivate Ad</h3>
-              <button 
-                onClick={() => setReactivateModal({ show: false, adId: null, adTitle: null })}
-                className="p-1 hover:bg-gray-100 rounded-full"
-              >
-                <X className="w-5 h-5 text-gray-500" />
-              </button>
-            </div>
-            <p className="text-gray-600 mb-2">
-              Reactivate <span className="font-semibold">&quot;{reactivateModal.adTitle}&quot;</span>?
-            </p>
-            <p className="text-sm text-gray-500 mb-6">
-              The ad will become visible to buyers again immediately.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setReactivateModal({ show: false, adId: null, adTitle: null })}
-                className="flex-1 px-4 py-2.5 bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 rounded-xl font-medium hover:from-gray-200 hover:to-gray-300 hover:shadow-md active:scale-95 transition-all duration-200"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmReactivate}
-                disabled={reactivating}
-                className="flex-1 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-green-600 text-white rounded-xl font-medium hover:from-emerald-600 hover:to-green-700 hover:shadow-lg hover:shadow-emerald-200 active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {reactivating ? 'Reactivating...' : 'Reactivate Ad'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmModal
+          title="Reactivate Ad"
+          confirmLabel="Reactivate Ad"
+          busyLabel="Reactivating..."
+          busy={reactivating}
+          confirmClassName="bg-primary-600 hover:bg-primary-700"
+          onCancel={() => setReactivateModal({ show: false, adId: null, adTitle: null })}
+          onConfirm={confirmReactivate}
+        >
+          <p>
+            Reactivate{' '}
+            <span className="font-semibold text-gray-900">&quot;{reactivateModal.adTitle}&quot;</span>?
+          </p>
+          <p className="mt-2 text-gray-500">The ad will become visible to buyers again immediately.</p>
+        </ConfirmModal>
       )}
-
     </div>
   );
 }

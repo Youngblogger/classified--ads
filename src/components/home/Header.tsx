@@ -34,7 +34,15 @@ import {
 const RECENT_SEARCHES_KEY = 'ilist_recent_searches';
 const MAX_RECENT_SEARCHES = 5;
 
-export default function Header({ variant = 'homepage', onMenuToggle }: { variant?: 'homepage' | 'default' | 'home' | 'dashboard'; onMenuToggle?: () => void }) {
+export default function Header({
+  variant = 'homepage',
+  onMenuToggle,
+  hideSearch = false,
+}: {
+  variant?: 'homepage' | 'default' | 'home' | 'dashboard';
+  onMenuToggle?: () => void;
+  hideSearch?: boolean;
+}) {
   const resolvedVariant = variant === 'home' || variant === 'homepage' ? 'homepage' : 'default';
   const router = useRouter();
   const { user, logout, isAuthenticated } = useAuthStore();
@@ -437,7 +445,7 @@ export default function Header({ variant = 'homepage', onMenuToggle }: { variant
             </Link>
 
             {/* Search */}
-            {resolvedVariant === 'homepage' && (
+            {resolvedVariant === 'homepage' && !hideSearch && (
               <div className="hidden md:block flex-1 min-w-0 max-w-[1018px] pt-0 pb-[15px] order-2 md:order-3 lg:order-2 md:w-full md:basis-full lg:basis-auto">
                 <HeaderSearchBar
                   searchQuery={searchQuery}

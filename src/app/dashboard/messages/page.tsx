@@ -793,7 +793,15 @@ export default function MessagesPage() {
   const isParticipantOnline = otherUserId ? isUserOnline(otherUserId) : false;
 
   return (
-    <div className="h-[calc(100vh-180px)] md:h-[calc(100vh-180px)] bg-white md:rounded-2xl md:shadow-card overflow-hidden flex">
+    <div className="mx-auto w-full max-w-5xl space-y-4">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Messages</h1>
+        <p className="mt-1 text-sm text-gray-500">
+          Chat with buyers and sellers about your ads.
+        </p>
+      </div>
+
+      <div className="flex h-[calc(100dvh-300px)] min-h-[380px] overflow-hidden rounded-xl border border-gray-200 bg-white md:h-[calc(100dvh-200px)]">
       {/* Conversations List */}
       <div className={`w-full md:w-80 border-r border-gray-200 flex flex-col ${selectedConversation ? 'hidden md:flex' : 'flex'}`}>
         {/* Search */}
@@ -802,10 +810,11 @@ export default function MessagesPage() {
             <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-gray-400" />
             <input
               type="text"
-              placeholder="Search..."
+              placeholder="Search conversations..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 sm:pl-10 pr-3 sm:pr-4 py-2 sm:py-2.5 bg-gray-50 border border-gray-200 rounded-lg sm:rounded-xl text-sm focus:outline-none focus:border-primary-500"
+              aria-label="Search conversations"
+              className="w-full pl-9 sm:pl-10 pr-3 sm:pr-4 py-2 sm:py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary-500"
             />
           </div>
         </div>
@@ -1496,6 +1505,7 @@ export default function MessagesPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
