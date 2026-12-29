@@ -186,7 +186,7 @@ export default function HeaderActions({
                     );
                   })()}
                 </div>
-                <span className="hidden md:inline text-sm font-medium text-white/95 max-w-[130px] truncate">{user ? formatSellerName(user) : ''}</span>
+                <span className="hidden md:inline text-sm font-medium text-white/95 max-w-[90px] truncate">{user ? formatSellerName(user).split(' ')[0] : ''}</span>
                 <ChevronDown className="hidden md:block w-3.5 h-3.5 text-white/75" />
                 </button>
               </Tooltip>

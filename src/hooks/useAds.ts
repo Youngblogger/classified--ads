@@ -277,7 +277,16 @@ async function fetchFromLaravel(endpoint: string): Promise<any> {
     if (endpoint.startsWith('ads/ranking')) {
       const params = Object.fromEntries(new URLSearchParams(endpoint.replace('ads/ranking?', '')));
       const res = await http.get('/ads/ranking', { params: params as any });
-      throwIfHttpError(res, endpoint);
+      if (res.status < 200 || res.status >= 300) {
+        // Fallback: ranking can fail transiently; serve the regular ads feed instead of breaking the homepage.
+        const fallbackRes = await http.get('/ads', { params: { page: params.page || '1', per_page: params.per_page || '20', sort: 'newest' } as any });
+        throwIfHttpError(fallbackRes, endpoint);
+        const fallbackData = fallbackRes?.data || { data: [], meta: null };
+        return {
+          data: normalizeAds(fallbackData.data || []),
+          meta: fallbackData.meta || { total: 0, current_page: 1, per_page: 20, last_page: 1 },
+        };
+      }
       const responseData = res?.data || { data: [], meta: null };
       const mapped = normalizeAds(responseData.data || []);
       return {

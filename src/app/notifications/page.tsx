@@ -9,8 +9,6 @@ import { notificationsApi } from '@/lib/api';
 import { normalizeNotificationArray } from '@/lib/safe-data';
 import {
   type NotificationItem,
-  getNotificationIcon,
-  getNotificationColor,
   getNotificationTypeLabel,
   getNotificationDateValue,
   formatNotificationRelativeTime,
@@ -315,8 +313,6 @@ export default function NotificationsPage() {
         ) : (
           <div className="divide-y divide-gray-100">
             {notifications.map((notification) => {
-              const IconComponent = getNotificationIcon(notification.type);
-              const iconColor = getNotificationColor(notification.type);
               const unread = isNotificationUnread(notification);
               const relativeTime = formatNotificationRelativeTime(getNotificationDateValue(notification));
               const busy = busyId === notification.id;
@@ -331,9 +327,6 @@ export default function NotificationsPage() {
                     href={`/notifications/${notification.id}`}
                     className="flex items-start gap-3 flex-1 min-w-0"
                   >
-                    <div className={`p-2 rounded-lg flex-shrink-0 ${iconColor}`}>
-                      <IconComponent className="w-4 h-4" />
-                    </div>
                     <div className="flex-1 min-w-0">
                       <p className={`text-sm break-words text-gray-900 ${unread ? 'font-semibold' : 'font-medium'}`}>
                         {notification.title}

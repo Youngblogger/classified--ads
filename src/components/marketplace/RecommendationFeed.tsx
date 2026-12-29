@@ -134,14 +134,9 @@ export default function RecommendationFeed() {
   return (
     <section className="w-full mb-6">
       <div className="flex items-center justify-between mb-1.5 px-1">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-primary-50">
-            <Sparkles className="w-4 h-4 text-primary-600" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-gray-900">Recommended for you</h2>
-            <p className="text-[10px] text-gray-500">Discover popular listings picked for you.</p>
-          </div>
+        <div>
+          <h2 className="text-sm font-bold text-gray-900">Recommended for you</h2>
+          <p className="text-[10px] text-gray-500">Discover popular listings picked for you.</p>
         </div>
         <Link
           href="/ads"
