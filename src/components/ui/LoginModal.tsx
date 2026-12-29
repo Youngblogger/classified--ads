@@ -116,11 +116,11 @@ export default function LoginModal() {
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 z-[200] flex items-end md:items-center justify-center p-0 md:p-4"
+      className="fixed inset-0 bg-black/60 z-[200] flex items-center justify-center p-0"
       onClick={handleClose}
     >
       <div
-        className="bg-white w-full md:max-w-2xl lg:max-w-4xl md:rounded-2xl rounded-t-2xl flex flex-col lg:flex-row z-[201] md:shadow-2xl overflow-hidden max-h-[calc(100dvh-1rem)] md:max-h-[calc(100dvh-2rem)]"
+        className="bg-white w-full h-[100dvh] flex flex-col lg:flex-row z-[201] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Branding Panel - Desktop (lg+) */}
@@ -165,7 +165,7 @@ export default function LoginModal() {
         </div>
 
         {/* Form Panel */}
-        <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+        <div className="flex-1 flex flex-col overflow-hidden min-h-0 min-w-0">
           {/* Branding Strip - Tablet (md only) */}
           <div className="hidden md:flex lg:hidden bg-gradient-to-r from-primary-600 to-primary-700 px-5 py-3 items-center gap-3">
             <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center shrink-0">
