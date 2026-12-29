@@ -116,17 +116,19 @@ export default function LoginModal() {
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 z-[200] flex items-center justify-center p-0"
+      className="fixed inset-0 bg-gradient-to-br from-primary-50 to-primary-100 z-[200] flex items-center justify-center p-0"
       onClick={handleClose}
     >
       <div
-        className="bg-white w-full h-[100dvh] flex flex-col lg:flex-row z-[201] overflow-hidden"
+        className="w-full h-[100dvh] flex flex-col lg:flex-row z-[201] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Branding Panel - Desktop (lg+) */}
         <div className="hidden lg:flex lg:w-2/5 bg-gradient-to-br from-primary-600 via-primary-700 to-primary-800 p-8 flex-col justify-between">
           <div>
-            <Image src="/icons/iList-white.png" alt="iList" width={100} height={32} className="h-8 w-auto" priority />
+            <Link href="/" onClick={handleClose} className="hover:opacity-80 transition-opacity cursor-pointer">
+              <Image src="/icons/iList-white.png" alt="iList" width={70} height={22} className="h-6 w-auto" priority />
+            </Link>
             <h3 className="text-white font-bold text-2xl mt-8">Welcome Back!</h3>
             <p className="text-primary-100 text-sm mt-2 leading-relaxed">
               Sign in to continue browsing, buying, and selling on Nigeria&apos;s trusted marketplace.
@@ -165,12 +167,12 @@ export default function LoginModal() {
         </div>
 
         {/* Form Panel */}
-        <div className="flex-1 flex flex-col overflow-hidden min-h-0 min-w-0">
-          {/* Branding Strip - Tablet (md only) */}
-          <div className="hidden md:flex lg:hidden bg-gradient-to-r from-primary-600 to-primary-700 px-5 py-3 items-center gap-3">
-            <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center shrink-0">
-              <span className="text-white font-bold">i</span>
-            </div>
+        <div className="flex-1 flex flex-col overflow-y-auto min-h-0 min-w-0">
+          {/* Branding Strip - Mobile/Tablet */}
+          <div className="flex lg:hidden bg-gradient-to-r from-primary-600 to-primary-700 px-5 py-3 items-center gap-5">
+            <Link href="/" onClick={handleClose} className="hover:opacity-80 transition-opacity cursor-pointer">
+              <Image src="/icons/iList-white.png" alt="iList" width={70} height={22} className="h-6 w-auto shrink-0" priority />
+            </Link>
             <div>
               <p className="text-white text-sm font-medium">Nigeria&apos;s Trusted Marketplace</p>
               <p className="text-primary-200 text-xs">Buy &amp; sell locally for free</p>
@@ -190,7 +192,7 @@ export default function LoginModal() {
             </div>
           </div>
 
-          <div className="px-5 py-4 flex-1 overflow-y-auto overscroll-contain min-h-0">
+          <div className="px-5 py-4">
             {error && (
               <div className="p-2.5 bg-red-50 border border-red-200 text-red-600 rounded-xl text-sm mb-3 flex items-center gap-2">
                 <X className="w-4 h-4 flex-shrink-0" />
