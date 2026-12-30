@@ -287,7 +287,26 @@ $userId = $request->user()?->id;
 
                 if ($request->has('image_urls')) {
                     $rawImageUrls = $request->input('image_urls');
-                    $imageUrls = is_string($rawImageUrls) ? json_decode($rawImageUrls, true) : $rawImageUrls;
+                    if (is_string($rawImageUrls)) {
+                        // Global SanitizeInput middleware HTML-encodes string inputs
+                        // (e.g. `"` -> `&quot;`), which breaks JSON payloads. Decode
+                        // entities before parsing, mirroring resolveAttributes().
+                        $imageUrls = json_decode($rawImageUrls, true);
+                        if (!is_array($imageUrls)) {
+                            $imageUrls = json_decode(
+                                html_entity_decode($rawImageUrls, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                                true
+                            );
+                        }
+                    } else {
+                        $imageUrls = $rawImageUrls;
+                    }
+                    if (!is_array($imageUrls)) {
+                        Log::warning('Ad store: invalid image_urls payload ignored', [
+                            'ad_id' => $ad->id,
+                        ]);
+                        $imageUrls = [];
+                    }
                      if (is_array($imageUrls)) {
                          foreach ($imageUrls as $index => $imageData) {
                              $mainUrl = is_string($imageData) ? $imageData : ($imageData['url'] ?? '');
@@ -603,7 +622,14 @@ $userId = $request->user()?->id;
             $ad->update($fillableData);
 
             if (isset($validated['removed_images'])) {
-                $removedIds = json_decode($validated['removed_images'], true);
+                $rawRemoved = $validated['removed_images'];
+                $removedIds = is_string($rawRemoved) ? json_decode($rawRemoved, true) : $rawRemoved;
+                if (!is_array($removedIds) && is_string($rawRemoved)) {
+                    $removedIds = json_decode(
+                        html_entity_decode($rawRemoved, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                        true
+                    );
+                }
                 if (is_array($removedIds)) {
                     AdImage::where('ad_id', $ad->id)
                         ->whereIn('id', $removedIds)

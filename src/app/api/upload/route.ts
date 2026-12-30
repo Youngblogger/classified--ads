@@ -28,6 +28,15 @@ export async function POST(request: NextRequest) {
       { status: uploadLimiter.getStatusCode(), headers: { 'Retry-After': String(Math.ceil((rateCheck.resetTime - Date.now()) / 1000)) } }
     );
   }
+  // Fail fast when the caller is logged out: don't spend time watermarking
+  // images only for Laravel to reject them with a 401.
+  if (!request.headers.get('authorization')) {
+    return NextResponse.json(
+      { error: 'Unauthorized', message: 'Your session has expired. Please sign in again to continue.' },
+      { status: 401 }
+    );
+  }
+
   try {
     const formData = await request.formData();
     const files = formData.getAll('images') as File[];

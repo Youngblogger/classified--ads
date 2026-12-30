@@ -280,38 +280,50 @@ export default function SellerProfileCard({
       `}
     >
       <div className="flex items-start gap-2 sm:gap-3">
-        {/* Profile Image */}
+        {/* Profile Image with decorative gradient border ring */}
         {sellerId ? (
-          <Link href={`/seller/${sellerId}`} className="relative flex-shrink-0" style={{ width: currentSizes.image, height: currentSizes.image }} aria-label={`View ${formatSellerName(seller) || 'seller'}'s profile`}>
-            {profileImage && !imgError ? (
-              <Image
-                src={profileImage}
-                alt={formatSellerName(seller)}
-                fill
-                sizes="56px"
-                className="rounded-full object-cover border-2 border-gray-100"
-                onError={() => setImgError(true)}
-              />
-            ) : null}
-            {(!profileImage || imgError) && (
-              <SellerInitials name={getUserInitials(seller) || 'U'} size={currentSizes.image} />
-            )}
+          <Link
+            href={`/seller/${sellerId}`}
+            className="relative flex-shrink-0 rounded-full p-[2px] bg-gradient-to-br from-primary-500 via-primary-400 to-primary-600 shadow-sm transition-shadow hover:shadow-md"
+            style={{ width: currentSizes.image, height: currentSizes.image }}
+            aria-label={`View ${formatSellerName(seller) || 'seller'}'s profile`}
+          >
+            <div className="relative w-full h-full rounded-full overflow-hidden bg-white ring-1 ring-white/80">
+              {profileImage && !imgError ? (
+                <Image
+                  src={profileImage}
+                  alt={formatSellerName(seller)}
+                  fill
+                  sizes="56px"
+                  className="rounded-full object-cover"
+                  onError={() => setImgError(true)}
+                />
+              ) : null}
+              {(!profileImage || imgError) && (
+                <SellerInitials name={getUserInitials(seller) || 'U'} size={currentSizes.image - 4} />
+              )}
+            </div>
           </Link>
         ) : (
-          <div className="relative flex-shrink-0" style={{ width: currentSizes.image, height: currentSizes.image }}>
-            {profileImage && !imgError ? (
-              <Image
-                src={profileImage}
-                alt={formatSellerName(seller)}
-                fill
-                sizes="56px"
-                className="rounded-full object-cover border-2 border-gray-100"
-                onError={() => setImgError(true)}
-              />
-            ) : null}
-            {(!profileImage || imgError) && (
-              <SellerInitials name={getUserInitials(seller) || 'U'} size={currentSizes.image} />
-            )}
+          <div
+            className="relative flex-shrink-0 rounded-full p-[2px] bg-gradient-to-br from-primary-500 via-primary-400 to-primary-600 shadow-sm"
+            style={{ width: currentSizes.image, height: currentSizes.image }}
+          >
+            <div className="relative w-full h-full rounded-full overflow-hidden bg-white ring-1 ring-white/80">
+              {profileImage && !imgError ? (
+                <Image
+                  src={profileImage}
+                  alt={formatSellerName(seller)}
+                  fill
+                  sizes="56px"
+                  className="rounded-full object-cover"
+                  onError={() => setImgError(true)}
+                />
+              ) : null}
+              {(!profileImage || imgError) && (
+                <SellerInitials name={getUserInitials(seller) || 'U'} size={currentSizes.image - 4} />
+              )}
+            </div>
           </div>
         )}
         

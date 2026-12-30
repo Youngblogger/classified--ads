@@ -491,7 +491,9 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
          const data = response?.data;
          const uploadError = (response as any)?.error || (response as any)?.statusText;
          if (!data?.url) {
-           throw new Error((typeof uploadError === 'string' && uploadError && uploadError !== 'OK') ? uploadError : 'Image upload failed. Please try again.');
+           const err = new Error((typeof uploadError === 'string' && uploadError && uploadError !== 'OK') ? uploadError : 'Image upload failed. Please try again.');
+           (err as any).status = (response as any)?.status;
+           throw err;
          }
          return data;
       },
@@ -686,7 +688,7 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
     if (!requireAuth('/post-ad')) return;
     const localUserId = useAuthStore.getState().user?.id;
     if (!localUserId) {
-      toast.error('Please login to post an ad.');
+      toast.error('Your session has expired. Please sign in again to continue.');
       requireAuth('/post-ad');
       return;
     }
@@ -776,9 +778,12 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
 
       if (onSuccess) onSuccess(adId);
 
+      // Brief success state, then send the seller back to the homepage where
+      // the newly published listing (and its images) will be visible.
       setTimeout(() => {
         setSubmissionStep(null);
         setIsSubmitting(false);
+        router.push('/');
       }, 800);
     } catch (err: any) {
       setSubmissionStep(null);
@@ -801,7 +806,7 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
       } else if (err.code === 'ECONNABORTED') {
         errorMsg = 'Request timed out. Please try again.';
       } else if (err.response?.status === 401) {
-        errorMsg = 'Your session has expired. Please login again.';
+        errorMsg = 'Your session has expired. Please sign in again to continue.';
         requireAuth('/post-ad');
       } else if (err.response?.status === 422) {
         errorMsg = 'Validation error: Please check your input.';

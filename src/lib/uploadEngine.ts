@@ -73,7 +73,8 @@ export function createUploadQueue(maxConcurrency = 3) {
       task.onComplete(result);
     } catch (error: unknown) {
       const err = error instanceof Error ? error : new Error(String(error));
-      if (task.retriesLeft > 0) {
+      const nonRetryable = (err as any).status === 401 || (err as any).nonRetryable === true;
+      if (!nonRetryable && task.retriesLeft > 0) {
         task.retriesLeft--;
         queue.unshift(task);
       } else {

@@ -362,7 +362,7 @@ export const adsApi = {
 
   create: async (formData: FormData) => {
     if (!getUserId()) {
-      throw new Error('Your session has expired. Please login again.');
+      throw new Error('Your session has expired. Please sign in again to continue.');
     }
 
     const res = await http.post('/ads', formData);
@@ -1147,7 +1147,7 @@ export const imageUploadApi = {
           });
           if (res.status === 401) {
             return {
-              authError: 'Authentication failed. Your session may have expired — please log in again and retry the upload.',
+              authError: 'Your session has expired. Please sign in again to continue.',
             };
           }
           return null;
@@ -1217,7 +1217,7 @@ export const imageUploadApi = {
           message: backendMessage || 'Unauthenticated. Please provide a valid token.',
         });
         return sbError(
-          Object.assign(new Error('Your session expired. Please log in again and retry the upload.'), { status: 401 })
+          Object.assign(new Error('Your session has expired. Please sign in again to continue.'), { status: 401 })
         );
       }
 
