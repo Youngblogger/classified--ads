@@ -542,7 +542,7 @@ export default function MyAdsPage() {
                         <Link
                           href={`/ad/edit/${ad.id}`}
                           aria-label={`Edit ${ad.title}`}
-                          className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2 text-xs font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 sm:px-3"
+                          className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50 px-2 text-xs font-semibold text-primary-700 shadow-sm transition-all duration-200 hover:border-primary-300 hover:bg-primary-100 hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 sm:px-3"
                         >
                           <Pencil className="h-4 w-4" />
                           <span className="hidden sm:inline">Edit</span>
