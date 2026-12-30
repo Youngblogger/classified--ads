@@ -371,7 +371,7 @@ export default function ProfilePage() {
           {/* Profile summary */}
           <div className="border-b border-gray-100 p-5 sm:p-6">
             <div className="flex items-center gap-4">
-              <div className="flex-shrink-0 rounded-full border border-primary-200 bg-white p-1 shadow-sm">
+              <div className="flex h-[90px] w-[90px] flex-shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary-200 bg-white p-1 shadow-sm">
                 <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-primary-100 bg-primary-50">
                   {avatarSrc ? (
                     <Image
@@ -460,8 +460,8 @@ export default function ProfilePage() {
           noValidate
         >
           {/* Photo */}
-          <div className="flex flex-col gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center sm:p-6">
-            <div className="flex-shrink-0 rounded-full border border-primary-200 bg-white p-1 shadow-sm">
+          <div className="flex flex-row items-center gap-3 border-b border-gray-100 p-4 sm:gap-4 sm:p-6">
+            <div className="flex h-[90px] w-[90px] flex-shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary-200 bg-white p-1 shadow-sm">
               <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-primary-100 bg-primary-50">
                 {avatarSrc ? (
                   <Image

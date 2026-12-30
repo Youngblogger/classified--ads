@@ -50,6 +50,38 @@ class WelcomeAndLoginMessageTest extends TestCase
         return $mail->otp;
     }
 
+    public function test_welcome_notification_is_created_at_registration_and_email_still_sent_on_verification(): void
+    {
+        $email = 'welcome-at-register@example.com';
+
+        $this->postJson('/api/auth/register-otp', [
+            'first_name' => 'Ada',
+            'last_name' => 'Okafor',
+            'email' => $email,
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+        ])->assertStatus(201);
+
+        $user = User::where('email', $email)->firstOrFail();
+        $this->assertSame(
+            1,
+            Notification::where('user_id', $user->id)->where('type', WelcomeAccountService::TYPE)->count()
+        );
+        Mail::assertNotSent(WelcomeEmail::class);
+
+        $otp = $this->capturedOtpFor($email);
+        $this->postJson('/api/auth/verify-otp', [
+            'email' => $email,
+            'otp' => $otp,
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $this->assertSame(
+            1,
+            Notification::where('user_id', $user->id)->where('type', WelcomeAccountService::TYPE)->count()
+        );
+        Mail::assertSent(WelcomeEmail::class, fn (WelcomeEmail $mail) => $mail->hasTo($email));
+    }
+
     public function test_welcome_notification_is_created_once_after_first_successful_verification(): void
     {
         $user = $this->registerAndVerify('welcome-first@example.com');

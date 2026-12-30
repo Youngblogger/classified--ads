@@ -189,7 +189,21 @@ export default function NotificationsPage() {
     }
   };
 
+  const handleDeleteAllClick = () => {
+    if (loading) return;
+    if (notifications.length === 0) {
+      toast('No notifications to delete');
+      return;
+    }
+    setConfirmDeleteAll(true);
+  };
+
   const deleteAllNotifications = async () => {
+    if (notifications.length === 0) {
+      setConfirmDeleteAll(false);
+      toast('No notifications to delete');
+      return;
+    }
     setDeleteAllBusy(true);
     try {
       const res: any = await notificationsApi.deleteAll();
@@ -208,12 +222,20 @@ export default function NotificationsPage() {
     }
   };
 
+  const noNotificationsToDelete = loading || notifications.length === 0;
+
   const emptyTitle =
     readFilter === 'unread'
       ? 'No unread notifications'
       : readFilter === 'read'
         ? 'No read notifications yet'
-        : "You're all caught up!";
+        : 'No notifications yet';
+  const emptyDescription =
+    readFilter === 'unread'
+      ? "You don't have any unread notifications at the moment."
+      : readFilter === 'read'
+        ? "You don't have any read notifications at the moment."
+        : "You don't have any notifications at the moment.";
 
   return (
     <div className="space-y-4">
@@ -243,10 +265,14 @@ export default function NotificationsPage() {
           </button>
           <button
             type="button"
-            onClick={() => setConfirmDeleteAll(true)}
-            disabled={loading || notifications.length === 0}
-            aria-disabled={loading || notifications.length === 0}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-red-600 transition-all duration-200 hover:bg-red-50 disabled:cursor-not-allowed disabled:border-gray-100 disabled:bg-gray-50 disabled:text-red-300 disabled:opacity-30 disabled:hover:bg-gray-50"
+            onClick={handleDeleteAllClick}
+            disabled={loading}
+            aria-disabled={noNotificationsToDelete}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-all duration-200 ${
+              noNotificationsToDelete
+                ? 'cursor-not-allowed border-gray-100 bg-gray-50 text-red-300 opacity-30 hover:bg-gray-50'
+                : 'border-gray-200 bg-white text-red-600 hover:bg-red-50'
+            } disabled:cursor-wait`}
           >
             <Trash2 className="h-4 w-4" />
             <span className="hidden sm:inline">Delete all</span>
@@ -326,9 +352,7 @@ export default function NotificationsPage() {
               <Bell className="h-6 w-6 text-gray-400" />
             </div>
             <h2 className="mb-1 text-base font-semibold text-gray-900">{emptyTitle}</h2>
-            <p className="text-sm text-gray-500">
-              New notifications will appear here when there&apos;s something to share.
-            </p>
+            <p className="text-sm text-gray-500">{emptyDescription}</p>
           </div>
         ) : (
           <div className="divide-y divide-gray-100">

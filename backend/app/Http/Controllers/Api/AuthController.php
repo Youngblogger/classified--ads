@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\UserVerification;
 use App\Services\CacheService;
 use App\Services\OtpService;
+use App\Services\WelcomeAccountService;
 use App\Services\AdminEmailNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -114,6 +115,8 @@ class AuthController extends Controller
             'email_verified_at' => null,
             'verified' => false,
         ]);
+
+        WelcomeAccountService::handleAccountRegistration($user);
 
         // Send email notification to admin about new user registration
         try {
@@ -602,6 +605,7 @@ class AuthController extends Controller
                         'email_verified_at' => now(),
                         'verified' => true,
                     ]);
+                    WelcomeAccountService::handleAccountRegistration($user);
                 } else {
                     $updateData = [];
                     if ($googleAvatar && $user->google_avatar !== $googleAvatar) {
@@ -765,6 +769,7 @@ class AuthController extends Controller
                     'email_verified_at' => now(),
                     'verified' => true,
                 ]);
+                WelcomeAccountService::handleAccountRegistration($user);
             } else {
                 $updateData = [];
                 if ($googleAvatar && $user->google_avatar !== $googleAvatar) {

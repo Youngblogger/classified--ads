@@ -12,11 +12,23 @@ class WelcomeAccountService
 {
     public const TYPE = 'welcome';
 
+    public static function handleAccountRegistration(User $user): void
+    {
+        try {
+            self::createWelcomeNotification($user);
+        } catch (\Throwable $e) {
+            Log::error('Failed to create welcome notification after registration', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
     public static function handleFirstTimeEmailVerification(User $user): void
     {
-        if (!self::createWelcomeNotification($user)) {
-            return;
-        }
+        // The dashboard notification is normally created at registration, but
+        // create it here too for older accounts or registrations that missed it.
+        self::createWelcomeNotification($user);
 
         self::sendWelcomeEmail($user);
     }

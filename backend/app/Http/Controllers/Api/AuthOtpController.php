@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\UserVerification;
 use App\Services\OtpService;
+use App\Services\WelcomeAccountService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -104,6 +105,8 @@ class AuthOtpController extends Controller
                 'code' => 'otp_send_failed',
             ], 500);
         }
+
+        WelcomeAccountService::handleAccountRegistration($user);
 
         Log::info('Registration OTP issued', ['user_id' => $user->id]);
 
