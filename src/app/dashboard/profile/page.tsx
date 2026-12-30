@@ -20,11 +20,14 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/lib/store';
 import { nigeriaLocations } from '@/lib/nigeriaLocations';
 import { formatSellerName, getUserInitials } from '@/lib/name-format';
 import { getFullAvatarUrl } from '@/components/home/headerUtils';
 import { useAutoSave } from '@/components/profile/AutoSaveForm';
+import { adKeys } from '@/lib/query-keys';
+import { invalidateSwrCache } from '@/lib/cache-sync';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -96,6 +99,7 @@ const secondaryActionClass =
 
 export default function ProfilePage() {
   const { user, setUser, token } = useAuthStore();
+  const queryClient = useQueryClient();
   const profile = (user ?? {}) as NonNullable<typeof user> & {
     state?: string;
     city?: string;
@@ -186,10 +190,11 @@ export default function ProfilePage() {
       fd.append('bio', form.bio);
       fd.append('gender', form.gender);
       fd.append('location', form.location);
+      fd.append('state', form.state);
       fd.append('city', form.city);
-      if (form.website) fd.append('website', form.website);
-      if (form.twitter) fd.append('twitter', form.twitter);
-      if (form.instagram) fd.append('instagram', form.instagram);
+      fd.append('website', form.website);
+      fd.append('twitter', form.twitter);
+      fd.append('instagram', form.instagram);
 
       const res = await fetch(`${API_URL.replace('/api', '')}/api/auth/profile`, {
         method: 'POST',
@@ -207,19 +212,29 @@ export default function ProfilePage() {
         ...data.user,
         name: data.user?.name ?? form.name,
         review_display_name: data.user?.review_display_name ?? form.review_display_name,
-        email: form.email,
-        phone: form.phone,
-        bio: form.bio,
-        gender: form.gender,
-        location: form.location,
-        state: form.state,
-        city: form.city,
-        website: form.website,
-        twitter: form.twitter,
-        instagram: form.instagram,
+        email: data.user?.email ?? form.email,
+        phone: data.user?.phone ?? form.phone,
+        bio: data.user?.bio ?? form.bio,
+        gender: data.user?.gender ?? form.gender,
+        location: data.user?.location ?? form.location,
+        state: data.user?.state ?? form.state,
+        city: data.user?.city ?? form.city,
+        website: data.user?.website ?? form.website,
+        twitter: data.user?.twitter ?? form.twitter,
+        instagram: data.user?.instagram ?? form.instagram,
       };
       setUser(updated);
       localStorage.setItem('user', JSON.stringify(updated));
+      if (updated.phone) {
+        localStorage.setItem('user_phone', updated.phone);
+      } else {
+        localStorage.removeItem('user_phone');
+      }
+      // Seller name/phone/location are stored on the ad payloads; refresh
+      // cached listings and ad details so existing ads show the new values.
+      queryClient.invalidateQueries({ queryKey: adKeys.all });
+      invalidateSwrCache(/^ads/);
+      invalidateSwrCache(/^seller/);
       clearDraft();
       setEditing(false);
       toast.success('Profile updated');

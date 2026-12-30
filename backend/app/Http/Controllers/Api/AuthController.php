@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Location;
 use App\Models\User;
 use App\Models\UserVerification;
+use App\Services\CacheService;
 use App\Services\OtpService;
 use App\Services\AdminEmailNotificationService;
 use Illuminate\Http\Request;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
@@ -250,22 +253,35 @@ class AuthController extends Controller
 
     public function updateProfile(Request $request)
     {
+        $user = $request->user();
+
         $validator = Validator::make($request->all(), [
             'first_name' => 'nullable|string|max:100',
             'last_name' => 'nullable|string|max:100',
             'name' => 'nullable|string|max:255',
             'review_display_name' => 'nullable|string|max:30',
+            'email' => [
+                'nullable',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($user->id),
+            ],
             'phone' => 'nullable|string|max:30',
             'location' => 'nullable|string|max:255',
             'location_id' => 'nullable|integer',
+            'state' => 'nullable|string|max:100',
+            'city' => 'nullable|string|max:100',
+            'bio' => 'nullable|string|max:2000',
+            'gender' => 'nullable|string|in:male,female,other',
+            'website' => 'nullable|string|max:255',
+            'twitter' => 'nullable|string|max:100',
+            'instagram' => 'nullable|string|max:100',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => 'Validation failed', 'errors' => $validator->errors()], 422);
         }
 
-        $user = $request->user();
-        
         if ($request->has('first_name')) {
             $user->first_name = $request->first_name;
         }
@@ -284,16 +300,89 @@ class AuthController extends Controller
                 : '';
             $user->review_display_name = $displayName !== '' ? $displayName : null;
         }
+        if ($request->has('email')) {
+            $email = trim((string) $request->email);
+            if ($email !== '') {
+                $user->email = $email;
+            }
+        }
         if ($request->has('phone')) {
-            $user->phone = $request->phone;
+            $phone = trim((string) $request->phone);
+            $user->phone = $phone !== '' ? $phone : null;
         }
-        if ($request->has('location')) {
-            $user->location = $request->location;
+
+        $explicitState = null;
+        $hasExplicitState = false;
+        if ($request->has('state')) {
+            $explicitState = trim((string) $request->state);
+            $hasExplicitState = $explicitState !== '';
         }
-        if ($request->has('location_id')) {
-            $user->location_id = $request->location_id;
+
+        if ($request->has('location') || $request->has('location_id')) {
+            $rawLocation = trim((string) $request->input('location', ''));
+            $rawLocationId = $request->input('location_id');
+            $location = null;
+
+            if ($rawLocationId) {
+                $location = Location::find($rawLocationId);
+            }
+            if (!$location && $rawLocation !== '') {
+                $location = Location::where('slug', $rawLocation)
+                    ->orWhereRaw('LOWER(name) = ?', [strtolower($rawLocation)])
+                    ->first();
+            }
+
+            if ($location) {
+                $user->location = $location->slug;
+                $user->location_id = $location->id;
+                if (!$hasExplicitState) {
+                    $user->state = $location->name;
+                }
+            } else {
+                if ($request->has('location')) {
+                    $user->location = $rawLocation !== '' ? $rawLocation : null;
+                }
+                if ($request->has('location_id')) {
+                    $user->location_id = $rawLocationId ?: null;
+                }
+                if ($request->has('location') && $rawLocation === '' && !$hasExplicitState) {
+                    $user->state = null;
+                }
+            }
         }
+
+        if ($hasExplicitState) {
+            $user->state = $explicitState;
+        }
+
+        foreach (['city', 'bio', 'gender', 'website', 'twitter', 'instagram'] as $field) {
+            if ($request->has($field)) {
+                $value = trim((string) $request->input($field));
+                $user->{$field} = $value !== '' ? $value : null;
+            }
+        }
+
         $user->save();
+        $user->refresh();
+
+        // Seller details are embedded in ad payloads, so drop cached ad detail
+        // responses and public listing caches for this user's ads immediately.
+        try {
+            $ads = $user->ads()->select('id', 'slug', 'category_id')->with('category:id,slug')->get();
+            foreach ($ads as $ad) {
+                CacheService::clearAdDetail($ad->id);
+                CacheService::forget('ad_detail_slug_' . $ad->slug);
+                if ($ad->category?->slug) {
+                    CacheService::clearCategoryPage($ad->category->slug);
+                }
+            }
+            CacheService::clearHomepage();
+        } catch (\Throwable $e) {
+            Log::warning('Failed to invalidate ad caches after profile update', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
         return response()->json([
             'success' => true,

@@ -200,7 +200,7 @@ $userId = $request->user()?->id;
                 'lga' => 'nullable|string|max:100',
                 'condition' => 'required|in:new,like_new,good,fair',
                 'negotiable' => 'sometimes|in:0,1,true,false',
-                'phone' => 'required|string|max:20',
+                'phone' => 'nullable|string|max:20',
                 'whatsapp' => 'nullable|string|max:20',
                 'attributes' => 'nullable|string',
                 '_idempotency_key' => 'nullable|string|max:100',
@@ -231,12 +231,35 @@ $userId = $request->user()?->id;
 
             $user = $request->user();
 
-            $locationId = $this->resolveLocationId($validated['location_id'] ?? null);
+            $locationId = $this->resolveLocationId($validated['location_id'] ?? null)
+                ?: ($user->location_id ?: $this->resolveLocationId($user->location ?? null));
+            $stateName = $validated['state'] ?? null;
+            if (!$stateName && $locationId) {
+                $stateName = \App\Models\Location::find($locationId)?->name;
+            }
+            if (!$stateName && !empty($user->state)) {
+                $stateName = $user->state;
+            }
+
+            $adPhone = trim((string) ($validated['phone'] ?? ''));
+            if ($adPhone === '') {
+                $adPhone = trim((string) ($user->phone ?? ''));
+            }
+            if ($adPhone === '') {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'phone' => ['A phone number is required.'],
+                ]);
+            }
+            $adWhatsapp = trim((string) ($validated['whatsapp'] ?? ''));
+            if ($adWhatsapp === '') {
+                $adWhatsapp = $adPhone;
+            }
+
             $attributes = $this->resolveAttributes($validated['attributes'] ?? null);
 
             $t0 = microtime(true);
 
-            $ad = DB::transaction(function () use ($validated, $user, $locationId, $attributes, $request) {
+            $ad = DB::transaction(function () use ($validated, $user, $locationId, $stateName, $adPhone, $adWhatsapp, $attributes, $request) {
                 $ad = Ad::create([
                     'user_id' => $user->id,
                     'title' => $validated['title'],
@@ -246,12 +269,12 @@ $userId = $request->user()?->id;
                     'currency' => $validated['currency'] ?? 'NGN',
                     'category_id' => $validated['category_id'],
                     'location_id' => $locationId,
-                    'state' => $validated['state'] ?? null,
+                    'state' => $stateName,
                     'lga' => $validated['lga'] ?? null,
                     'condition' => $validated['condition'],
                     'negotiable' => filter_var($validated['negotiable'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'phone' => $validated['phone'],
-                    'whatsapp' => $validated['whatsapp'] ?? null,
+                    'phone' => $adPhone,
+                    'whatsapp' => $adWhatsapp,
                     'slug' => Str::slug($validated['title']) . '-' . time(),
                     'status' => 'active',
                     'is_published' => true,

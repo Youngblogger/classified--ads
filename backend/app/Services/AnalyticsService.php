@@ -28,10 +28,28 @@ class AnalyticsService
 
         $targetDate = $date ?? now()->toDateString();
 
-        DB::table('daily_analytics')->updateOrInsert(
-            ['date' => $targetDate, 'metric_type' => $metricType],
-            ['value' => DB::raw('COALESCE(value, 0) + ' . (int) $value)]
-        );
+        $updated = DB::table('daily_analytics')
+            ->where('date', $targetDate)
+            ->where('metric_type', $metricType)
+            ->increment('value', $value);
+
+        if (!$updated) {
+            DB::table('daily_analytics')->insertOrIgnore([
+                'date' => $targetDate,
+                'metric_type' => $metricType,
+                'value' => $value,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            // If a concurrent request inserted the row first, add to it.
+            DB::table('daily_analytics')
+                ->where('date', $targetDate)
+                ->where('metric_type', $metricType)
+                ->where('value', $value)
+                ->where('created_at', '>=', now()->subSeconds(2))
+                ->update(['value' => DB::raw('value + ' . (int) $value), 'updated_at' => now()]);
+        }
     }
 
     public function getSummary(?string $startDate = null, ?string $endDate = null): array

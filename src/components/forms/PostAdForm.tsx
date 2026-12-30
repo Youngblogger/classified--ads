@@ -12,6 +12,7 @@ import { broadcastCacheInvalidation, invalidateSwrCache } from '@/lib/cache-sync
 import { useAuthStore } from '@/lib/store';
 import { requireAuth } from '@/lib/require-auth';
 import { getPhoneValidationError } from '@/lib/utils';
+import { formatSellerName } from '@/lib/name-format';
 import { nigeriaLocations } from '@/lib/nigeriaLocations';
 import toast from 'react-hot-toast';
 import CategoryModal from '@/components/ui/CategoryModal';
@@ -152,6 +153,39 @@ function hasMeaningfulDraftData(draft: PostAdDraft | null): boolean {
   return score >= 2;
 }
 
+function normalizePhoneInput(raw: string | null | undefined): string {
+  let digits = (raw || '').replace(/\D/g, '');
+  if (digits.startsWith('234') && digits.length === 13) {
+    digits = '0' + digits.slice(3);
+  }
+  return digits.slice(0, 11);
+}
+
+function resolveProfileLocation(locationRaw?: string | null, cityRaw?: string | null) {
+  const raw = (locationRaw || '').trim().toLowerCase();
+  if (!raw) return null;
+
+  const state = nigeriaLocations.find(
+    (loc) =>
+      loc.slug.toLowerCase() === raw ||
+      loc.name.toLowerCase() === raw ||
+      loc.id.toLowerCase() === raw
+  );
+  if (!state) return null;
+
+  const city = (cityRaw || '').trim().toLowerCase();
+  const matchedLga = city
+    ? state.lgas?.find((lga) => lga.toLowerCase() === city) || ''
+    : '';
+
+  return {
+    locationId: state.slug,
+    stateName: state.name,
+    lga: matchedLga,
+    breadcrumb: matchedLga ? `${state.name} > ${matchedLga}` : state.name,
+  };
+}
+
 export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFormProps) {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -205,9 +239,17 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
   const [showBackConfirm, setShowBackConfirm] = useState(false);
 
   useEffect(() => {
-    const savedPhone = localStorage.getItem('user_phone');
-    if (savedPhone && !phone) setPhone(savedPhone);
-  }, [phone]);
+    if (!isAuthenticated) return;
+    const currentUser = useAuthStore.getState().user as any;
+    const profilePhone = normalizePhoneInput(currentUser?.phone);
+    const savedPhone = normalizePhoneInput(
+      typeof window !== 'undefined' ? localStorage.getItem('user_phone') : ''
+    );
+    const nextPhone = profilePhone || savedPhone;
+    if (nextPhone) {
+      setPhone((prev) => prev || nextPhone);
+    }
+  }, [isAuthenticated, user?.phone]);
 
   useEffect(() => {
     setIdempotencyKey(`${Date.now()}-${crypto.randomUUID()}`);
@@ -222,29 +264,42 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
     }
   }, [draftRestored]);
 
-  // Pre-fill phone from registration
+  // Pre-fill from the latest profile, falling back to the most recent ad.
   useEffect(() => {
     if (!isAuthenticated) return;
+
+    const currentUser = useAuthStore.getState().user as any;
+    const profileLocation = resolveProfileLocation(currentUser?.location, currentUser?.city);
+
+    if (profileLocation) {
+      setLocationId((prev) => prev ?? profileLocation.locationId);
+      setSelectedStateName((prev) => prev || profileLocation.stateName);
+      setLgaId((prev) => prev || profileLocation.lga);
+      setLocationBreadcrumb((prev) => prev || profileLocation.breadcrumb);
+    }
+
     const prefetch = async () => {
       try {
         const res = await adsApi.getMyAds({ limit: 1 });
         const ads = res.data?.data ?? [];
         if (!ads.length) return;
         const last = ads[0];
-        if (last.category?.id && !categoryId) {
-          setCategoryId(last.category.id);
-          setCategoryBreadcrumb(last.category.name);
+        if (last.category?.id) {
+          setCategoryId((prev) => prev ?? last.category.id);
+          setCategoryBreadcrumb((prev) => prev || last.category.name);
         }
-        if (last.location?.id && last.lga && !locationId) {
-          setLocationId(last.location.id);
-          setSelectedStateName(last.location.name);
-          setLgaId(last.lga);
-          setLocationBreadcrumb(`${last.location.name} > ${last.lga}`);
+        if (!profileLocation && last.location?.id) {
+          setLocationId((prev) => prev ?? last.location.id);
+          setSelectedStateName((prev) => prev || last.location.name);
+          if (last.lga) setLgaId((prev) => prev || last.lga);
+          setLocationBreadcrumb(
+            (prev) => prev || (last.lga ? `${last.location.name} > ${last.lga}` : last.location.name)
+          );
         }
       } catch {}
     };
     prefetch();
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.location, (user as any)?.city]);
 
   // Debounced autosave — only when there's meaningful data
   const hasAnyData = useMemo(() => {
@@ -1074,6 +1129,7 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
             images={images}
             phone={phone}
             whatsapp={sameAsPhone ? phone : whatsapp}
+            sellerName={user ? formatSellerName(user) : undefined}
             specFields={specFields}
             specValues={attributes}
             isSubmitting={isSubmitting}

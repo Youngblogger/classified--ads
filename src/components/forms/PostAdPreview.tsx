@@ -29,6 +29,7 @@ interface PostAdPreviewProps {
   images: ImageFile[];
   phone: string;
   whatsapp: string;
+  sellerName?: string;
   specFields: SpecField[];
   specValues: Record<string, any>;
   isSubmitting: boolean;
@@ -81,7 +82,7 @@ function formatPhoneDisplay(phone: string): string {
 
 export default function PostAdPreview({
   title, description, price, negotiable, condition, locationBreadcrumb,
-  categoryBreadcrumb, images, phone, whatsapp, specFields, specValues,
+  categoryBreadcrumb, images, phone, whatsapp, sellerName, specFields, specValues,
   isSubmitting, onSubmit, onBack,
 }: PostAdPreviewProps) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -339,7 +340,7 @@ export default function PostAdPreview({
                 U
               </div>
               <div>
-                <p className="font-semibold text-gray-900 ">You</p>
+                <p className="font-semibold text-gray-900 ">{sellerName || 'You'}</p>
                 <p className="text-xs text-gray-500 ">Verified Seller</p>
               </div>
               <div className="ml-auto">

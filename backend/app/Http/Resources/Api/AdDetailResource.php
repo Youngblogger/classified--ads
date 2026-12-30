@@ -66,12 +66,40 @@ class AdDetailResource extends JsonResource
                 'facebook_avatar' => $this->user->facebook_avatar,
                 'avatar_url' => $this->user->avatar_url,
                 'phone' => $this->user->phone,
+                'location' => $this->userLocationName(),
+                'state' => $this->user->state,
+                'city' => $this->user->city,
                 'is_verified' => (bool) $this->user->email_verified_at,
                 'created_at' => $this->user->created_at?->toIso8601String(),
             ]),
             'is_saved' => $this->is_saved ?? false,
             'freshness_score' => max(0, 100 - (now()->diffInHours($this->created_at) / 24)),
         ];
+    }
+
+    private function userLocationName(): ?string
+    {
+        $user = $this->user;
+        if (!$user) {
+            return null;
+        }
+
+        if (!empty($user->state)) {
+            return $user->state;
+        }
+
+        if (!empty($user->location_id)) {
+            $location = \App\Models\Location::find($user->location_id);
+            if ($location) {
+                return $location->name;
+            }
+        }
+
+        if (!empty($user->location)) {
+            return ucwords(str_replace('-', ' ', (string) $user->location));
+        }
+
+        return null;
     }
 
     private function buildSpecifications(): array

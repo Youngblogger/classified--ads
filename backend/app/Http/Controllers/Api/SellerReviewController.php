@@ -350,7 +350,8 @@ class SellerReviewController extends Controller
     {
         $seller = \App\Models\User::select([
             'id', 'name', 'review_display_name', 'avatar', 'google_avatar', 'facebook_avatar',
-            'verified', 'phone', 'location', 'created_at'
+            'verified', 'phone', 'location', 'location_id', 'state', 'city', 'bio', 'gender',
+            'website', 'twitter', 'instagram', 'created_at'
         ])->find($sellerId);
 
         if (!$seller) {
@@ -364,6 +365,18 @@ class SellerReviewController extends Controller
         $memberSince = \Carbon\Carbon::parse($seller->created_at)->format('M Y');
 
         $sellerArray = $seller->toArray();
+
+        // Present the canonical state name rather than the stored slug.
+        if (!empty($seller->state)) {
+            $sellerArray['location'] = $seller->state;
+        } elseif (!empty($seller->location_id)) {
+            $location = \App\Models\Location::find($seller->location_id);
+            if ($location) {
+                $sellerArray['location'] = $location->name;
+            }
+        } elseif (!empty($seller->location)) {
+            $sellerArray['location'] = ucwords(str_replace('-', ' ', (string) $seller->location));
+        }
         
         // Build full avatar URL - use backend URL from config
         $backendUrl = config('app.url', 'http://127.0.0.1:8000');
