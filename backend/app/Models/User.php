@@ -82,6 +82,49 @@ class User extends Authenticatable
         ];
     }
 
+    public function notificationSettings(): array
+    {
+        $defaults = [
+            'email_notifications' => true,
+            'push_notifications' => true,
+            'ad_activity' => true,
+            'new_message' => true,
+            'new_view' => false,
+            'new_favorite' => true,
+            'marketing_emails' => false,
+        ];
+
+        $stored = $this->notification_settings ?? [];
+
+        if (!array_key_exists('marketing_emails', $stored) && array_key_exists('marketing_email', $stored)) {
+            $stored['marketing_emails'] = (bool) $stored['marketing_email'];
+        }
+
+        if (!array_key_exists('ad_activity', $stored)) {
+            $legacy = [];
+            foreach (['ad_approved', 'ad_rejected', 'ad_expiring'] as $legacyKey) {
+                if (array_key_exists($legacyKey, $stored)) {
+                    $legacy[] = (bool) $stored[$legacyKey];
+                }
+            }
+            if ($legacy !== []) {
+                $stored['ad_activity'] = !in_array(false, $legacy, true);
+            }
+        }
+
+        $settings = array_merge($defaults, $stored);
+
+        return [
+            'email_notifications' => (bool) $settings['email_notifications'],
+            'push_notifications' => (bool) $settings['push_notifications'],
+            'ad_activity' => (bool) $settings['ad_activity'],
+            'new_message' => (bool) $settings['new_message'],
+            'new_view' => (bool) $settings['new_view'],
+            'new_favorite' => (bool) $settings['new_favorite'],
+            'marketing_emails' => (bool) $settings['marketing_emails'],
+        ];
+    }
+
     public function notifications()
     {
         return $this->hasMany(\App\Models\Notification::class);

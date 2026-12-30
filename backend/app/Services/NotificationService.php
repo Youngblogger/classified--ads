@@ -11,8 +11,37 @@ class NotificationService
 {
     protected static ?string $socketUrl = null;
 
+    public static function preferenceKeyForType(string $type): ?string
+    {
+        return match ($type) {
+            'ad_approved', 'ad_rejected', 'ad_expiring', 'ad_deleted', 'ad_published', 'ad_pending' => 'ad_activity',
+            'new_message' => 'new_message',
+            'new_view' => 'new_view',
+            'new_favorite' => 'new_favorite',
+            'marketing', 'marketing_email', 'marketing_emails', 'promotion' => 'marketing_emails',
+            default => null,
+        };
+    }
+
+    public static function isTypeEnabled(User $user, string $type): bool
+    {
+        $preferenceKey = self::preferenceKeyForType($type);
+        if ($preferenceKey === null) {
+            return true;
+        }
+
+        $settings = $user->notificationSettings();
+
+        return (bool) ($settings[$preferenceKey] ?? true);
+    }
+
     public static function send($userId, $type, $title, $message, $data = null)
     {
+        $user = User::find($userId);
+        if (!$user || !self::isTypeEnabled($user, (string) $type)) {
+            return null;
+        }
+
         $notification = Notification::create([
             'user_id' => $userId,
             'type' => $type,
@@ -22,7 +51,9 @@ class NotificationService
             'read_at' => null,
         ]);
 
-        self::emitToSocket($userId, $notification);
+        if ($user->notificationSettings()['push_notifications']) {
+            self::emitToSocket($userId, $notification);
+        }
 
         return $notification;
     }

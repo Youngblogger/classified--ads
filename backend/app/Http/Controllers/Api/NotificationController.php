@@ -163,7 +163,7 @@ class NotificationController extends Controller
     public function preferences(Request $request)
     {
         return response()->json([
-            'data' => $request->user()->notification_settings ?? [],
+            'data' => $request->user()->notificationSettings(),
         ]);
     }
 
@@ -172,21 +172,43 @@ class NotificationController extends Controller
         $validated = $request->validate([
             'email_notifications' => 'sometimes|boolean',
             'push_notifications' => 'sometimes|boolean',
-            'sms_notifications' => 'sometimes|boolean',
-            'followed_sellers_email' => 'sometimes|boolean',
-            'messages_email' => 'sometimes|boolean',
-            'offers_email' => 'sometimes|boolean',
+            'ad_activity' => 'sometimes|boolean',
+            'new_message' => 'sometimes|boolean',
+            'new_view' => 'sometimes|boolean',
+            'new_favorite' => 'sometimes|boolean',
+            'marketing_emails' => 'sometimes|boolean',
+            // Backward-compatible aliases for older clients.
             'marketing_email' => 'sometimes|boolean',
+            'ad_approved' => 'sometimes|boolean',
+            'ad_rejected' => 'sometimes|boolean',
+            'ad_expiring' => 'sometimes|boolean',
         ]);
 
+        if (array_key_exists('marketing_email', $validated)) {
+            $validated['marketing_emails'] = (bool) $validated['marketing_email'];
+            unset($validated['marketing_email']);
+        }
+
+        $legacyAdKeys = ['ad_approved', 'ad_rejected', 'ad_expiring'];
+        $legacyAdValues = [];
+        foreach ($legacyAdKeys as $legacyAdKey) {
+            if (array_key_exists($legacyAdKey, $validated)) {
+                $legacyAdValues[] = (bool) $validated[$legacyAdKey];
+            }
+            unset($validated[$legacyAdKey]);
+        }
+        if (!array_key_exists('ad_activity', $validated) && $legacyAdValues !== []) {
+            $validated['ad_activity'] = !in_array(false, $legacyAdValues, true);
+        }
+
         $user = $request->user();
-        $settings = array_merge($user->notification_settings ?? [], $validated);
+        $settings = array_merge($user->notificationSettings(), $validated);
         $user->update(['notification_settings' => $settings]);
 
         return response()->json([
             'success' => true,
             'message' => 'Notification preferences updated',
-            'data' => $settings,
+            'data' => $user->fresh()->notificationSettings(),
         ]);
     }
 }

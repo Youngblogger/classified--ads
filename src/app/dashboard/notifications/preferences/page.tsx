@@ -1,99 +1,161 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Bell, Mail, MessageSquare, Heart, Clock, Loader2, Save } from 'lucide-react';
-import { api } from '@/lib/api';
+import { ArrowLeft, Bell, Mail, MessageSquare, Heart, Clock, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { notificationsPreferencesApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 
 interface NotificationPreferences {
   email_notifications: boolean;
   push_notifications: boolean;
-  ad_approved: boolean;
-  ad_rejected: boolean;
-  ad_expiring: boolean;
+  ad_activity: boolean;
   new_message: boolean;
   new_view: boolean;
   new_favorite: boolean;
   marketing_emails: boolean;
-  frequency: 'instant' | 'daily' | 'weekly';
 }
+
+type BooleanPreferenceKey = keyof NotificationPreferences;
+
+const DEFAULT_PREFERENCES: NotificationPreferences = {
+  email_notifications: true,
+  push_notifications: true,
+  ad_activity: true,
+  new_message: true,
+  new_view: false,
+  new_favorite: true,
+  marketing_emails: false,
+};
 
 const notificationTypes = [
   {
     category: 'Ad Activity',
     items: [
-      { key: 'ad_approved', label: 'Ad Approved', description: 'When your ad is approved and goes live', icon: Bell },
-      { key: 'ad_rejected', label: 'Ad Rejected', description: 'When your ad is rejected', icon: Bell },
-      { key: 'ad_expiring', label: 'Ad Expiring', description: 'When your ad is about to expire', icon: Clock },
+      {
+        key: 'ad_activity' as const,
+        label: 'Ad Activity',
+        description: 'When your ads are approved, rejected, or about to expire',
+        icon: Bell,
+      },
     ],
   },
   {
     category: 'Engagement',
     items: [
-      { key: 'new_message', label: 'New Messages', description: 'When you receive a new message', icon: MessageSquare },
-      { key: 'new_view', label: 'New Views', description: 'When someone views your ad', icon: Bell },
-      { key: 'new_favorite', label: 'New Favorites', description: 'When someone saves your ad to favorites', icon: Heart },
+      { key: 'new_message' as const, label: 'New Messages', description: 'When you receive a new message', icon: MessageSquare },
+      { key: 'new_view' as const, label: 'New Views', description: 'When someone views your ad', icon: Clock },
+      { key: 'new_favorite' as const, label: 'New Favorites', description: 'When someone saves your ad to favorites', icon: Heart },
     ],
   },
 ];
 
-export default function NotificationPreferencesPage() {
-  const [preferences, setPreferences] = useState<NotificationPreferences>({
-    email_notifications: true,
-    push_notifications: true,
-    ad_approved: true,
-    ad_rejected: true,
-    ad_expiring: true,
-    new_message: true,
-    new_view: false,
-    new_favorite: true,
-    marketing_emails: false,
-    frequency: 'instant',
-  });
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+function Toggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onChange}
+      className={`relative inline-flex h-7 w-12 flex-shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
+        checked ? 'bg-primary-600 hover:bg-primary-700' : 'bg-gray-300 hover:bg-gray-400'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute left-1 top-1 inline-block h-5 w-5 rounded-full bg-white shadow-md ring-1 ring-black/5 transition-transform duration-200 ease-in-out ${
+          checked ? 'translate-x-5' : 'translate-x-0'
+        }`}
+      />
+    </button>
+  );
+}
 
-  const fetchPreferences = async () => {
-    const timeoutId = setTimeout(() => {
-      console.log('Preferences fetch timeout - forcing loading to false');
-      setLoading(false);
-    }, 10000);
-    
-    try {
-      const res = await api.get('/notifications/preferences');
-      clearTimeout(timeoutId);
-      if (res.data) {
-        setPreferences(prev => ({ ...prev, ...res.data }));
-      }
-    } catch (error) {
-      clearTimeout(timeoutId);
-      console.error('Failed to fetch preferences:', error);
-    } finally {
-      clearTimeout(timeoutId);
-      setLoading(false);
-    }
-  };
+export default function NotificationPreferencesPage() {
+  const [preferences, setPreferences] = useState<NotificationPreferences>(DEFAULT_PREFERENCES);
+  const [loading, setLoading] = useState(true);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const preferencesRef = useRef<NotificationPreferences>(DEFAULT_PREFERENCES);
+  const isSavingRef = useRef(false);
+  const pendingSaveRef = useRef(false);
+  const savedResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    let active = true;
+
+    const fetchPreferences = async () => {
+      try {
+        const res: any = await notificationsPreferencesApi.get();
+        if (res?.error || (res?.status && res.status >= 400)) {
+          throw new Error(res?.error || 'Failed to load notification preferences');
+        }
+        const payload = res?.data?.data && typeof res.data.data === 'object'
+          ? res.data.data
+          : (res?.data?.data ?? res?.data ?? {});
+        if (active && payload && typeof payload === 'object') {
+          const merged = { ...DEFAULT_PREFERENCES, ...payload };
+          preferencesRef.current = merged;
+          setPreferences(merged);
+        }
+      } catch (error) {
+        console.error('Failed to fetch preferences:', error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
     fetchPreferences();
+
+    return () => {
+      active = false;
+      if (savedResetRef.current) clearTimeout(savedResetRef.current);
+    };
   }, []);
 
-  const handleToggle = (key: keyof NotificationPreferences) => {
-    setPreferences(prev => ({ ...prev, [key]: !prev[key] }));
-  };
+  const persistPreferences = async (snapshot: NotificationPreferences) => {
+    if (isSavingRef.current) {
+      pendingSaveRef.current = true;
+      return;
+    }
 
-  const handleSave = async () => {
-    setSaving(true);
+    isSavingRef.current = true;
+    if (savedResetRef.current) clearTimeout(savedResetRef.current);
+    setSaveStatus('saving');
+
     try {
-      await api.put('/notifications/preferences', preferences);
-      toast.success('Preferences saved successfully');
+      const res: any = await notificationsPreferencesApi.update(snapshot);
+      if (res?.error || (res?.status && res.status >= 400)) {
+        throw new Error(res?.error || 'Failed to save preferences');
+      }
+      setSaveStatus('saved');
+      savedResetRef.current = setTimeout(() => setSaveStatus('idle'), 1800);
     } catch (error) {
       console.error('Failed to save preferences:', error);
+      setSaveStatus('error');
       toast.error('Failed to save preferences');
     } finally {
-      setSaving(false);
+      isSavingRef.current = false;
+      if (pendingSaveRef.current) {
+        pendingSaveRef.current = false;
+        void persistPreferences(preferencesRef.current);
+      }
     }
+  };
+
+  const handleToggle = (key: BooleanPreferenceKey) => {
+    const next = { ...preferencesRef.current, [key]: !preferencesRef.current[key] };
+    preferencesRef.current = next;
+    setPreferences(next);
+    void persistPreferences(next);
   };
 
   if (loading) {
@@ -102,7 +164,7 @@ export default function NotificationPreferencesPage() {
         <div className="h-10 w-64 bg-gray-200 rounded animate-pulse"></div>
         <div className="bg-white rounded-2xl p-6 space-y-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center justify-between p-4 bg-gray-100 rounded-xl animate-pulse">
+            <div key={i} className="flex items-center justify-between gap-4 p-4 bg-gray-100 rounded-xl animate-pulse">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-gray-200 rounded-lg"></div>
                 <div className="space-y-2">
@@ -110,7 +172,7 @@ export default function NotificationPreferencesPage() {
                   <div className="h-3 w-48 bg-gray-200 rounded"></div>
                 </div>
               </div>
-              <div className="w-12 h-6 bg-gray-200 rounded-full"></div>
+              <div className="h-7 w-12 bg-gray-200 rounded-full"></div>
             </div>
           ))}
         </div>
@@ -137,14 +199,45 @@ export default function NotificationPreferencesPage() {
         <Link
           href="/notifications"
           className="p-2 hover:bg-gray-100 rounded-xl transition-colors"
+          aria-label="Back to notifications"
         >
           <ArrowLeft className="w-5 h-5 text-gray-600" />
         </Link>
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-2xl font-bold text-gray-900">Notification Preferences</h2>
           <p className="text-gray-500 text-sm mt-1">
-            Choose how you want to be notified
+            Choose how you want to be notified. Changes save automatically.
           </p>
+        </div>
+        <div
+          className={`flex flex-shrink-0 items-center gap-1.5 text-xs font-medium ${
+            saveStatus === 'error'
+              ? 'text-red-600'
+              : saveStatus === 'saved'
+                ? 'text-emerald-600'
+                : 'text-gray-500'
+          }`}
+          role="status"
+          aria-live="polite"
+        >
+          {saveStatus === 'saving' && (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Saving...</span>
+            </>
+          )}
+          {saveStatus === 'saved' && (
+            <>
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>Saved</span>
+            </>
+          )}
+          {saveStatus === 'error' && (
+            <>
+              <AlertCircle className="h-3.5 w-3.5" />
+              <span>Not saved</span>
+            </>
+          )}
         </div>
       </div>
 
@@ -152,52 +245,38 @@ export default function NotificationPreferencesPage() {
       <div className="bg-white rounded-2xl shadow-card p-6">
         <h3 className="font-semibold text-gray-900 mb-4">Notification Channels</h3>
         <div className="space-y-4">
-          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between gap-4 rounded-xl bg-gray-50 p-4">
+            <div className="flex min-w-0 items-center gap-3">
               <div className="p-2 bg-blue-100 rounded-lg">
                 <Mail className="w-5 h-5 text-blue-600" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="font-medium text-gray-900">Email Notifications</p>
                 <p className="text-sm text-gray-500">Receive notifications via email</p>
               </div>
             </div>
-            <button
-              onClick={() => handleToggle('email_notifications')}
-              className={`relative w-12 h-6 rounded-full transition-colors ${
-                preferences.email_notifications ? 'bg-primary-600' : 'bg-gray-300'
-              }`}
-            >
-              <span
-                className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${
-                  preferences.email_notifications ? 'translate-x-7' : 'translate-x-1'
-                }`}
-              />
-            </button>
+            <Toggle
+              checked={preferences.email_notifications}
+              onChange={() => handleToggle('email_notifications')}
+              label="Email Notifications"
+            />
           </div>
-          
-          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-            <div className="flex items-center gap-3">
+
+          <div className="flex items-center justify-between gap-4 rounded-xl bg-gray-50 p-4">
+            <div className="flex min-w-0 items-center gap-3">
               <div className="p-2 bg-purple-100 rounded-lg">
                 <Bell className="w-5 h-5 text-purple-600" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="font-medium text-gray-900">Push Notifications</p>
                 <p className="text-sm text-gray-500">Receive push notifications on your device</p>
               </div>
             </div>
-            <button
-              onClick={() => handleToggle('push_notifications')}
-              className={`relative w-12 h-6 rounded-full transition-colors ${
-                preferences.push_notifications ? 'bg-primary-600' : 'bg-gray-300'
-              }`}
-            >
-              <span
-                className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${
-                  preferences.push_notifications ? 'translate-x-7' : 'translate-x-1'
-                }`}
-              />
-            </button>
+            <Toggle
+              checked={preferences.push_notifications}
+              onChange={() => handleToggle('push_notifications')}
+              label="Push Notifications"
+            />
           </div>
         </div>
       </div>
@@ -210,29 +289,22 @@ export default function NotificationPreferencesPage() {
             {category.items.map(item => (
               <div
                 key={item.key}
-                className="flex items-center justify-between p-4 bg-gray-50 rounded-xl"
+                className="flex items-center justify-between gap-4 rounded-xl bg-gray-50 p-4"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="p-2 bg-white rounded-lg">
                     <item.icon className="w-4 h-4 text-gray-600" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-medium text-gray-900">{item.label}</p>
                     <p className="text-sm text-gray-500">{item.description}</p>
                   </div>
                 </div>
-                <button
-                  onClick={() => handleToggle(item.key as keyof NotificationPreferences)}
-                  className={`relative w-12 h-6 rounded-full transition-colors ${
-                    preferences[item.key as keyof NotificationPreferences] ? 'bg-primary-600' : 'bg-gray-300'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${
-                      preferences[item.key as keyof NotificationPreferences] ? 'translate-x-7' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
+                <Toggle
+                  checked={preferences[item.key]}
+                  onChange={() => handleToggle(item.key)}
+                  label={item.label}
+                />
               </div>
             ))}
           </div>
@@ -243,70 +315,18 @@ export default function NotificationPreferencesPage() {
       <div className="bg-white rounded-2xl shadow-card p-6">
         <h3 className="font-semibold text-gray-900 mb-4">Marketing</h3>
         <div className="space-y-4">
-          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-            <div>
+          <div className="flex items-center justify-between gap-4 rounded-xl bg-gray-50 p-4">
+            <div className="min-w-0">
               <p className="font-medium text-gray-900">Marketing Emails</p>
               <p className="text-sm text-gray-500">Receive promotional offers and newsletters</p>
             </div>
-            <button
-              onClick={() => handleToggle('marketing_emails')}
-              className={`relative w-12 h-6 rounded-full transition-colors ${
-                preferences.marketing_emails ? 'bg-primary-600' : 'bg-gray-300'
-              }`}
-            >
-              <span
-                className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-transform ${
-                  preferences.marketing_emails ? 'translate-x-7' : 'translate-x-1'
-                }`}
-              />
-            </button>
+            <Toggle
+              checked={preferences.marketing_emails}
+              onChange={() => handleToggle('marketing_emails')}
+              label="Marketing Emails"
+            />
           </div>
         </div>
-      </div>
-
-      {/* Frequency */}
-      <div className="bg-white rounded-2xl shadow-card p-6">
-        <h3 className="font-semibold text-gray-900 mb-4">Email Frequency</h3>
-        <div className="flex gap-3">
-          {[
-            { value: 'instant', label: 'Instant' },
-            { value: 'daily', label: 'Daily Digest' },
-            { value: 'weekly', label: 'Weekly Digest' },
-          ].map(option => (
-            <button
-              key={option.value}
-              onClick={() => setPreferences(prev => ({ ...prev, frequency: option.value as any }))}
-              className={`flex-1 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
-                preferences.frequency === option.value
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Save Button */}
-      <div className="flex justify-end">
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
-        >
-          {saving ? (
-            <>
-              <Loader2 className="w-5 h-5 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            <>
-              <Save className="w-5 h-5" />
-              Save Preferences
-            </>
-          )}
-        </button>
       </div>
     </div>
   );
