@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Star, X, Loader2 } from 'lucide-react';
 import { getAuthToken } from '@/lib/cookies';
 import { useAuthStore } from '@/lib/store';
-import { normalizeReviewerName } from '@/lib/reviewerName';
+import { getReviewDisplayName } from '@/lib/reviewerName';
 import toast from 'react-hot-toast';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
@@ -88,7 +88,8 @@ export default function WriteAdReviewModal({ adId, isOpen, onClose, onSuccess }:
 
       let data: any = {};
 
-      const userName = normalizeReviewerName(user.name) === 'Anonymous User' ? undefined : user.name;
+      const displayName = getReviewDisplayName(user);
+      const userName = displayName === 'Anonymous User' ? undefined : displayName;
 
       try {
         const response = await fetch(`${API_URL}/ads/${adId}/reviews`, {

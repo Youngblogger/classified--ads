@@ -276,7 +276,7 @@ export default function SellerReviewsPage() {
           <div className="bg-white rounded-2xl p-6 mb-6">
             <div className="flex items-center gap-4">
               <div className="w-20 h-20 bg-primary-100 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 relative">
-                {seller && seller.name ? (
+                {seller ? (
                   (() => {
                     // Try all avatar sources in order of priority
                     const avatarSrc = 

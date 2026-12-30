@@ -19,6 +19,7 @@ export interface NormalizedAdUser {
   last_name: string;
   full_name: string;
   username: string;
+  review_display_name: string;
   email: string;
   phone: string;
   avatar: string;
@@ -407,6 +408,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       last_name: String(u.last_name || ''),
       full_name: String(u.full_name || u.name || ''),
       username: String(u.username || ''),
+      review_display_name: String(u.review_display_name || ''),
       email: String(u.email || ''),
       phone: String(u.phone || ''),
       avatar: ensureAbs(String(u.full_avatar_url || u.avatar_url || u.avatar || '')),
@@ -435,6 +437,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       last_name: String(p.last_name || ''),
       full_name: String(p.full_name || ''),
       username: String(p.username || ''),
+      review_display_name: String(p.review_display_name || ''),
       email: String(p.email || ''),
       phone: String(p.phone || ''),
       avatar: ensureAbs(String(p.avatar_url || '')),
@@ -467,6 +470,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       last_name: String(ad.last_name || ''),
       full_name: String(ad.full_name || fallbackName || ''),
       username: String(ad.username || ''),
+      review_display_name: String(ad.review_display_name || ''),
       email: String(ad.email || ''),
       phone: String(ad.sellerPhone || ad.phone || ad.phone_number || ''),
       avatar: ensureAbs(String(ad.avatar_url || ad.avatar || '')),
@@ -667,6 +671,7 @@ export function mapDbAdToUiAd(dbAd: Record<string, unknown>): NormalizedAd | nul
       last_name: String(userObj.last_name || ''),
       full_name: String(userObj.full_name || userObj.name || ''),
       username: String(userObj.username || ''),
+      review_display_name: String(userObj.review_display_name || ''),
       email: String(userObj.email || ''),
       phone: String(userObj.phone || ''),
       avatar: ensureAbs(String(userObj.full_avatar_url || userObj.avatar_url || userObj.avatar || '')),

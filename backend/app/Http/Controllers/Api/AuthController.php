@@ -9,7 +9,9 @@ use App\Services\OtpService;
 use App\Services\AdminEmailNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
@@ -214,6 +216,7 @@ class AuthController extends Controller
                 'first_name' => $user->first_name,
                 'last_name' => $user->last_name,
                 'display_name' => $user->display_name,
+                'review_display_name' => $user->review_display_name,
                 'email' => $user->email,
                 'phone' => $user->phone,
                 'avatar' => $user->avatar,
@@ -276,7 +279,10 @@ class AuthController extends Controller
             $user->name = $request->name;
         }
         if ($request->has('review_display_name')) {
-            $user->review_display_name = $request->review_display_name;
+            $displayName = is_string($request->review_display_name)
+                ? trim($request->review_display_name)
+                : '';
+            $user->review_display_name = $displayName !== '' ? $displayName : null;
         }
         if ($request->has('phone')) {
             $user->phone = $request->phone;
@@ -325,15 +331,19 @@ class AuthController extends Controller
                   ]);
             }
 
+            $user->refresh();
+
             return response()->json([
                 'success' => true,
                 'message' => 'Avatar updated successfully',
                 'user' => [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'review_display_name' => $user->review_display_name,
                     'email' => $user->email,
                     'avatar' => $user->avatar,
                     'avatar_url' => $user->avatar,
+                    'full_avatar_url' => $user->full_avatar_url,
                 ],
             ]);
         } catch (\Exception $e) {
@@ -427,7 +437,7 @@ class AuthController extends Controller
     {
         $googleClientId = config('services.google.client_id');
         $googleClientSecret = config('services.google.client_secret');
-        $appUrl = config('app.frontend_url');
+        $redirectUri = $this->googleRedirectUri();
 
         if (!$googleClientId) {
             return response()->json(['message' => 'Google OAuth not configured'], 500);
@@ -435,27 +445,49 @@ class AuthController extends Controller
 
         // Check for One Tap JWT credential
         $credential = $request->input('credential');
-        
+
         if ($credential) {
-            // Handle Google One Tap credential
+            // Handle Google One Tap credential. Verify it with Google rather than
+            // trusting the unverified JWT payload sent by the browser.
             try {
-                // Decode the JWT payload (without verification for now - we'll verify the audience)
-                $parts = explode('.', $credential);
-                if (count($parts) !== 3) {
+                if (!is_string($credential)) {
                     return response()->json(['message' => 'Invalid credential format'], 400);
                 }
-                
-                $payload = json_decode(base64_decode($parts[1]), true);
-                
-                if (!$payload || !isset($payload['email'])) {
-                    return response()->json(['message' => 'Invalid credential payload'], 400);
+
+                $tokenInfoResponse = Http::timeout(10)
+                    ->get('https://oauth2.googleapis.com/tokeninfo', [
+                        'id_token' => $credential,
+                    ]);
+
+                if ($tokenInfoResponse->failed()) {
+                    Log::warning('Google One Tap token verification failed', [
+                        'status' => $tokenInfoResponse->status(),
+                    ]);
+                    return response()->json(['message' => 'Invalid Google credential'], 401);
                 }
-                
-                // Verify audience matches our client ID
-                if (isset($payload['aud']) && $payload['aud'] !== $googleClientId) {
+
+                $payload = $tokenInfoResponse->json();
+                if (!is_array($payload) || empty($payload['email']) || empty($payload['sub'])) {
+                    return response()->json(['message' => 'Invalid Google credential'], 401);
+                }
+
+                if (($payload['aud'] ?? null) !== $googleClientId) {
                     return response()->json(['message' => 'Invalid credential audience'], 400);
                 }
-                
+
+                $issuer = $payload['iss'] ?? null;
+                if (!in_array($issuer, ['accounts.google.com', 'https://accounts.google.com'], true)) {
+                    return response()->json(['message' => 'Invalid credential issuer'], 401);
+                }
+
+                if (!filter_var($payload['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                    return response()->json(['message' => 'Google account email is not verified'], 401);
+                }
+
+                if (!isset($payload['exp']) || (int) $payload['exp'] < now()->getTimestamp()) {
+                    return response()->json(['message' => 'Google credential has expired'], 401);
+                }
+
                 $email = $payload['email'];
                 $name = $payload['name'] ?? $payload['email'];
                 $firstName = $payload['given_name'] ?? null;
@@ -524,18 +556,18 @@ class AuthController extends Controller
                     'token' => $token,
                 ]);
 
-            } catch (\Exception $e) {
-                return response()->json(['message' => 'Google credential validation failed: ' . $e->getMessage()], 401);
+            } catch (\Throwable $e) {
+                Log::error('Google One Tap credential validation failed', ['exception' => $e->getMessage()]);
+                return response()->json(['message' => 'Google credential validation failed'], 401);
             }
         }
 
         // GET request - return redirect URL (legacy OAuth flow)
         if ($request->isMethod('GET')) {
-            $redirectUri = rtrim($appUrl, '/') . '/auth/google/callback';
-            $state = bin2hex(random_bytes(16));
-            
+            $state = $this->createGoogleOAuthState();
+
             session(['google_oauth_state' => $state]);
-            
+
             $params = http_build_query([
                 'client_id' => $googleClientId,
                 'redirect_uri' => $redirectUri,
@@ -547,52 +579,77 @@ class AuthController extends Controller
 
             $url = 'https://accounts.google.com/o/oauth2/auth?' . $params;
 
-            return response()->json(['url' => $url]);
+            return response()->json(['url' => $url, 'state' => $state]);
         }
 
         // POST request - handle callback with authorization code
         $code = $request->input('code');
         $error = $request->input('error');
-
-        $callbackUrl = rtrim($appUrl, '/') . '/auth/google/callback';
+        $state = $request->input('state');
 
         if ($error) {
-            return response()->json(['message' => $error], 400);
+            return response()->json(['message' => is_string($error) ? $error : 'Google authorization failed'], 400);
         }
 
-        if (!$code) {
+        if (!$this->isValidGoogleOAuthState(is_string($state) ? $state : null)) {
+            return response()->json(['message' => 'Invalid or expired Google sign-in request. Please try again.'], 400);
+        }
+
+        if ($request->hasSession()) {
+            $sessionState = $request->session()->pull('google_oauth_state');
+            if ($sessionState && !hash_equals((string) $sessionState, (string) $state)) {
+                return response()->json(['message' => 'Google sign-in session could not be verified. Please try again.'], 400);
+            }
+        }
+
+        if (!$code || !is_string($code)) {
             return response()->json(['message' => 'Authorization code required'], 400);
         }
 
-        // Exchange code for tokens
-        $client = new \GuzzleHttp\Client();
-        $redirectUri = $callbackUrl;
+        if (!$googleClientSecret) {
+            Log::error('Google OAuth failed: GOOGLE_CLIENT_SECRET is not configured');
+            return response()->json(['message' => 'Google OAuth is not fully configured'], 500);
+        }
 
+        // Exchange code for tokens using the exact same redirect URI as the authorization request.
         try {
-            $response = $client->post('https://oauth2.googleapis.com/token', [
-                'form_params' => [
-                    'client_id' => $googleClientId,
-                    'client_secret' => $googleClientSecret,
-                    'code' => $code,
-                    'grant_type' => 'authorization_code',
-                    'redirect_uri' => $redirectUri,
-                ]
+            $response = Http::asForm()->timeout(15)->post('https://oauth2.googleapis.com/token', [
+                'client_id' => $googleClientId,
+                'client_secret' => $googleClientSecret,
+                'code' => $code,
+                'grant_type' => 'authorization_code',
+                'redirect_uri' => $redirectUri,
             ]);
 
-            $tokenData = json_decode($response->getBody()->getContents(), true);
-            $accessToken = $tokenData['access_token'] ?? null;
+            if ($response->failed()) {
+                Log::warning('Google token exchange failed', [
+                    'status' => $response->status(),
+                    'error' => $response->json('error'),
+                ]);
+                return response()->json(['message' => 'Failed to obtain Google access token'], 401);
+            }
+
+            $tokenData = $response->json();
+            $accessToken = is_array($tokenData) ? ($tokenData['access_token'] ?? null) : null;
             if (!$accessToken) {
                 return response()->json(['message' => 'Failed to obtain Google access token'], 401);
             }
 
             // Get user info from Google
-            $userResponse = $client->get('https://www.googleapis.com/oauth2/v2/userinfo', [
-                'headers' => [
-                    'Authorization' => 'Bearer ' . $accessToken,
-                ]
-            ]);
+            $userResponse = Http::withToken($accessToken)
+                ->timeout(15)
+                ->get('https://www.googleapis.com/oauth2/v2/userinfo');
 
-            $googleUser = json_decode($userResponse->getBody()->getContents(), true);
+            if ($userResponse->failed()) {
+                Log::warning('Google user info request failed', ['status' => $userResponse->status()]);
+                return response()->json(['message' => 'Failed to load Google account profile'], 401);
+            }
+
+            $googleUser = $userResponse->json();
+            if (!is_array($googleUser)) {
+                return response()->json(['message' => 'Failed to load Google account profile'], 401);
+            }
+
             $email = $googleUser['email'] ?? null;
             $firstName = $googleUser['given_name'] ?? null;
             $lastName = $googleUser['family_name'] ?? null;
@@ -661,8 +718,46 @@ class AuthController extends Controller
                 'token' => $token,
             ]);
 
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'Google OAuth failed: ' . $e->getMessage()], 401);
+        } catch (\Throwable $e) {
+            Log::error('Google OAuth failed', ['exception' => $e->getMessage()]);
+            return response()->json(['message' => 'Google OAuth failed'], 401);
         }
+    }
+
+    private function googleRedirectUri(): string
+    {
+        $configured = config('services.google.redirect_uri');
+        if (is_string($configured) && trim($configured) !== '') {
+            return trim($configured);
+        }
+
+        return rtrim((string) config('app.frontend_url'), '/') . '/auth/google/callback';
+    }
+
+    private function createGoogleOAuthState(): string
+    {
+        return Crypt::encryptString(json_encode([
+            'nonce' => bin2hex(random_bytes(16)),
+            'expires_at' => now()->addMinutes(15)->getTimestamp(),
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    private function isValidGoogleOAuthState(?string $state): bool
+    {
+        if (!$state) {
+            return false;
+        }
+
+        try {
+            $payload = json_decode(Crypt::decryptString($state), true, 512, JSON_THROW_ON_ERROR);
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        if (!is_array($payload) || empty($payload['nonce']) || !isset($payload['expires_at'])) {
+            return false;
+        }
+
+        return is_numeric($payload['expires_at']) && (int) $payload['expires_at'] >= now()->getTimestamp();
     }
 }

@@ -246,10 +246,30 @@ class User extends Authenticatable
 
     public function getReviewDisplayNameAttribute(): string
     {
-        $value = $this->attributes['review_display_name']
-            ?? $this->attributes['name']
-            ?? null;
-        return \App\Services\ReviewerNameUtility::normalize($value);
+        $explicit = $this->attributes['review_display_name'] ?? null;
+        if (is_string($explicit) && trim($explicit) !== '') {
+            $normalized = \App\Services\ReviewerNameUtility::normalize($explicit);
+            if ($normalized !== 'Anonymous User') {
+                return $normalized;
+            }
+        }
+
+        $first = trim((string) ($this->attributes['first_name'] ?? ''));
+        $last = trim((string) ($this->attributes['last_name'] ?? ''));
+        $combined = trim($first . ' ' . $last);
+        if ($combined !== '') {
+            $formatted = \App\Services\ReviewerNameUtility::formatDisplayName($combined);
+            if ($formatted !== '') {
+                return $formatted;
+            }
+            return \App\Services\ReviewerNameUtility::normalize($combined);
+        }
+
+        $name = $this->attributes['name'] ?? null;
+        $formatted = \App\Services\ReviewerNameUtility::formatDisplayName($name);
+        return $formatted !== ''
+            ? $formatted
+            : \App\Services\ReviewerNameUtility::normalize($name);
     }
 
     public function getFirstNameAttribute(): ?string
@@ -264,21 +284,6 @@ class User extends Authenticatable
 
     public function getDisplayNameAttribute(): string
     {
-        $first = $this->attributes['first_name'] ?? null;
-        $last = $this->attributes['last_name'] ?? null;
-
-        if ($first && $last) {
-            return trim(\App\Services\ReviewerNameUtility::normalize($first . ' ' . $last));
-        }
-
-        if ($first && !$last) {
-            return \App\Services\ReviewerNameUtility::normalize($first);
-        }
-
-        if (!$first && $last) {
-            return \App\Services\ReviewerNameUtility::normalize($last);
-        }
-
         return $this->review_display_name;
     }
 

@@ -131,7 +131,7 @@ export default function ProfilePage() {
 
   const detailRows: { label: string; value: string; icon?: LucideIcon }[] = [
     { label: 'Full name', value: user?.name || displayName },
-    { label: 'Review display name', value: user?.review_display_name || '' },
+    { label: 'Display name', value: user?.review_display_name || '' },
     { label: 'Email', value: user?.email || '', icon: Mail },
     { label: 'Phone', value: user?.phone || '', icon: Phone },
     { label: 'Location', value: locationText, icon: MapPin },
@@ -199,8 +199,8 @@ export default function ProfilePage() {
       const updated = {
         ...user,
         ...data.user,
-        name: form.name,
-        review_display_name: form.review_display_name,
+        name: data.user?.name ?? form.name,
+        review_display_name: data.user?.review_display_name ?? form.review_display_name,
         email: form.email,
         phone: form.phone,
         bio: form.bio,
@@ -318,7 +318,8 @@ export default function ProfilePage() {
                   fill
                   sizes="80px"
                   className="object-cover"
-                  unoptimized
+                  unoptimized={avatarSrc.startsWith('data:') || avatarSrc.startsWith('blob:')}
+                  referrerPolicy="no-referrer"
                 />
               ) : (
                 <span className="text-2xl font-bold text-primary-700">
@@ -393,7 +394,8 @@ export default function ProfilePage() {
                   fill
                   sizes="80px"
                   className="object-cover"
-                  unoptimized
+                  unoptimized={avatarSrc.startsWith('data:') || avatarSrc.startsWith('blob:')}
+                  referrerPolicy="no-referrer"
                 />
               ) : (
                 <span className="text-2xl font-bold text-primary-700">
@@ -485,7 +487,7 @@ export default function ProfilePage() {
 
                 <div>
                   <label htmlFor="profile-review-name" className={labelClass}>
-                    Review display name
+                    Display name
                   </label>
                   <input
                     id="profile-review-name"

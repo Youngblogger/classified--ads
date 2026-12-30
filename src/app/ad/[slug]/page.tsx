@@ -680,13 +680,16 @@ export default function AdDetailPage() {
               {/* Seller Card */}
               {(() => {
                 const sellerId = ad?.user?.id ?? ad?.user_id ?? (ad as any)?.owner_id ?? null;
-                const sellerName = ad?.user?.name || ad?.sellerName || ad?.seller || (ad as any)?.owner_name || 'Unknown Seller';
+                const sellerName = ad?.user
+                  ? formatSellerName(ad.user)
+                  : ad?.sellerName || ad?.seller || (ad as any)?.owner_name || 'Unknown Seller';
                 if (!sellerId && !sellerName) return null;
                 return (
                   <SellerProfileCard
                     seller={{
                       id: sellerId,
                       name: sellerName,
+                      review_display_name: ad.user?.review_display_name || undefined,
                       avatar: ad.user?.avatar || null,
                       full_avatar_url: ad.user?.full_avatar_url || null,
                       google_avatar: ad.user?.google_avatar || null,

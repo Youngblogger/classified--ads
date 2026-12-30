@@ -20,6 +20,7 @@ class ConversationResource extends JsonResource
             'participant' => $participant ? [
                 'id' => $participant->id,
                 'name' => $participant->name,
+                'review_display_name' => $participant->review_display_name,
                 'avatar' => $participant->full_avatar_url ?? $participant->avatar_url,
                 'is_verified' => (bool) $participant->email_verified_at,
             ] : null,

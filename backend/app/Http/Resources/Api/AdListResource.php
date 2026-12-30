@@ -65,6 +65,7 @@ class AdListResource extends JsonResource
             'user' => $user ? [
                 'id' => $user->id,
                 'name' => $user->name,
+                'review_display_name' => $user->review_display_name,
                 'avatar' => $user->full_avatar_url ?? $user->avatar_url,
                 'is_verified' => (bool) $user->email_verified_at,
             ] : null,

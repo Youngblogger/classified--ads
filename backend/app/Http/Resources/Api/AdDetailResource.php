@@ -59,6 +59,7 @@ class AdDetailResource extends JsonResource
             'user' => $this->whenLoaded('user', fn () => [
                 'id' => $this->user->id,
                 'name' => $this->user->name,
+                'review_display_name' => $this->user->review_display_name,
                 'avatar' => $this->user->full_avatar_url ?? $this->user->avatar_url,
                 'full_avatar_url' => $this->user->full_avatar_url,
                 'google_avatar' => $this->user->google_avatar,

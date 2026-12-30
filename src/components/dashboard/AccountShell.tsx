@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Bell,
@@ -13,9 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import ResponsiveHeader from '@/components/home/ResponsiveHeader';
-import { getFullAvatarUrl } from '@/components/home/headerUtils';
 import { useAuthStore } from '@/lib/store';
-import { formatSellerName, getUserInitials } from '@/lib/name-format';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -57,9 +54,7 @@ function isItemActive(pathname: string, href: string): boolean {
 export default function AccountShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '';
   const router = useRouter();
-  const { user, token, logout } = useAuthStore();
-  const avatarUrl = getFullAvatarUrl(user);
-  const displayName = user ? formatSellerName(user) : 'My Account';
+  const { token, logout } = useAuthStore();
 
   const handleLogout = async () => {
     try {
@@ -91,32 +86,6 @@ export default function AccountShell({ children }: { children: React.ReactNode }
     <div className="min-h-screen bg-gray-50">
       {/* Compact desktop account navigation */}
       <aside className="fixed bottom-0 left-0 top-20 z-40 hidden w-60 flex-col border-r border-gray-200 bg-white lg:flex">
-        <Link
-          href="/dashboard/profile"
-          className="flex items-center gap-3 border-b border-gray-100 px-5 py-5 transition-colors hover:bg-gray-50"
-        >
-          <div className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-100">
-            {avatarUrl ? (
-              <Image
-                src={avatarUrl}
-                alt=""
-                fill
-                sizes="40px"
-                className="object-cover"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <span className="text-sm font-semibold text-primary-700">
-                {getUserInitials(user) || 'U'}
-              </span>
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-gray-900">{displayName}</p>
-            <p className="truncate text-xs text-gray-500">{user?.email || 'View profile'}</p>
-          </div>
-        </Link>
-
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Account">
           {primaryNavigation.map((item) => {
             const active = isItemActive(pathname, item.href);

@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { Star, User, CheckCircle, ThumbsUp } from 'lucide-react';
 import axios from 'axios';
 import { useAuthStore } from '@/lib/store';
-import { getReviewDisplayName, normalizeReviewerName } from '@/lib/reviewerName';
+import { getReviewDisplayName } from '@/lib/reviewerName';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
@@ -68,7 +68,8 @@ export default function ReviewCard({ review, onReport }: ReviewCardProps) {
     setTimeout(() => setAnimating(false), 300);
 
     try {
-      const likeName = normalizeReviewerName(user.name) === 'Anonymous User' ? undefined : user.name;
+      const displayName = getReviewDisplayName(user);
+      const likeName = displayName === 'Anonymous User' ? undefined : displayName;
       await axios.post(`${API_URL}/reviews/${review.id}/like`, {
         user_id: user.id,
         user_name: likeName,

@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { X, Mail, Lock, Eye, EyeOff, CheckCircle, Loader2, Search, Plus, Shield } from 'lucide-react';
 import { useUIStore, useAuthStore } from '@/lib/store';
 import { authApi } from '@/lib/api';
-import { API_URL } from '@/lib/config';
+import { startGoogleOAuth } from '@/lib/google-oauth';
 import toast from 'react-hot-toast';
 
 export default function RegisterModal() {
@@ -126,10 +126,7 @@ export default function RegisterModal() {
     setError('');
 
     try {
-      const response = await fetch(`${API_URL}/auth/google`, { credentials: 'include' });
-      const data = await response.json();
-      if (!response.ok || !data.url) throw new Error(data.message || 'Unable to start Google sign up.');
-      window.location.href = data.url;
+      await startGoogleOAuth('Unable to start Google sign up.');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Google sign up failed. Please try again.');
       setGoogleLoading(false);

@@ -734,7 +734,7 @@ export default function MessagesPage() {
   };
 
   const filteredConversations = conversations.filter(conv =>
-    conv.participant?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    formatSellerName(conv.participant).toLowerCase().includes(searchQuery.toLowerCase()) ||
     conv.ad?.title?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 

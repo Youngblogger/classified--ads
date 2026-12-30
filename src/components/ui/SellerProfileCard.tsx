@@ -15,6 +15,7 @@ interface SellerProfileCardProps {
   seller: {
     id: number | string;
     name: string;
+    review_display_name?: string | null;
     avatar?: string | null;
     full_avatar_url?: string | null;
     google_avatar?: string | null;

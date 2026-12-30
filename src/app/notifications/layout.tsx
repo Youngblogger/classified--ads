@@ -8,11 +8,11 @@ import { saveRedirectPath } from '@/lib/require-auth';
 import AccountShell from '@/components/dashboard/AccountShell';
 
 export default function NotificationsLayout({ children }: { children: React.ReactNode }) {
-  const { user: authUser, token, hasHydrated } = useAuthStore();
+  const { user: authUser, hasHydrated } = useAuthStore();
   const { authState } = useAuthContext();
 
   // Loading gate — mirrors the dashboard layout's auth handling.
-  const authLoading = !hasHydrated || (authState === 'loading' && !authUser);
+  const authLoading = !hasHydrated || authState === 'loading';
 
   useEffect(() => {
     if (!hasHydrated) return;
@@ -36,7 +36,7 @@ export default function NotificationsLayout({ children }: { children: React.Reac
     );
   }
 
-  const isAuthenticated = authState === 'authenticated' || (!!authUser && !!token);
+  const isAuthenticated = authState === 'authenticated' || !!authUser;
 
   if (!isAuthenticated) {
     return (

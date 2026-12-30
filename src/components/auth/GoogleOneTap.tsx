@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useAuthStore } from '@/lib/store';
 import { http } from '@/lib/http-client';
 
-const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '190991791068-p65o95kslmp106ohlbdafsdthg702tn3.apps.googleusercontent.com';
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
 
 declare global {
   interface Window {
@@ -74,6 +74,11 @@ export default function GoogleOneTap() {
     let cancelled = false;
 
     const init = async () => {
+      if (!GOOGLE_CLIENT_ID) {
+        console.error('Google One Tap is disabled: NEXT_PUBLIC_GOOGLE_CLIENT_ID is not configured.');
+        return;
+      }
+
       const loaded = await loadGsiScript();
       if (cancelled || initializedRef.current) return;
       initializedRef.current = true;

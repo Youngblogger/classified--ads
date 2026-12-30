@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
-  Menu, ThumbsUp, ThumbsDown, AlertTriangle, CheckCircle, Clock,
+  ThumbsUp, ThumbsDown, AlertTriangle, CheckCircle, Clock,
   MessageSquare, Package, Shield, Ban, FileText,
   Star, Megaphone, Heart, Bell,
 } from 'lucide-react';
@@ -36,11 +36,9 @@ const MAX_RECENT_SEARCHES = 5;
 
 export default function Header({
   variant = 'homepage',
-  onMenuToggle,
   hideSearch = false,
 }: {
   variant?: 'homepage' | 'default' | 'home' | 'dashboard';
-  onMenuToggle?: () => void;
   hideSearch?: boolean;
 }) {
   const resolvedVariant = variant === 'home' || variant === 'homepage' ? 'homepage' : 'default';
@@ -475,15 +473,6 @@ export default function Header({
 
             {/* Actions */}
             <div className="flex items-center gap-2 shrink-0 order-3 md:order-2 lg:order-3">
-              {resolvedVariant === 'default' && (
-                <button
-                  onClick={() => onMenuToggle?.()}
-                  className="lg:hidden p-2 rounded-xl text-white"
-                  aria-label="Open menu"
-                >
-                  <Menu className="w-6 h-6" />
-                </button>
-              )}
               <HeaderActions
                 isAuthenticatedUser={isAuthenticatedUser}
                 user={user}

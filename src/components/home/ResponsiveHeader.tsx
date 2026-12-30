@@ -23,7 +23,7 @@ export default function ResponsiveHeader({
         <MobileHeader onMenuToggle={onMenuToggle} hideSearch={shouldHideSearch} />
       </div>
       <div className="hidden md:block">
-        <Header variant={variant} onMenuToggle={onMenuToggle} hideSearch={shouldHideSearch} />
+        <Header variant={variant} hideSearch={shouldHideSearch} />
       </div>
     </div>
   );

@@ -22,6 +22,7 @@ class MessageResource extends JsonResource
             'sender' => $this->whenLoaded('sender', fn() => [
                 'id' => $this->sender->id,
                 'name' => $this->sender->name,
+                'review_display_name' => $this->sender->review_display_name,
                 'avatar' => $this->sender->full_avatar_url ?? $this->sender->avatar_url,
             ]),
         ];

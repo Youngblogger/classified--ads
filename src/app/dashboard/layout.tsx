@@ -9,11 +9,11 @@ import AccountShell from '@/components/dashboard/AccountShell';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Get auth functions from store
-  const { user: authUser, token, hasHydrated } = useAuthStore();
+  const { user: authUser, hasHydrated } = useAuthStore();
   const { authState } = useAuthContext();
 
   // Loading gate — show spinner while auth is being determined
-  const authLoading = !hasHydrated || (authState === 'loading' && !authUser);
+  const authLoading = !hasHydrated || authState === 'loading';
 
   // Show login modal if guest (only after both zustand hydration and authState resolved)
   useEffect(() => {
@@ -39,7 +39,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  const isAuthenticated = authState === 'authenticated' || (!!authUser && !!token);
+  const isAuthenticated = authState === 'authenticated' || !!authUser;
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">

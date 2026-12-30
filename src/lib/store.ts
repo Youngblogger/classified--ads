@@ -95,7 +95,9 @@ export const useAuthStore = create<AuthStore>()(
         if (persistedState.user) {
           let user = { ...persistedState.user };
           let changed = false;
-          const formattedName = formatDisplayName(user);
+          // Normalize the stored full name without overwriting it with the
+          // user's chosen display name.
+          const formattedName = formatDisplayName({ ...user, review_display_name: null });
           if (formattedName && formattedName !== user.name && formattedName !== 'Anonymous User') {
             user.name = formattedName;
             changed = true;

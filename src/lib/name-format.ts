@@ -106,20 +106,29 @@ export function formatNameFromParts(
 /**
  * Format a display name from a user object.
  * Priority:
- *   1. first_name + last_name (if both or either present)
- *   2. name field (split on first space into first/last, then capitalize)
- *   3. Fallback to existing name as-is (cleaned and capitalized)
+ *   1. review_display_name (the user's chosen display name)
+ *   2. first_name + last_name (if both or either present)
+ *   3. name field (split on first space into first/last, then capitalize)
+ *   4. full_name
  *
  * Returns 'Anonymous User' if no valid name can be determined.
  */
 export function formatDisplayName(user: any): string {
-  // Priority 1: first_name / last_name fields
+  // Priority 1: user-chosen display name (already normalized by the backend)
+  if (user?.review_display_name) {
+    const cleaned = cleanName(user.review_display_name);
+    if (cleaned && !isPlaceholderName(cleaned) && !isUuidLike(cleaned)) {
+      return cleaned;
+    }
+  }
+
+  // Priority 2: first_name / last_name fields
   if (user?.first_name || user?.last_name) {
     const formatted = formatNameFromParts(user.first_name, user.last_name);
     if (formatted) return formatted;
   }
 
-  // Priority 2: name field (may contain "First Last" or be concatenated)
+  // Priority 3: name field (may contain "First Last" or be concatenated)
   if (user?.name) {
     const cleaned = cleanName(user.name);
     if (cleaned && !isPlaceholderName(cleaned) && !isUuidLike(cleaned)) {
@@ -140,7 +149,7 @@ export function formatDisplayName(user: any): string {
     }
   }
 
-  // Priority 3: full_name
+  // Priority 4: full_name
   if (user?.full_name) {
     const cleaned = cleanName(user.full_name);
     if (cleaned && !isPlaceholderName(cleaned) && !isUuidLike(cleaned)) {
@@ -156,14 +165,6 @@ export function formatDisplayName(user: any): string {
           return capitalized;
         }
       }
-    }
-  }
-
-  // Priority 4: review_display_name (already normalized)
-  if (user?.review_display_name) {
-    const cleaned = cleanName(user.review_display_name);
-    if (cleaned && !isPlaceholderName(cleaned) && !isUuidLike(cleaned)) {
-      return cleaned;
     }
   }
 
@@ -183,6 +184,18 @@ export function formatSellerName(user: any): string {
  * Falls back to '??' if no name available.
  */
 export function getUserInitials(user: any): string {
+  // Prefer the user's chosen display name when available.
+  const display = cleanName(user?.review_display_name ?? '');
+  if (display && !isPlaceholderName(display) && !isUuidLike(display)) {
+    const words = display.split(' ').filter(Boolean);
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+    if (words.length === 1) {
+      return words[0].slice(0, 2).toUpperCase();
+    }
+  }
+
   const first = cleanName(user?.first_name ?? '');
   const last = cleanName(user?.last_name ?? '');
   const name = cleanName(user?.name ?? '');
@@ -266,6 +279,11 @@ export function getReviewDisplayName(user: {
   first_name?: string | null;
   last_name?: string | null;
 }): string {
+  if (user?.review_display_name) {
+    const normalized = normalizeReviewerName(user.review_display_name);
+    if (normalized !== 'Anonymous User') return normalized;
+  }
+
   if (user?.first_name || user?.last_name) {
     const first = user.first_name?.trim();
     const last = user.last_name?.trim();
@@ -277,7 +295,7 @@ export function getReviewDisplayName(user: {
   }
 
   return normalizeReviewerName(
-    user?.review_display_name || user?.full_name || user?.username || user?.name || null,
+    user?.full_name || user?.username || user?.name || null,
   );
 }
 

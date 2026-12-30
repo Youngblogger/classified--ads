@@ -29,7 +29,8 @@ export async function GET(
       seller: {
         id: seller.id,
         full_name: seller.name,
-        name: seller.name,
+        name: seller.review_display_name || seller.name,
+        review_display_name: seller.review_display_name || '',
         username: seller.review_display_name || seller.name,
         avatar_url: seller.avatar_url || seller.google_avatar || seller.facebook_avatar || null,
         phone: seller.phone,
@@ -51,6 +52,7 @@ export async function GET(
         buyer: r.reviewer ? {
           id: r.reviewer.id,
           full_name: r.reviewer.name,
+          review_display_name: r.reviewer.review_display_name || '',
           username: r.reviewer.review_display_name || r.reviewer.name,
           avatar_url: r.reviewer.full_avatar_url || r.reviewer.avatar_url || null,
         } : null,
