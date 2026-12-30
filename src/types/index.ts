@@ -17,6 +17,13 @@ export interface User {
   facebook_avatar?: string;
   location?: string;
   location_id?: number;
+  state?: string;
+  city?: string;
+  bio?: string;
+  gender?: string;
+  website?: string;
+  twitter?: string;
+  instagram?: string;
   created_at: string;
   verified: boolean;
   is_verified?: boolean;

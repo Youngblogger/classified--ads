@@ -244,8 +244,9 @@ export default function NotificationsPage() {
           <button
             type="button"
             onClick={() => setConfirmDeleteAll(true)}
-            disabled={!loading && notifications.length === 0 && unreadCount === 0}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={loading || notifications.length === 0}
+            aria-disabled={loading || notifications.length === 0}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-red-600 transition-all duration-200 hover:bg-red-50 disabled:cursor-not-allowed disabled:border-gray-100 disabled:bg-gray-50 disabled:text-red-300 disabled:opacity-30 disabled:hover:bg-gray-50"
           >
             <Trash2 className="h-4 w-4" />
             <span className="hidden sm:inline">Delete all</span>

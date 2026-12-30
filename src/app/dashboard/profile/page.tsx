@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -11,7 +11,6 @@ import {
   ExternalLink,
   Loader2,
   Mail,
-  MapPin,
   Pencil,
   Phone,
   Save,
@@ -22,10 +21,8 @@ import {
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/lib/store';
-import { nigeriaLocations } from '@/lib/nigeriaLocations';
 import { formatSellerName, getUserInitials } from '@/lib/name-format';
 import { getFullAvatarUrl } from '@/components/home/headerUtils';
-import { useAutoSave } from '@/components/profile/AutoSaveForm';
 import { adKeys } from '@/lib/query-keys';
 import { invalidateSwrCache } from '@/lib/cache-sync';
 
@@ -36,14 +33,7 @@ type ProfileForm = {
   review_display_name: string;
   email: string;
   phone: string;
-  bio: string;
   gender: string;
-  location: string;
-  state: string;
-  city: string;
-  website: string;
-  twitter: string;
-  instagram: string;
 };
 
 const EMPTY_FORM: ProfileForm = {
@@ -51,33 +41,28 @@ const EMPTY_FORM: ProfileForm = {
   review_display_name: '',
   email: '',
   phone: '',
-  bio: '',
   gender: '',
-  location: '',
-  state: '',
-  city: '',
-  website: '',
-  twitter: '',
-  instagram: '',
 };
 
 function buildFormFromUser(user: any): ProfileForm {
   if (!user) return { ...EMPTY_FORM };
-  const loc = nigeriaLocations.find((l) => l.slug === user.location);
   return {
     name: user.name || '',
     review_display_name: user.review_display_name || '',
     email: user.email || '',
     phone: user.phone || '',
-    bio: user.bio || '',
     gender: user.gender || '',
-    location: user.location || '',
-    state: user.state || loc?.name || '',
-    city: user.city || '',
-    website: user.website || '',
-    twitter: user.twitter || '',
-    instagram: user.instagram || '',
   };
+}
+
+function visibleFormKey(form: ProfileForm): string {
+  return JSON.stringify({
+    name: form.name.trim(),
+    review_display_name: form.review_display_name.trim(),
+    email: form.email.trim(),
+    phone: form.phone.trim(),
+    gender: form.gender,
+  });
 }
 
 function formatMemberSince(dateString?: string): string {
@@ -100,25 +85,18 @@ const secondaryActionClass =
 export default function ProfilePage() {
   const { user, setUser, token } = useAuthStore();
   const queryClient = useQueryClient();
-  const profile = (user ?? {}) as NonNullable<typeof user> & {
-    state?: string;
-    city?: string;
-    gender?: string;
-    bio?: string;
-    website?: string;
-    twitter?: string;
-    instagram?: string;
-  };
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<ProfileForm>(() => buildFormFromUser(user));
   const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const formRef = useRef(form);
+  const savedKeyRef = useRef('');
+  const inFlightRef = useRef<Promise<boolean> | null>(null);
 
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [compressingPhoto, setCompressingPhoto] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-
-  const { restoreDraft, clearDraft } = useAutoSave('settings_info', form, editing);
 
   useEffect(() => {
     if (!editing) {
@@ -126,14 +104,15 @@ export default function ProfilePage() {
     }
   }, [user, editing]);
 
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
+
   const avatarUrl = getFullAvatarUrl(user);
   const avatarSrc = photoPreview || avatarUrl;
   const displayName = user ? formatSellerName(user) : 'My Profile';
-  const locationFromSlug = nigeriaLocations.find((l) => l.slug === user?.location)?.name;
-  const stateName = profile.state || locationFromSlug || '';
-  const locationText = [stateName, profile.city].filter(Boolean).join(', ');
-  const genderLabel = profile.gender
-    ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1)
+  const genderLabel = user?.gender
+    ? user.gender.charAt(0).toUpperCase() + user.gender.slice(1)
     : '';
   const memberSince = formatMemberSince(user?.created_at);
   const isEmailVerified = Boolean(user?.email_verified_at || user?.verified);
@@ -144,105 +123,119 @@ export default function ProfilePage() {
     { label: 'Display name', value: user?.review_display_name || '' },
     { label: 'Email', value: user?.email || '', icon: Mail },
     { label: 'Phone', value: user?.phone || '', icon: Phone },
-    { label: 'Location', value: locationText, icon: MapPin },
     { label: 'Gender', value: genderLabel },
-    { label: 'Bio', value: profile.bio || '' },
-    { label: 'Website', value: profile.website || '' },
-    { label: 'Twitter', value: profile.twitter || '' },
-    { label: 'Instagram', value: profile.instagram || '' },
     { label: 'Member since', value: memberSince, icon: CalendarDays },
   ];
 
+  const persistProfile = async (values: ProfileForm): Promise<boolean> => {
+    const requestKey = visibleFormKey(values);
+    if (requestKey === savedKeyRef.current) return true;
+
+    if (inFlightRef.current) {
+      await inFlightRef.current;
+      const latest = formRef.current;
+      const latestKey = visibleFormKey(latest);
+      if (latestKey === savedKeyRef.current) return true;
+      values = latest;
+    }
+
+    const key = visibleFormKey(values);
+    if (key === savedKeyRef.current) return true;
+
+    setSaving(true);
+    setSaveStatus('saving');
+
+    const run = (async (): Promise<boolean> => {
+      try {
+        const fd = new FormData();
+        fd.append('name', values.name);
+        fd.append('review_display_name', values.review_display_name);
+        fd.append('email', values.email);
+        fd.append('phone', values.phone);
+        fd.append('gender', values.gender);
+
+        const res = await fetch(`${API_URL.replace('/api', '')}/api/auth/profile`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'X-HTTP-Method-Override': 'PUT',
+          },
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || 'Failed to update profile');
+
+        const currentUser = useAuthStore.getState().user;
+        const updated = {
+          ...(currentUser ?? user),
+          ...(data.user ?? {}),
+          name: data.user?.name ?? values.name,
+          review_display_name: data.user?.review_display_name ?? values.review_display_name,
+          email: data.user?.email ?? values.email,
+          phone: data.user?.phone ?? values.phone,
+          gender: data.user?.gender ?? values.gender,
+        };
+        setUser(updated as any);
+        localStorage.setItem('user', JSON.stringify(updated));
+        if (updated.phone) {
+          localStorage.setItem('user_phone', updated.phone);
+        } else {
+          localStorage.removeItem('user_phone');
+        }
+        // Seller name/phone/location are stored on ad payloads; refresh cached
+        // listings and ad details so existing ads show the new values.
+        queryClient.invalidateQueries({ queryKey: adKeys.all });
+        invalidateSwrCache(/^ads/);
+        invalidateSwrCache(/^seller/);
+        savedKeyRef.current = key;
+        setSaveStatus('saved');
+        return true;
+      } catch (err: any) {
+        setSaveStatus('error');
+        toast.error(err?.message || 'Failed to update profile');
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    })();
+
+    inFlightRef.current = run;
+    const ok = await run;
+    if (inFlightRef.current === run) inFlightRef.current = null;
+    return ok;
+  };
+
+  useEffect(() => {
+    if (!editing) return;
+    if (visibleFormKey(form) === savedKeyRef.current) return;
+    const timer = setTimeout(() => {
+      void persistProfile(formRef.current);
+    }, 800);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, editing]);
+
   const startEditing = () => {
     const base = buildFormFromUser(user);
-    const restored = restoreDraft();
-    if (restored && typeof restored === 'object') {
-      setForm({ ...base, ...restored });
-    } else {
-      setForm(base);
-    }
+    savedKeyRef.current = visibleFormKey(base);
+    setForm(base);
+    setSaveStatus('idle');
     setPhotoFile(null);
     setPhotoPreview(null);
     setEditing(true);
   };
 
-  const cancelEditing = () => {
+  const finishEditing = async () => {
+    const ok = await persistProfile(formRef.current);
+    if (!ok) return;
     setEditing(false);
-    setForm(buildFormFromUser(user));
     setPhotoFile(null);
     setPhotoPreview(null);
-    clearDraft();
+    setSaveStatus('idle');
   };
 
   const updateField = (field: keyof ProfileForm, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const fd = new FormData();
-      fd.append('name', form.name);
-      fd.append('review_display_name', form.review_display_name);
-      fd.append('email', form.email);
-      fd.append('phone', form.phone);
-      fd.append('bio', form.bio);
-      fd.append('gender', form.gender);
-      fd.append('location', form.location);
-      fd.append('state', form.state);
-      fd.append('city', form.city);
-      fd.append('website', form.website);
-      fd.append('twitter', form.twitter);
-      fd.append('instagram', form.instagram);
-
-      const res = await fetch(`${API_URL.replace('/api', '')}/api/auth/profile`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'X-HTTP-Method-Override': 'PUT',
-        },
-        body: fd,
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to update profile');
-
-      const updated = {
-        ...user,
-        ...data.user,
-        name: data.user?.name ?? form.name,
-        review_display_name: data.user?.review_display_name ?? form.review_display_name,
-        email: data.user?.email ?? form.email,
-        phone: data.user?.phone ?? form.phone,
-        bio: data.user?.bio ?? form.bio,
-        gender: data.user?.gender ?? form.gender,
-        location: data.user?.location ?? form.location,
-        state: data.user?.state ?? form.state,
-        city: data.user?.city ?? form.city,
-        website: data.user?.website ?? form.website,
-        twitter: data.user?.twitter ?? form.twitter,
-        instagram: data.user?.instagram ?? form.instagram,
-      };
-      setUser(updated);
-      localStorage.setItem('user', JSON.stringify(updated));
-      if (updated.phone) {
-        localStorage.setItem('user_phone', updated.phone);
-      } else {
-        localStorage.removeItem('user_phone');
-      }
-      // Seller name/phone/location are stored on the ad payloads; refresh
-      // cached listings and ad details so existing ads show the new values.
-      queryClient.invalidateQueries({ queryKey: adKeys.all });
-      invalidateSwrCache(/^ads/);
-      invalidateSwrCache(/^seller/);
-      clearDraft();
-      setEditing(false);
-      toast.success('Profile updated');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to update profile');
-    } finally {
-      setSaving(false);
-    }
   };
 
   const handlePhotoFile = async (file: File) => {
@@ -314,25 +307,62 @@ export default function ProfilePage() {
           <p className="mt-1 text-sm text-gray-500">
             Your public seller information and account details.
           </p>
+          {editing && (
+            <p
+              className={`mt-1 text-xs font-medium ${
+                saveStatus === 'error'
+                  ? 'text-red-600'
+                  : saveStatus === 'saved'
+                    ? 'text-emerald-600'
+                    : 'text-gray-400'
+              }`}
+              role="status"
+              aria-live="polite"
+            >
+              {saveStatus === 'saving'
+                ? 'Saving changes...'
+                : saveStatus === 'saved'
+                  ? 'Changes saved'
+                  : saveStatus === 'error'
+                    ? 'Could not save changes'
+                    : 'Changes save automatically'}
+            </p>
+          )}
         </div>
-        {!editing && user?.id && (
-          <Link
-            href={`/seller/${user.id}`}
-            className={`${secondaryActionClass} sm:hidden`}
-          >
-            Public profile
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
-        )}
-        {!editing && (
+        {editing ? (
           <button
             type="button"
-            onClick={startEditing}
-            className={`${primaryActionClass} hidden sm:inline-flex sm:w-auto`}
+            onClick={() => void finishEditing()}
+            disabled={saving}
+            className={`${primaryActionClass} sm:w-auto disabled:cursor-not-allowed disabled:opacity-60`}
           >
-            <Pencil className="h-4 w-4" />
-            Edit Profile
+            {saving ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4" />
+            )}
+            {saving ? 'Saving...' : 'Done'}
           </button>
+        ) : (
+          <>
+            {user?.id && (
+              <Link
+                href={`/seller/${user.id}`}
+                className={`${secondaryActionClass} sm:hidden`}
+              >
+                Public profile
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={startEditing}
+              className={`${primaryActionClass} hidden sm:inline-flex sm:w-auto`}
+            >
+              <Pencil className="h-4 w-4" />
+              Edit Profile
+            </button>
+          </>
         )}
       </div>
 
@@ -341,8 +371,8 @@ export default function ProfilePage() {
           {/* Profile summary */}
           <div className="border-b border-gray-100 p-5 sm:p-6">
             <div className="flex items-center gap-4">
-              <div className="flex-shrink-0 rounded-full bg-gradient-to-br from-primary-500 via-primary-400 to-primary-700 p-[3px] shadow-md shadow-primary-600/20">
-                <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-primary-100">
+              <div className="flex-shrink-0 rounded-full border border-primary-200 bg-white p-1 shadow-sm">
+                <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-primary-100 bg-primary-50">
                   {avatarSrc ? (
                     <Image
                       src={avatarSrc}
@@ -421,15 +451,18 @@ export default function ProfilePage() {
         </div>
       ) : (
         <form
-          onSubmit={handleSubmit}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void persistProfile(formRef.current);
+          }}
           className="overflow-hidden rounded-xl border border-gray-200 bg-white"
           aria-label="Edit profile"
           noValidate
         >
           {/* Photo */}
           <div className="flex flex-col gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center sm:p-6">
-            <div className="flex-shrink-0 rounded-full bg-gradient-to-br from-primary-500 via-primary-400 to-primary-700 p-[3px] shadow-md shadow-primary-600/20">
-              <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-primary-100">
+            <div className="flex-shrink-0 rounded-full border border-primary-200 bg-white p-1 shadow-sm">
+              <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-primary-100 bg-primary-50">
                 {avatarSrc ? (
                   <Image
                     src={avatarSrc}
@@ -499,7 +532,7 @@ export default function ProfilePage() {
                       className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-50"
                     >
                       <X className="h-4 w-4" />
-                      Cancel
+                      Remove
                     </button>
                   </>
                 )}
@@ -508,213 +541,98 @@ export default function ProfilePage() {
           </div>
 
           {/* Profile fields */}
-          <div className="space-y-6 p-5 sm:p-6">
-            <div>
-              <h2 className="mb-4 text-sm font-semibold text-gray-900">Personal information</h2>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="profile-name" className={labelClass}>
-                    Full name
-                  </label>
-                  <div className="relative">
-                    <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                    <input
-                      id="profile-name"
-                      name="name"
-                      value={form.name}
-                      onChange={(e) => updateField('name', e.target.value)}
-                      className={`${inputClass} pl-9`}
-                      autoComplete="name"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="profile-review-name" className={labelClass}>
-                    Display name
-                  </label>
+          <div className="p-5 sm:p-6">
+            <h2 className="mb-4 text-sm font-semibold text-gray-900">Personal information</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="profile-name" className={labelClass}>
+                  Full name
+                </label>
+                <div className="relative">
+                  <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                   <input
-                    id="profile-review-name"
-                    name="review_display_name"
-                    value={form.review_display_name}
-                    onChange={(e) => updateField('review_display_name', e.target.value)}
-                    maxLength={30}
-                    placeholder="Optional"
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="profile-email" className={labelClass}>
-                    Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                    <input
-                      id="profile-email"
-                      name="email"
-                      type="email"
-                      value={form.email}
-                      onChange={(e) => updateField('email', e.target.value)}
-                      className={`${inputClass} pl-9`}
-                      autoComplete="email"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="profile-phone" className={labelClass}>
-                    Phone
-                  </label>
-                  <div className="relative">
-                    <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                    <input
-                      id="profile-phone"
-                      name="phone"
-                      value={form.phone}
-                      onChange={(e) => updateField('phone', e.target.value)}
-                      className={`${inputClass} pl-9`}
-                      autoComplete="tel"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="profile-gender" className={labelClass}>
-                    Gender
-                  </label>
-                  <select
-                    id="profile-gender"
-                    value={form.gender}
-                    onChange={(e) => updateField('gender', e.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="">Select</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="profile-state" className={labelClass}>
-                    State
-                  </label>
-                  <select
-                    id="profile-state"
-                    value={nigeriaLocations.find((l) => l.name === form.state)?.slug || form.location || ''}
-                    onChange={(e) => {
-                      const loc = nigeriaLocations.find((l) => l.slug === e.target.value);
-                      setForm((prev) => ({
-                        ...prev,
-                        state: loc?.name || '',
-                        location: e.target.value,
-                      }));
-                    }}
-                    className={inputClass}
-                  >
-                    <option value="">Select State</option>
-                    {nigeriaLocations.map((l) => (
-                      <option key={l.id} value={l.slug}>
-                        {l.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="profile-city" className={labelClass}>
-                    City
-                  </label>
-                  <input
-                    id="profile-city"
-                    value={form.city}
-                    onChange={(e) => updateField('city', e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label htmlFor="profile-bio" className={labelClass}>
-                    Bio
-                  </label>
-                  <textarea
-                    id="profile-bio"
-                    value={form.bio}
-                    onChange={(e) => updateField('bio', e.target.value)}
-                    rows={3}
-                    placeholder="Tell buyers about yourself..."
-                    className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                    id="profile-name"
+                    name="name"
+                    value={form.name}
+                    onChange={(e) => updateField('name', e.target.value)}
+                    onBlur={() => void persistProfile(formRef.current)}
+                    className={`${inputClass} pl-9`}
+                    autoComplete="name"
                   />
                 </div>
               </div>
-            </div>
 
-            <div>
-              <h2 className="mb-4 text-sm font-semibold text-gray-900">Social links</h2>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <label htmlFor="profile-website" className={labelClass}>
-                    Website
-                  </label>
+              <div>
+                <label htmlFor="profile-review-name" className={labelClass}>
+                  Display name
+                </label>
+                <input
+                  id="profile-review-name"
+                  name="review_display_name"
+                  value={form.review_display_name}
+                  onChange={(e) => updateField('review_display_name', e.target.value)}
+                  onBlur={() => void persistProfile(formRef.current)}
+                  maxLength={30}
+                  placeholder="Optional"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="profile-email" className={labelClass}>
+                  Email
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                   <input
-                    id="profile-website"
-                    value={form.website}
-                    onChange={(e) => updateField('website', e.target.value)}
-                    placeholder="https://"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="profile-twitter" className={labelClass}>
-                    Twitter
-                  </label>
-                  <input
-                    id="profile-twitter"
-                    value={form.twitter}
-                    onChange={(e) => updateField('twitter', e.target.value)}
-                    placeholder="@username"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="profile-instagram" className={labelClass}>
-                    Instagram
-                  </label>
-                  <input
-                    id="profile-instagram"
-                    value={form.instagram}
-                    onChange={(e) => updateField('instagram', e.target.value)}
-                    placeholder="@username"
-                    className={inputClass}
+                    id="profile-email"
+                    name="email"
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => updateField('email', e.target.value)}
+                    onBlur={() => void persistProfile(formRef.current)}
+                    className={`${inputClass} pl-9`}
+                    autoComplete="email"
                   />
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* Save / cancel */}
-          <div className="flex flex-col-reverse gap-2 border-t border-gray-100 bg-gray-50/60 p-4 sm:flex-row sm:items-center sm:justify-end sm:p-5">
-            <button
-              type="button"
-              onClick={cancelEditing}
-              disabled={saving}
-              className="min-h-[44px] w-full rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition-all duration-200 hover:bg-gray-50 active:scale-[0.99] disabled:opacity-50 disabled:active:scale-100 sm:w-auto"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className={`${primaryActionClass} px-5 sm:w-auto disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100`}
-            >
-              {saving ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
-              {saving ? 'Saving...' : 'Save Changes'}
-            </button>
+              <div>
+                <label htmlFor="profile-phone" className={labelClass}>
+                  Phone
+                </label>
+                <div className="relative">
+                  <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                  <input
+                    id="profile-phone"
+                    name="phone"
+                    value={form.phone}
+                    onChange={(e) => updateField('phone', e.target.value)}
+                    onBlur={() => void persistProfile(formRef.current)}
+                    className={`${inputClass} pl-9`}
+                    autoComplete="tel"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="profile-gender" className={labelClass}>
+                  Gender
+                </label>
+                <select
+                  id="profile-gender"
+                  value={form.gender}
+                  onChange={(e) => updateField('gender', e.target.value)}
+                  onBlur={() => void persistProfile(formRef.current)}
+                  className={inputClass}
+                >
+                  <option value="">Select</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+            </div>
           </div>
         </form>
       )}
