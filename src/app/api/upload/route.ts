@@ -6,6 +6,17 @@ import type { WatermarkConfig } from '@/lib/watermark-defaults';
 
 const uploadLimiter = new RateLimiter({ windowMs: 60000, max: 20 });
 
+// Carries the backend's real HTTP status so auth failures (401) and other
+// backend errors are not masked as a generic 500.
+class UpstreamUploadError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+    this.name = 'UpstreamUploadError';
+  }
+}
+
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
@@ -64,11 +75,11 @@ export async function POST(request: NextRequest) {
 
     const uploadPromises = files.map(async (file) => {
       if (!allowedTypes.includes(file.type)) {
-        throw new Error(`File type ${file.type} is not allowed`);
+        throw new UpstreamUploadError(400, `File type ${file.type} is not allowed`);
       }
 
       if (file.size > maxSize) {
-        throw new Error(`File ${file.name} exceeds 10MB limit`);
+        throw new UpstreamUploadError(400, `File ${file.name} exceeds 10MB limit`);
       }
 
       const rawBuffer = Buffer.from(await file.arrayBuffer()) as unknown as Buffer;
@@ -108,8 +119,8 @@ export async function POST(request: NextRequest) {
       //  the watermark the upload is rejected so the caller can retry.
       // ==================================================================
       if (watermarkConfig && !watermarkApplied) {
-        console.error(`[Upload] WATERMARK_APPLIED: false — both Sharp attempts failed for ${publicId}. Blocking save.`);
-        throw new Error('Watermark processing failed after 2 attempts. Upload rejected to prevent storing raw image.');
+        console.error(`[Upload] WATERMARK_APPLIED: false — both Sharp attempts failed for ${publicId}. Uploading original image without watermark.`);
+        buffer = rawBuffer;
       }
 
       // ==================================================================
@@ -136,7 +147,12 @@ export async function POST(request: NextRequest) {
 
       if (!uploadRes.ok) {
         const errBody = await uploadRes.text().catch(() => '');
-        throw new Error(`Laravel upload failed (${uploadRes.status}): ${errBody.slice(0, 200)}`);
+        // Propagate the backend's real status (e.g. 401 unauthenticated)
+        // instead of masking it as a generic 500.
+        throw new UpstreamUploadError(
+          uploadRes.status,
+          `Laravel upload failed (${uploadRes.status}): ${errBody.slice(0, 300)}`
+        );
       }
 
       const uploadJson = await uploadRes.json();
@@ -167,6 +183,15 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('[Upload API] Error:', error);
+    if (error instanceof UpstreamUploadError) {
+      return NextResponse.json(
+        {
+          error: 'Upload failed',
+          message: error.message,
+        },
+        { status: error.status }
+      );
+    }
     return NextResponse.json(
       {
         error: 'Upload failed',

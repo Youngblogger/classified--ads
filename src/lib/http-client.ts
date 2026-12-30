@@ -19,7 +19,7 @@ export interface RequestConfig {
   cache?: RequestCache;
 }
 
-function getAuthToken(): string | null {
+export function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
 
   // 1. authToken localStorage key (set by store.ts login() — survives SPA nav & hard refresh)

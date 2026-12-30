@@ -367,9 +367,12 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
         file: dataURLToFile(img.base64, img.name, img.type),
         preview: img.base64,
         hash: '',
-        status: 'completed' as const,
-        progress: 100,
+        // Restored draft images were not uploaded in this session; mark them
+        // so the user can retry upload instead of seeing a false "completed".
+        status: 'failed' as const,
+        progress: 0,
         retryCount: 0,
+        errorMessage: 'Upload not completed. Please retry.',
       }));
       setImages(restoredImages);
     }
@@ -486,7 +489,10 @@ export default function PostAdForm({ onSuccess, isStandalone = true }: PostAdFor
            onProgress(pct);
          });
          const data = response?.data;
-         if (!data?.url) throw new Error('Image upload completed without a usable URL');
+         const uploadError = (response as any)?.error || (response as any)?.statusText;
+         if (!data?.url) {
+           throw new Error((typeof uploadError === 'string' && uploadError && uploadError !== 'OK') ? uploadError : 'Image upload failed. Please try again.');
+         }
          return data;
       },
       onProgress: () => {},

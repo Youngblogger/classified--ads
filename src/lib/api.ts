@@ -1,5 +1,5 @@
 import { useAuthStore } from '@/lib/store';
-import { http, type RequestConfig } from '@/lib/http-client';
+import { http, getAuthToken, type RequestConfig } from '@/lib/http-client';
 import { normalizeAd, normalizeAds } from '@/lib/normalize-ad';
 
 type SupabaseResponse<T = any> = {
@@ -1096,70 +1096,156 @@ export const notificationsPreferencesApi = {
 //  IMAGE UPLOAD API
 // ==============================
 const uploadDiag = (msg: string, data?: any) => {
-  if (typeof window !== 'undefined') console.warn('[DIAG] [UPLOAD]', msg, data);
+  if (typeof window !== 'undefined') console.warn('[DIAG] [UPLOAD]', msg, data ?? '');
 };
+
+const NEXTJS_UPLOAD_ENDPOINT = '/api/upload';
+// http-client resolves this against BASE_URL. On localhost BASE_URL is
+// /api-backend, whose rewrite already prepends the backend's /api prefix, so
+// the path must be /uploads/image (not /api/uploads/image).
+const LARAVEL_UPLOAD_ENDPOINT = '/uploads/image';
 
 export const imageUploadApi = {
   upload: async (file: File, onProgress?: (pct: number) => void) => {
-    const tryNextJsUpload = async (): Promise<SupabaseResponse | null> => {
+    // Use the same authoritative token source as the http client so an
+    // authenticated user's access token is reliably retrieved:
+    //   1. localStorage 'authToken' (set by login, survives hard refresh)
+    //   2. the 'token' cookie (secondary persistence)
+    //   3. persisted Zustand 'user-auth-storage' (fallback)
+    // The token itself is never logged — only its presence/absence.
+    const token = getAuthToken();
+    const authHeaders: Record<string, string> = {};
+    if (token) authHeaders['Authorization'] = `Bearer ${token}`;
+    uploadDiag('Token resolved', {
+      endpoint: NEXTJS_UPLOAD_ENDPOINT,
+      hasToken: !!token,
+    });
+
+    const tryNextJsUpload = async (): Promise<SupabaseResponse | null | { authError: string }> => {
       try {
         const formData = new FormData();
         formData.append('images', file);
         formData.append('folder', 'classified-ads');
-        const stored = typeof window !== 'undefined' ? localStorage.getItem('user-auth-storage') : null;
-        let token: string | null = null;
-        if (stored) { try { const p = JSON.parse(stored); token = p?.state?.token || null; } catch {} }
-        if (!token) token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
-        const headers: Record<string, string> = {};
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-        const res = await fetch('/api/upload', { method: 'POST', body: formData, headers });
+
+        // Do NOT set Content-Type manually: fetch sets the multipart boundary
+        // automatically when the body is a FormData instance.
+        const res = await fetch(NEXTJS_UPLOAD_ENDPOINT, {
+          method: 'POST',
+          body: formData,
+          headers: authHeaders,
+        });
+
         if (!res.ok) {
           const errBody = await res.text().catch(() => '');
-          uploadDiag('Attempt 1 (Next.js) failed', { status: res.status, response: errBody.slice(0, 200), name: file.name });
+          const message = errBody.slice(0, 300);
+          uploadDiag('Attempt 1 (Next.js) failed', {
+            endpoint: NEXTJS_UPLOAD_ENDPOINT,
+            status: res.status,
+            statusText: res.statusText,
+            response: message,
+            name: file.name,
+          });
+          if (res.status === 401) {
+            return {
+              authError: 'Authentication failed. Your session may have expired — please log in again and retry the upload.',
+            };
+          }
           return null;
         }
-        const json = await res.json();
+
+        const json = await res.json().catch(() => ({}));
         const item = json?.data?.[0] || json?.[0];
         if (item?.secure_url) {
-          console.log(`[imageUploadApi] RAW_UPLOAD_URL: ${item.secure_url}`);
-          console.log(`[imageUploadApi] WATERMARK_APPLIED: Sharp embedded in buffer before Cloudinary upload`);
-          console.log(`[imageUploadApi] FINAL_SAVED_URL: ${item.secure_url} (watermark is pixel-embedded)`);
           return sbResponse({
-            data: {
-              url: item.secure_url,
-              thumbnail_url: item.thumbnail_url || item.optimized_url,
-              medium_url: item.optimized_url || item.secure_url,
-              original_url: item.secure_url,
-              path: item.public_id,
-              storage_path: item.public_id,
-            },
+            url: item.secure_url,
+            thumbnail_url: item.thumbnail_url || item.optimized_url,
+            medium_url: item.optimized_url || item.secure_url,
+            original_url: item.secure_url,
+            path: item.public_id,
+            storage_path: item.public_id,
           });
         }
         return null;
       } catch (e) {
-        uploadDiag('Attempt 1 (Next.js) threw', { error: String(e), name: file.name });
+        uploadDiag('Attempt 1 (Next.js) threw', {
+          endpoint: NEXTJS_UPLOAD_ENDPOINT,
+          error: String(e),
+          name: file.name,
+        });
         return null;
       }
     };
+
     const nextRes = await tryNextJsUpload();
-    if (nextRes) return nextRes;
-    uploadDiag('Attempt 1 failed, trying Attempt 2 (Laravel)');
+    if (nextRes && (nextRes as any).authError) return sbError(new Error((nextRes as any).authError));
+    if (nextRes) return nextRes as SupabaseResponse;
+
+    uploadDiag('Attempt 1 failed, trying Attempt 2 (Laravel)', {
+      endpoint: LARAVEL_UPLOAD_ENDPOINT,
+      name: file.name,
+    });
+
     try {
       const formData = new FormData();
       formData.append('image', file);
-      const res = await http.upload('/uploads/image', formData, onProgress);
-      const url = res?.data?.data?.url || res?.data?.url;
+      // Multipart boundary is set automatically by the browser/XHR — do not
+      // override Content-Type.
+      const res = await http.upload(LARAVEL_UPLOAD_ENDPOINT, formData, onProgress);
+
+      const status = res?.status ?? 0;
+      const data = res?.data ?? null;
+      const backendMessage =
+        (data as any)?.message ||
+        (data as any)?.error ||
+        (typeof data === 'string' ? data.slice(0, 300) : null) ||
+        res?.statusText ||
+        '';
+
+      const url = (data as any)?.data?.url || (data as any)?.url;
       if (url) {
-        console.warn(`[imageUploadApi] WATERMARK_APPLIED: false — Attempt 2 (Laravel) used, no Sharp watermark applied. URL: ${url}`);
-        console.warn(`[imageUploadApi] FINAL_SAVED_URL (NO WATERMARK): ${url}`);
-        uploadDiag('Attempt 2 (Laravel) succeeded', { url: url.slice(0, 60) });
-        return sbResponse({ data: { url, thumbnail_url: url, medium_url: url, original_url: url, path: url } });
+        uploadDiag('Attempt 2 (Laravel) succeeded', {
+          endpoint: LARAVEL_UPLOAD_ENDPOINT,
+          url: String(url).slice(0, 60),
+        });
+        return sbResponse({ url, thumbnail_url: url, medium_url: url, original_url: url, path: url });
       }
-    } catch (e) {
-      uploadDiag('Attempt 2 (Laravel) threw', { error: String(e) });
+
+      if (status === 401) {
+        uploadDiag('Attempt 2 (Laravel) failed', {
+          endpoint: LARAVEL_UPLOAD_ENDPOINT,
+          status,
+          message: backendMessage || 'Unauthenticated. Please provide a valid token.',
+        });
+        return sbError(
+          Object.assign(new Error('Your session expired. Please log in again and retry the upload.'), { status: 401 })
+        );
+      }
+
+      if (backendMessage) {
+        uploadDiag('Attempt 2 (Laravel) failed', {
+          endpoint: LARAVEL_UPLOAD_ENDPOINT,
+          status,
+          message: backendMessage,
+        });
+        return sbError(Object.assign(new Error(`Upload failed (${status}): ${backendMessage}`), { status }));
+      }
+
+      uploadDiag('Attempt 2 (Laravel) failed', {
+        endpoint: LARAVEL_UPLOAD_ENDPOINT,
+        status,
+        message: 'No response body',
+      });
+      return sbError(
+        Object.assign(new Error(`Upload failed (${status}): no response from ${LARAVEL_UPLOAD_ENDPOINT}`), { status })
+      );
+    } catch (e: any) {
+      const exceptionMsg = e?.message || String(e);
+      uploadDiag('Attempt 2 (Laravel) threw', {
+        endpoint: LARAVEL_UPLOAD_ENDPOINT,
+        error: exceptionMsg,
+      });
+      return sbError(Object.assign(new Error(`Upload failed: ${exceptionMsg}`), { status: 0 }));
     }
-    uploadDiag('Attempt 2 failed — image upload to Cloudinary failed. All uploads must go through Cloudinary.');
-    return sbError(new Error('Image upload failed: could not reach Cloudinary. Images must be stored on Cloudinary.'));
   },
 };
 

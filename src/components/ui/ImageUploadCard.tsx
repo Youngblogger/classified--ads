@@ -110,13 +110,16 @@ export default function ImageUploadCard({
       {image.status === 'failed' && (
         <button
           onClick={() => onRetry(image.id)}
-          className="absolute inset-0 flex items-center justify-center bg-black/30 hover:bg-black/40 transition-colors z-10"
-          title="Retry upload"
+          className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 hover:bg-black/50 transition-colors z-10 px-2"
+          title={image.errorMessage || 'Retry upload'}
         >
-          <div className="flex flex-col items-center gap-1">
-            <RefreshCw className="w-6 h-6 text-white" />
-            <span className="text-white text-xs font-semibold">Retry</span>
-          </div>
+          <RefreshCw className="w-6 h-6 text-white mb-1" />
+          <span className="text-white text-xs font-semibold">Retry</span>
+          {image.errorMessage && (
+            <span className="mt-1 text-[10px] leading-tight text-red-100 text-center line-clamp-3">
+              {image.errorMessage}
+            </span>
+          )}
         </button>
       )}
     </div>
