@@ -5,67 +5,92 @@ import Link from 'next/link';
 import NextImage from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Users,
-  FileText,
-  FolderTree,
-  Flag,
-  Image,
-  Star,
-  BarChart3,
-  Send,
-  Settings,
   Bell,
-  LogOut,
-  Menu,
-  X,
-  Shield,
-  CheckCircle,
-  ChevronRight,
-  Type,
-  Search,
+  ChevronDown,
   Eye,
   EyeOff,
+  Flag,
+  FolderTree,
+  LayoutDashboard,
+  Layers,
+  LogOut,
+  Megaphone,
+  Menu,
+  Search,
+  Settings,
+  Shield,
+  ShieldCheck,
+  Users,
+  X,
   AlertCircle,
-  Share2,
 } from 'lucide-react';
 import { useAdminAuthStore } from '@/lib/admin-store';
-import { api, adminApiClient } from '@/lib/api';
-import { getCookie, deleteCookie, setCookie } from '@/lib/cookies';
-import ResponsiveHeader from '@/components/home/ResponsiveHeader';
+import { api, adminApi, adminApiClient } from '@/lib/api';
+import { setCookie } from '@/lib/cookies';
+import { formatRelativeTime } from '@/lib/admin-utils';
 
 interface NavItem {
   name: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  children?: NavItem[];
+  exact?: boolean;
+  badgeKey?: 'pendingAds' | 'reports' | 'notifications';
 }
 
-const navigation: NavItem[] = [
-  { name: 'User Management', href: '/admin/users', icon: Users },
-  { name: 'Verifications', href: '/admin/verifications', icon: Shield },
-  { name: 'Ad Quality & Moderation', href: '/admin/ads-moderation', icon: CheckCircle },
-  { name: 'Ad Approval Settings', href: '/admin/ads/approval', icon: CheckCircle },
+const MAIN_NAV: NavItem[] = [
+  { name: 'Dashboard', href: '/admin', icon: LayoutDashboard, exact: true },
+  { name: 'Advertisements', href: '/admin/ads', icon: Megaphone, badgeKey: 'pendingAds' },
+  { name: 'Users', href: '/admin/users', icon: Users },
   { name: 'Categories', href: '/admin/categories', icon: FolderTree },
-  { name: 'Subcategories', href: '/admin/subcategories', icon: FolderTree },
-  { name: 'Category Fields', href: '/admin/category-fields', icon: FolderTree },
-  { name: 'Reviews Management', href: '/admin/reviews', icon: Star },
-  { name: 'Reports & Abuse', href: '/admin/reports', icon: Flag },
-  { name: 'Banners & Ads', href: '/admin/banners', icon: Image },
-  { name: 'Analytics', href: '/admin/analytics', icon: BarChart3 },
-  { name: 'Search Analytics', href: '/admin/search-analytics', icon: Search },
-  { name: 'Broadcasts', href: '/admin/broadcasts', icon: Send },
-  { name: 'Social Posts', href: '/admin/social', icon: Share2 },
-  { name: 'Social Settings', href: '/admin/social-settings', icon: Share2 },
-  { name: 'Watermark Settings', href: '/admin/watermark', icon: Type },
-  { name: 'Settings', href: '/admin/settings', icon: Settings },
-  { name: 'Custom Fonts', href: '/admin/fonts', icon: FileText },
+  { name: 'Reports & Complaints', href: '/admin/reports', icon: Flag, badgeKey: 'reports' },
+  { name: 'Notifications', href: '/admin/notifications', icon: Bell, badgeKey: 'notifications' },
 ];
+
+const MANAGEMENT_NAV: NavItem[] = [
+  { name: 'Content Management', href: '/admin/content', icon: Layers },
+  { name: 'General Settings', href: '/admin/settings', icon: Settings },
+];
+
+const PAGE_TITLES: Record<string, string> = {
+  '/admin': 'Dashboard',
+  '/admin/ads': 'Advertisements',
+  '/admin/users': 'Users',
+  '/admin/categories': 'Categories',
+  '/admin/reports': 'Reports & Complaints',
+  '/admin/notifications': 'Notifications',
+  '/admin/content': 'Content Management',
+  '/admin/settings': 'General Settings',
+  '/admin/search': 'Search',
+  '/admin/ads-moderation': 'Ad Moderation',
+  '/admin/ads/approval': 'Ad Approval Settings',
+  '/admin/subcategories': 'Subcategories',
+  '/admin/category-fields': 'Category Fields',
+  '/admin/reviews': 'Reviews Management',
+  '/admin/verifications': 'Verifications',
+  '/admin/banners': 'Banners & Ads',
+  '/admin/watermark': 'Watermark Settings',
+  '/admin/fonts': 'Custom Fonts',
+  '/admin/broadcasts': 'Broadcasts',
+  '/admin/social': 'Social Posts',
+  '/admin/social-settings': 'Social Settings',
+  '/admin/analytics': 'Analytics',
+  '/admin/search-analytics': 'Search Analytics',
+  '/admin/messages': 'Messages',
+};
+
+function resolvePageTitle(pathname: string): string {
+  if (PAGE_TITLES[pathname]) return PAGE_TITLES[pathname];
+  const match = Object.keys(PAGE_TITLES)
+    .filter((key) => key !== '/admin' && pathname.startsWith(`${key}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  return match ? PAGE_TITLES[match] : 'Admin';
+}
 
 interface AdminLayoutProps {
   children: React.ReactNode;
 }
 
-interface Notification {
+interface AdminAlert {
   id: number;
   title: string;
   message: string;
@@ -78,23 +103,32 @@ interface Notification {
 export default function AdminLayout({ children }: AdminLayoutProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { logout: adminLogout, user: storeUser, token, setUser: setAdminUser, login: adminLogin } = useAdminAuthStore();
+  const {
+    logout: adminLogout,
+    user: storeUser,
+    token,
+    setUser: setAdminUser,
+    login: adminLogin,
+  } = useAdminAuthStore();
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [notifications, setNotifications] = useState<AdminAlert[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
-  const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
-  const [notificationModalOpen, setNotificationModalOpen] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [verifiedUser, setVerifiedUser] = useState<typeof storeUser>(null);
   const [initialTokenChecked, setInitialTokenChecked] = useState(false);
-  
+  const [counts, setCounts] = useState({ pendingAds: 0, unresolvedReports: 0 });
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
   const userMenuRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
-  const notificationModalRef = useRef<HTMLDivElement>(null);
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const notificationsFetchedRef = useRef(false);
 
   // Admin inactivity timeout - 2 hours (7,200,000 ms)
   const ADMIN_INACTIVITY_TIMEOUT = 2 * 60 * 60 * 1000;
@@ -118,19 +152,18 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     }
 
     adminLogout();
-
     window.location.href = '/admin/login';
   }, [token, adminLogout]);
 
   const resetInactivityTimer = useCallback(() => {
     if (!isVerified) return;
-    
+
     localStorage.setItem('admin_last_activity', String(Date.now()));
-    
+
     if (inactivityTimerRef.current) {
       clearTimeout(inactivityTimerRef.current);
     }
-    
+
     inactivityTimerRef.current = setTimeout(() => {
       handleLogout();
     }, ADMIN_INACTIVITY_TIMEOUT);
@@ -140,19 +173,19 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     if (!isVerified) return;
 
     const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
-    
+
     const handleActivity = () => {
       resetInactivityTimer();
     };
 
-    events.forEach(event => {
+    events.forEach((event) => {
       window.addEventListener(event, handleActivity, { passive: true });
     });
 
     resetInactivityTimer();
 
     return () => {
-      events.forEach(event => {
+      events.forEach((event) => {
         window.removeEventListener(event, handleActivity);
       });
       if (inactivityTimerRef.current) {
@@ -168,7 +201,6 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
-  // Handle login function
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
@@ -188,14 +220,14 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       if (success && adminToken && user) {
         localStorage.setItem('admin_token', adminToken);
         localStorage.setItem('admin_user', JSON.stringify(user));
-        
+
         setCookie('admin_token', adminToken, 7);
-        
+
         adminLogin(user, adminToken);
         setIsVerified(true);
         setVerifiedUser(user);
-        
-        window.location.href = '/admin/ads-moderation';
+
+        window.location.href = '/admin';
         return;
       }
 
@@ -204,15 +236,17 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       const errData = err?.response?.data || err?.data || {};
       const errMsg = errData?.message || err?.message || 'Login failed';
       const retryAfter = errData?.retry_after;
-      
+
       if (retryAfter) {
         const minutes = Math.ceil(retryAfter / 60);
         setLoginError(`Too many attempts. Please try again in ${minutes} minute(s).`);
       } else if (errMsg?.includes('Invalid credentials')) {
         const remaining = errData?.attempts_remaining;
-        setLoginError(remaining !== undefined 
-          ? `Incorrect email or password. ${remaining} attempt(s) remaining.`
-          : 'Incorrect email or password');
+        setLoginError(
+          remaining !== undefined
+            ? `Incorrect email or password. ${remaining} attempt(s) remaining.`
+            : 'Incorrect email or password'
+        );
       } else if (err?.response?.status === 403) {
         setLoginError(errMsg || 'Access denied. Admin privileges required.');
       } else {
@@ -232,19 +266,14 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       if (notificationsRef.current && !notificationsRef.current.contains(event.target as Node)) {
         setNotificationsOpen(false);
       }
-      if (notificationModalRef.current && !notificationModalRef.current.contains(event.target as Node)) {
-        setNotificationModalOpen(false);
-        setSelectedNotification(null);
-      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Skip auth check for login page - render without auth verification
   const isLoginPage = pathname === '/admin/login';
 
-  // Verify auth with backend on mount
+  // Verify auth with backend on mount / navigation
   useEffect(() => {
     if (isLoginPage) {
       setInitialTokenChecked(true);
@@ -293,60 +322,122 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     checkAuth();
   }, [pathname, adminLogout, setAdminUser, isLoginPage]);
 
-  // Fetch admin notifications
+  // Fetch admin notifications and sidebar counters
+  const fetchAdminNotifications = useCallback(async () => {
+    try {
+      if (!notificationsFetchedRef.current) setNotificationsLoading(true);
+      const res = await adminApi.getAdminNotifications();
+      if (!res.error) {
+        const payload = res.data as any;
+        const list: AdminAlert[] = Array.isArray(payload?.data) ? payload.data : [];
+        setNotifications(list.slice(0, 10));
+        const unread =
+          typeof payload?.unread_count === 'number'
+            ? payload.unread_count
+            : list.filter((n) => !n.is_read).length;
+        setUnreadCount(unread);
+      }
+    } catch (error) {
+      console.error('Failed to fetch notifications:', error);
+    } finally {
+      notificationsFetchedRef.current = true;
+      setNotificationsLoading(false);
+    }
+  }, []);
+
+  const fetchSidebarCounts = useCallback(async () => {
+    try {
+      const res = await adminApi.getDashboard();
+      if (!res.error) {
+        const stats = (res.data as any)?.stats || {};
+        setCounts({
+          pendingAds: Number(stats.pending_ads || 0),
+          unresolvedReports: Number(stats.unresolved_reports || 0),
+        });
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
     if (!isVerified || !verifiedUser) return;
-    
-    const fetchAdminNotifications = async () => {
-      try {
-        setNotificationsLoading(true);
-        const adminToken = localStorage.getItem('admin_token');
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/secure-control-9ja/notifications`, {
-          headers: {
-            'Authorization': `Bearer ${adminToken}`,
-            'Accept': 'application/json',
-          },
-        });
-        const data = await res.json();
-        if (data?.data) {
-          setNotifications(data.data.slice(0, 10));
-        } else if (Array.isArray(data)) {
-          setNotifications(data.slice(0, 10));
-        }
-      } catch (error) {
-        console.error('Failed to fetch notifications:', error);
-      } finally {
-        setNotificationsLoading(false);
-      }
-    };
 
     fetchAdminNotifications();
-    
-    // Poll more frequently for new notifications
-    const interval = setInterval(fetchAdminNotifications, 10000);
+    const interval = setInterval(fetchAdminNotifications, 15000);
     return () => clearInterval(interval);
-  }, [isVerified, verifiedUser]);
+  }, [isVerified, verifiedUser, fetchAdminNotifications]);
 
-  // Skip auth check for login page - render page's own login component
+  useEffect(() => {
+    if (!isVerified || !verifiedUser) return;
+    fetchSidebarCounts();
+    const interval = setInterval(fetchSidebarCounts, 30000);
+    return () => clearInterval(interval);
+  }, [isVerified, verifiedUser, pathname, fetchSidebarCounts]);
+
+  // Close mobile drawer on navigation
+  useEffect(() => {
+    setSidebarOpen(false);
+    setMobileSearchOpen(false);
+  }, [pathname]);
+
+  const handleMarkAllRead = async () => {
+    const previous = notifications;
+    const previousUnread = unreadCount;
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    setUnreadCount(0);
+    try {
+      const res = await adminApi.markAllNotificationsRead();
+      if (res.error) throw new Error(res.error);
+    } catch {
+      setNotifications(previous);
+      setUnreadCount(previousUnread);
+    }
+  };
+
+  const handleNotificationClick = async (notification: AdminAlert) => {
+    setNotificationsOpen(false);
+    if (!notification.is_read) {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notification.id ? { ...n, is_read: true } : n))
+      );
+      setUnreadCount((c) => Math.max(0, c - 1));
+      adminApi.markNotificationRead(notification.id).catch(() => {});
+    }
+    const refType = String(notification.data?.reference_type || notification.type || '').toLowerCase();
+    const refId = notification.data?.reference_id;
+    if (refType.includes('report')) {
+      router.push(refId ? `/admin/reports?view=${refId}` : '/admin/reports');
+    } else if (refType.includes('ad')) {
+      if (notification.type === 'new_ad_pending' && !refId) {
+        router.push('/admin/ads?status=pending');
+      } else {
+        router.push(refId ? `/admin/ads?view=${refId}` : '/admin/ads?status=pending');
+      }
+    } else {
+      router.push('/admin/notifications');
+    }
+  };
+
+  const handleGlobalSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const query = globalSearch.trim();
+    if (!query) return;
+    setMobileSearchOpen(false);
+    router.push(`/admin/search?q=${encodeURIComponent(query)}`);
+  };
+
+  // Login page bypass - render page's own login component
   if (isLoginPage) {
-    return (
-      <div className="min-h-screen flex flex-col">
-        <ResponsiveHeader />
-        <div className="flex-1">
-          {children}
-        </div>
-      </div>
-    );
+    return <div className="min-h-screen bg-slate-50">{children}</div>;
   }
 
   // Show loading while verifying auth
   if (!initialTokenChecked || !authChecked) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="w-full max-w-md space-y-4 p-8">
-          <div className="h-16 w-16 bg-gray-200 rounded-2xl animate-pulse mx-auto"></div>
-          <div className="h-8 w-48 bg-gray-200 rounded animate-pulse mx-auto"></div>
-          <div className="h-64 bg-gray-200 rounded-xl animate-pulse"></div>
+          <div className="mx-auto h-16 w-16 animate-pulse rounded-2xl bg-slate-200" />
+          <div className="mx-auto h-8 w-48 animate-pulse rounded bg-slate-200" />
+          <div className="h-64 animate-pulse rounded-xl bg-slate-200" />
         </div>
       </div>
     );
@@ -355,259 +446,319 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   // Show login form if not authenticated
   if (!isVerified) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-sky-50 to-purple-50">
-        <div className="w-full max-w-md p-8">
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-sky-500 to-purple-500 rounded-2xl mb-4">
-              <Shield className="w-8 h-8 text-white" />
+      <div className="flex min-h-screen items-center justify-center bg-[#0f172a] px-4 py-10">
+        <div className="w-full max-w-md">
+          <div className="mb-8 text-center">
+            <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-500 shadow-lg shadow-primary-500/25">
+              <Shield className="h-8 w-8 text-white" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900">Admin Login</h1>
-            <p className="text-gray-500 mt-2">Sign in to access the admin dashboard</p>
+            <h1 className="text-2xl font-bold text-white">iList Admin</h1>
+            <p className="mt-1.5 text-sm text-slate-400">Sign in to access the admin dashboard</p>
           </div>
-          <form onSubmit={handleLogin} className="bg-white rounded-2xl shadow-xl p-8 space-y-6" autoComplete="off">
+          <form onSubmit={handleLogin} className="space-y-5 rounded-2xl bg-white p-7 shadow-2xl sm:p-8" autoComplete="off">
             {loginError && (
-              <div className="flex items-center gap-2 p-4 bg-red-50 border border-red-200 rounded-xl text-red-600">
-                <AlertCircle className="w-5 h-5 flex-shrink-0" />
+              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-rose-700" role="alert">
+                <AlertCircle className="h-5 w-5 flex-shrink-0" />
                 <p className="text-sm">{loginError}</p>
               </div>
             )}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+              <label htmlFor="admin-login-email" className="mb-1.5 block text-sm font-medium text-slate-700">
+                Email
+              </label>
               <input
+                id="admin-login-email"
                 type="email"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
                 placeholder="admin@example.com"
                 required
                 autoComplete="off"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
+              <label htmlFor="admin-login-password" className="mb-1.5 block text-sm font-medium text-slate-700">
+                Password
+              </label>
               <div className="relative">
                 <input
+                  id="admin-login-password"
                   type={loginShowPassword ? 'text' : 'password'}
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 pr-10"
-                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-3 pr-11 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                  placeholder="Enter your password"
                   required
                   autoComplete="new-password"
                 />
-                <button type="button" onClick={() => setLoginShowPassword(!loginShowPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
-                  {loginShowPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                <button
+                  type="button"
+                  onClick={() => setLoginShowPassword(!loginShowPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={loginShowPassword ? 'Hide password' : 'Show password'}
+                >
+                  {loginShowPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               </div>
             </div>
-            <button type="submit" disabled={loginLoading} className="w-full py-3 bg-primary-600 text-white rounded-xl hover:bg-primary-700 font-medium disabled:opacity-50">
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full rounded-xl bg-primary-600 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+            >
               {loginLoading ? 'Signing in...' : 'Sign In'}
             </button>
             <div className="text-center">
-              <a href="/" className="text-sm text-gray-500 hover:text-gray-700">← Back to Homepage</a>
+              <a href="/" className="text-sm text-slate-500 hover:text-slate-700">
+                ← Back to Homepage
+              </a>
             </div>
-           </form>
+          </form>
         </div>
       </div>
     );
   }
 
   const admin = verifiedUser;
+  const adminName = admin?.name || 'Admin';
+  const adminInitial = adminName.trim().charAt(0).toUpperCase() || 'A';
+  const pageTitle = resolvePageTitle(pathname);
+  const currentYear = new Date().getFullYear();
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
-
-  const formatNotificationTime = (dateString: string) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 2) return 'Yesterday';
-    if (diffDays < 7) return `${diffDays}d ago`;
-
-    const isThisYear = date.getFullYear() === now.getFullYear();
-    if (isThisYear) {
-      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    }
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const getBadgeValue = (key?: NavItem['badgeKey']) => {
+    if (key === 'pendingAds') return counts.pendingAds;
+    if (key === 'reports') return counts.unresolvedReports;
+    if (key === 'notifications') return unreadCount;
+    return 0;
   };
 
-  const handleMarkAsRead = async (notificationId: number) => {
-    // These are admin-generated notifications, just update local state
-    setNotifications(prev => 
-      prev.map(n => n.id === notificationId ? { ...n, is_read: true } : n)
+  const renderNavItem = (item: NavItem) => {
+    const isActive = item.exact
+      ? pathname === item.href
+      : pathname === item.href || pathname.startsWith(`${item.href}/`);
+    const badge = getBadgeValue(item.badgeKey);
+    return (
+      <Link
+        key={item.name}
+        href={item.href}
+        onClick={() => setSidebarOpen(false)}
+        aria-current={isActive ? 'page' : undefined}
+        className={`group flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-150 ${
+          isActive
+            ? 'bg-primary-500 text-white shadow-md shadow-primary-500/20'
+            : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+        }`}
+      >
+        <item.icon className={`h-4 w-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-200'}`} />
+        <span className="flex-1 truncate">{item.name}</span>
+        {badge > 0 && (
+          <span
+            className={`min-w-[20px] rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold leading-none ${
+              isActive ? 'bg-white text-primary-700' : 'bg-rose-500 text-white'
+            }`}
+          >
+            {badge > 99 ? '99+' : badge}
+          </span>
+        )}
+      </Link>
     );
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-slate-50">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black bg-opacity-50 lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[1px] lg:hidden"
           onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[240px] flex-col bg-[#0f172a] transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
+        aria-label="Admin navigation"
       >
-        <div className="flex flex-col h-full">
-          {/* Logo */}
-          <div className="flex items-center justify-between h-16 px-6 border-b border-gray-200">
-            <Link href="/admin" className="flex items-center gap-2">
-              <NextImage src="/icons/iList-white.png" alt="iList" width={100} height={32} className="h-8 w-auto" priority />
-            </Link>
-            <button
-              className="lg:hidden p-1 rounded-md text-gray-500 hover:text-gray-700"
-              onClick={() => setSidebarOpen(false)}
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+        {/* Logo */}
+        <div className="flex items-center justify-between px-4 pb-2.5 pt-3.5">
+          <Link href="/admin" className="flex flex-col gap-1" onClick={() => setSidebarOpen(false)}>
+            <NextImage
+              src="/icons/iList-white.png"
+              alt="iList"
+              width={110}
+              height={34}
+              className="h-7 w-auto"
+              priority
+            />
+            <span className="text-[10px] font-medium tracking-wide text-slate-400">Buy · Sell · Connect</span>
+          </Link>
+          <button
+            type="button"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close navigation"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
 
-          {/* Navigation */}
-          <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-            {navigation.map((item) => {
-              const isActive = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href));
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
-                    isActive
-                      ? 'bg-primary-50 text-primary-700'
-                      : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                  }`}
-                >
-                  <item.icon className={`w-5 h-5 ${isActive ? 'text-primary-600' : 'text-gray-400'}`} />
-                  {item.name}
-                  {isActive && (
-                    <ChevronRight className="w-4 h-4 ml-auto text-primary-400" />
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
+        {/* Navigation */}
+        <nav className="flex-1 overflow-y-auto px-2.5 py-2">
+          <p className="px-3 pb-1.5 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            Main
+          </p>
+          <div className="space-y-0.5">{MAIN_NAV.map(renderNavItem)}</div>
 
-          {/* User info at bottom */}
-          <div className="p-3 border-t border-gray-200">
-            <Link
-              href="/admin/settings"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100"
-            >
-              <Settings className="w-5 h-5 text-gray-400" />
-              Settings
-            </Link>
-            <button 
-              onClick={handleLogout}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 w-full mt-1"
-            >
-              <LogOut className="w-5 h-5" />
-              Logout
-            </button>
+          <p className="px-3 pb-1.5 pt-3.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            Management
+          </p>
+          <div className="space-y-0.5">{MANAGEMENT_NAV.map(renderNavItem)}</div>
+        </nav>
+
+        {/* Admin badge + footer */}
+        <div className="px-3 pb-3 pt-2">
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-center">
+            <span className="mx-auto mb-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-primary-500 text-white">
+              <ShieldCheck className="h-4 w-4" />
+            </span>
+            <p className="text-xs font-semibold text-white">iList Admin</p>
+            <p className="mt-0.5 text-[10px] leading-snug text-slate-400">
+              Manage your marketplace efficiently and keep it safe for everyone.
+            </p>
           </div>
+          <p className="mt-2.5 text-center text-[10px] text-slate-500">
+            © {currentYear} iList. All rights reserved.
+          </p>
         </div>
       </aside>
 
       {/* Main content */}
-      <div className="lg:pl-64">
-        {/* Header - Match user dashboard style */}
-        <header className="sticky top-0 z-30 bg-gradient-to-r from-primary-600 to-primary-700 shadow-lg">
-          <div className="flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8">
-            {/* Mobile menu button */}
+      <div className="lg:pl-[240px]">
+        {/* Header */}
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <div className="flex h-14 items-center gap-2.5 px-3 sm:gap-3 sm:px-5 lg:px-6">
             <button
-              className="lg:hidden p-2 rounded-xl text-white hover:bg-primary-500 transition-colors"
+              type="button"
+              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden"
               onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation"
             >
-              <Menu className="w-6 h-6" />
+              <Menu className="h-5 w-5" />
             </button>
 
-            {/* Logo - visible on mobile */}
-            <Link href="/admin" className="lg:hidden flex items-center">
-              <NextImage src="/icons/iList-white.png" alt="iList" width={100} height={32} className="h-8 w-auto" priority />
+            <Link href="/admin" className="flex items-center text-base font-bold tracking-tight text-slate-900 lg:hidden" aria-label="iList admin home">
+              i<span className="text-primary-600">List</span>
             </Link>
 
-            {/* Page Title */}
-            <div className="flex-1 lg:flex-none hidden lg:block">
-              <h1 className="text-lg font-semibold text-white">
-                {navigation.find(item => item.href === pathname || pathname.startsWith(item.href))?.name || 'Admin'}
-              </h1>
-            </div>
+            <h1 className="truncate text-base font-semibold text-slate-900">{pageTitle}</h1>
 
-            {/* Right side actions */}
-            <div className="flex items-center gap-2 sm:gap-4">
+            {/* Global search */}
+            <form onSubmit={handleGlobalSearch} className="ml-auto hidden max-w-sm flex-1 md:block" role="search">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={globalSearch}
+                  onChange={(e) => setGlobalSearch(e.target.value)}
+                  placeholder="Search ads, users, or reports..."
+                  aria-label="Search ads, users, or reports"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-[13px] text-slate-800 placeholder:text-slate-400 focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                />
+              </div>
+            </form>
+
+            <div className="ml-auto flex items-center gap-1 sm:gap-1.5 md:ml-0">
+              <button
+                type="button"
+                className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 md:hidden"
+                onClick={() => setMobileSearchOpen((v) => !v)}
+                aria-label="Search"
+              >
+                <Search className="h-5 w-5" />
+              </button>
+
               {/* Notifications */}
               <div className="relative" ref={notificationsRef}>
                 <button
-                  className="relative p-2 rounded-xl text-white hover:bg-primary-500 transition-colors"
-                  onClick={() => setNotificationsOpen(!notificationsOpen)}
+                  type="button"
+                  className="relative rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-100"
+                  onClick={() => setNotificationsOpen((v) => !v)}
+                  aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+                  aria-expanded={notificationsOpen}
                 >
-                  <Bell className="w-5 h-5" />
+                  <Bell className="h-5 w-5" />
                   {unreadCount > 0 && (
-                    <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
-                      {unreadCount}
+                    <span className="absolute right-0.5 top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white">
+                      {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
                 </button>
 
-                {/* Notifications dropdown */}
                 {notificationsOpen && (
-                  <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg border border-gray-200 py-2 z-50 max-h-96 overflow-y-auto">
-                    <div className="px-4 py-2 border-b border-gray-100 flex items-center justify-between">
-                      <h3 className="font-semibold text-gray-900">Notifications</h3>
+                  <div className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                      <h3 className="text-sm font-semibold text-slate-900">Notifications</h3>
                       {unreadCount > 0 && (
-                        <span className="text-xs text-primary-600">{unreadCount} unread</span>
+                        <button
+                          type="button"
+                          onClick={handleMarkAllRead}
+                          className="text-xs font-medium text-primary-600 hover:text-primary-700"
+                        >
+                          Mark all as read
+                        </button>
                       )}
                     </div>
-                    {notificationsLoading ? (
-                      <div className="px-4 py-8 text-center text-gray-500">
-                        <div className="animate-spin w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full mx-auto" />
-                      </div>
-                    ) : notifications.length === 0 ? (
-                      <div className="px-4 py-8 text-center text-gray-500">
-                        <Bell className="w-8 h-8 mx-auto mb-2 text-gray-300" />
-                        <p className="text-sm">No notifications yet</p>
-                        <p className="text-xs text-gray-400 mt-1">You&apos;ll receive alerts for new ads, reports, and more</p>
-                      </div>
-                    ) : (
-                      notifications.map((notification) => (
-                        <div
-                          key={notification.id}
-                          onClick={() => {
-                            setSelectedNotification(notification);
-                            setNotificationModalOpen(true);
-                            if (!notification.is_read) {
-                              handleMarkAsRead(notification.id);
-                            }
-                          }}
-                          className={`px-4 py-3 hover:bg-gray-50 cursor-pointer ${!notification.is_read ? 'bg-primary-50' : ''}`}
-                        >
-                          <div className="flex items-start gap-3">
-                            {!notification.is_read && (
-                              <span className="w-2 h-2 mt-2 bg-primary-500 rounded-full flex-shrink-0" />
-                            )}
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-gray-900">{notification.title}</p>
-                              <p className="text-sm text-gray-500 truncate">{notification.message}</p>
-                              <p className="text-xs text-gray-400 mt-1">{formatNotificationTime(notification.created_at)}</p>
-                            </div>
-                          </div>
+                    <div className="max-h-96 overflow-y-auto">
+                      {notificationsLoading ? (
+                        <div className="px-4 py-8 text-center">
+                          <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
                         </div>
-                      ))
-                    )}
+                      ) : notifications.length === 0 ? (
+                        <div className="px-4 py-10 text-center text-slate-500">
+                          <Bell className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+                          <p className="text-sm font-medium text-slate-600">No notifications yet</p>
+                          <p className="mt-1 text-xs text-slate-400">
+                            You&apos;ll receive alerts for new ads, reports, and more
+                          </p>
+                        </div>
+                      ) : (
+                        notifications.map((notification) => (
+                          <button
+                            key={notification.id}
+                            type="button"
+                            onClick={() => handleNotificationClick(notification)}
+                            className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-slate-50 ${
+                              !notification.is_read ? 'bg-primary-50/60' : ''
+                            }`}
+                          >
+                            <span
+                              className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${
+                                !notification.is_read ? 'bg-primary-500' : 'bg-transparent'
+                              }`}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium text-slate-900">
+                                {notification.title}
+                              </span>
+                              <span className="mt-0.5 line-clamp-2 block text-xs text-slate-500">
+                                {notification.message}
+                              </span>
+                              <span className="mt-1 block text-[11px] text-slate-400">
+                                {formatRelativeTime(notification.created_at)}
+                              </span>
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
                     <Link
                       href="/admin/notifications"
-                      className="block px-4 py-2 text-sm text-center text-primary-600 hover:bg-gray-50 border-t border-gray-100"
+                      onClick={() => setNotificationsOpen(false)}
+                      className="block border-t border-slate-100 px-4 py-2.5 text-center text-sm font-medium text-primary-600 hover:bg-slate-50"
                     >
                       View all notifications
                     </Link>
@@ -618,36 +769,52 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
               {/* User menu */}
               <div className="relative" ref={userMenuRef}>
                 <button
-                  className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-primary-500 transition-colors"
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  type="button"
+                  className="flex items-center gap-1.5 rounded-lg p-1 pr-1.5 transition hover:bg-slate-100"
+                  onClick={() => setUserMenuOpen((v) => !v)}
+                  aria-label="Admin account menu"
+                  aria-expanded={userMenuOpen}
                 >
-                  <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center">
-                    <span className="text-primary-600 text-sm font-semibold">
-                      {admin?.name?.split(' ').map((n: string) => n[0]).join('') || 'A'}
-                    </span>
-                  </div>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-500 text-xs font-semibold text-white">
+                    {adminInitial}
+                  </span>
+                  <span className="hidden max-w-[120px] truncate text-[13px] font-medium text-slate-700 sm:block">
+                    {adminName}
+                  </span>
+                  <ChevronDown className="hidden h-4 w-4 text-slate-400 sm:block" />
                 </button>
 
-                {/* Dropdown menu */}
                 {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-200 py-1 z-50">
-                    <div className="px-4 py-3 border-b border-gray-100">
-                      <p className="text-sm font-medium text-gray-900">{admin?.name || 'Admin'}</p>
-                      <p className="text-xs text-gray-500">{admin?.email || 'admin@example.com'}</p>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-800 mt-1">
+                  <div className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                    <div className="border-b border-slate-100 px-4 py-3">
+                      <p className="truncate text-sm font-semibold text-slate-900">{adminName}</p>
+                      <p className="truncate text-xs text-slate-500">{admin?.email || 'admin@example.com'}</p>
+                      <span className="mt-2 inline-flex items-center rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-medium text-primary-700 ring-1 ring-inset ring-primary-600/20">
                         Admin
                       </span>
                     </div>
                     <Link
                       href="/admin/settings"
-                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
                     >
-                      Settings
+                      <Settings className="h-4 w-4 text-slate-400" />
+                      General Settings
                     </Link>
-                    <button 
-                      onClick={handleLogout}
-                      className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                    <Link
+                      href="/admin/content"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
                     >
+                      <Layers className="h-4 w-4 text-slate-400" />
+                      Content Management
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-2.5 border-t border-slate-100 px-4 py-2.5 text-left text-sm text-rose-600 hover:bg-rose-50"
+                    >
+                      <LogOut className="h-4 w-4" />
                       Logout
                     </button>
                   </div>
@@ -655,82 +822,28 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
               </div>
             </div>
           </div>
+
+          {/* Mobile search row */}
+          {mobileSearchOpen && (
+            <form onSubmit={handleGlobalSearch} className="border-t border-slate-100 px-3 py-2.5 md:hidden" role="search">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={globalSearch}
+                  onChange={(e) => setGlobalSearch(e.target.value)}
+                  placeholder="Search ads, users, or reports..."
+                  aria-label="Search ads, users, or reports"
+                  autoFocus
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                />
+              </div>
+            </form>
+          )}
         </header>
 
         {/* Page content */}
-        <main className="p-4 sm:p-6 lg:p-8">
-          {children}
-        </main>
-
-        {/* Notification Detail Modal */}
-        {notificationModalOpen && selectedNotification && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4">
-            <div 
-              ref={notificationModalRef}
-              className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Modal Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-sky-100 flex items-center justify-center">
-                    <Bell className="w-5 h-5 text-sky-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-gray-900">{selectedNotification.title}</h3>
-                    <p className="text-xs text-gray-500">{formatNotificationTime(selectedNotification.created_at)}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => {
-                    setNotificationModalOpen(false);
-                    setSelectedNotification(null);
-                  }}
-                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                >
-                  <X className="w-5 h-5 text-gray-500" />
-                </button>
-              </div>
-              
-              {/* Modal Content */}
-              <div className="px-6 py-4">
-                <div className="mb-4">
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                    selectedNotification.type === 'security' ? 'bg-red-100 text-red-800' :
-                    selectedNotification.type === 'warning' ? 'bg-amber-100 text-amber-800' :
-                    selectedNotification.type === 'success' ? 'bg-green-100 text-green-800' :
-                    'bg-gray-100 text-gray-800'
-                  }`}>
-                    {selectedNotification.type || 'info'}
-                  </span>
-                </div>
-                <p className="text-gray-700 whitespace-pre-wrap">{selectedNotification.message}</p>
-                
-                {selectedNotification.data && Object.keys(selectedNotification.data).length > 0 && (
-                  <div className="mt-4 p-3 bg-gray-50 rounded-lg">
-                    <p className="text-xs font-medium text-gray-500 mb-2">Additional Details</p>
-                    <pre className="text-xs text-gray-600 overflow-x-auto">
-                      {JSON.stringify(selectedNotification.data, null, 2)}
-                    </pre>
-                  </div>
-                )}
-              </div>
-              
-              {/* Modal Footer */}
-              <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end">
-                <button
-                  onClick={() => {
-                    setNotificationModalOpen(false);
-                    setSelectedNotification(null);
-                  }}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <main className="mx-auto w-full max-w-[1800px] px-3 py-3 sm:px-5 sm:py-3 lg:px-6 lg:py-3">{children}</main>
       </div>
     </div>
   );

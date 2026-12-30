@@ -90,6 +90,7 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     // Admin dashboard & management
     Route::get('/dashboard', [AdminController::class, 'dashboard']);
     Route::get('/notifications', [AdminController::class, 'notifications']);
+    Route::put('/notifications/read-all', [AdminController::class, 'markAllNotificationsRead']);
     Route::put('/notifications/{id}/read', [AdminController::class, 'markNotificationRead']);
     
     // Ads management
@@ -127,6 +128,7 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     
     // Users management
     Route::get('/users', [AdminController::class, 'users']);
+    Route::get('/users/{id}', [AdminController::class, 'showUser']);
     Route::put('/users/{id}', [AdminController::class, 'updateUser']);
     Route::delete('/users/{id}', [AdminController::class, 'deleteUser']);
     Route::post('/users/{id}/suspend', [AdminController::class, 'suspendUser']);
@@ -149,7 +151,9 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     
     // Reports
     Route::get('/reports', [AdminController::class, 'reports']);
+    Route::post('/reports/{id}/review', [AdminController::class, 'reviewReport']);
     Route::post('/reports/{id}/resolve', [AdminController::class, 'resolveReport']);
+    Route::post('/reports/{id}/dismiss', [AdminController::class, 'dismissReport']);
     
     // Analytics
     Route::get('/analytics', [AdminController::class, 'analytics']);
@@ -158,6 +162,10 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     // Messages
     Route::get('/messages', [AdminController::class, 'messages']);
     Route::get('/broadcasts', [BroadcastController::class, 'index']);
+    Route::post('/broadcasts', [BroadcastController::class, 'store']);
+    Route::get('/broadcasts/{id}', [BroadcastController::class, 'show']);
+    Route::post('/broadcasts/{id}/resend', [BroadcastController::class, 'resend']);
+    Route::delete('/broadcasts/{id}', [BroadcastController::class, 'destroy']);
     Route::post('/broadcast', [AdminController::class, 'broadcast']);
     
     // Settings

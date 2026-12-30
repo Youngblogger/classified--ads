@@ -5,6 +5,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -58,6 +59,14 @@ return Application::configure(basePath: dirname(__DIR__))
                 'success' => false,
                 'message' => 'Resource not found.',
             ], 404);
+        });
+
+        $exceptions->render(function (ValidationException $e, Request $request) {
+            return new \Illuminate\Http\JsonResponse([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
         });
         
         $exceptions->render(function (\Throwable $e, Request $request) {

@@ -1365,8 +1365,25 @@ async function adminFetch<T>(path: string, options: RequestInit = {}): Promise<T
     headers: (options.headers as Record<string, string>) || undefined,
   });
   if (res.status < 200 || res.status >= 300) {
-    const detail = typeof res.data === 'string' ? res.data : JSON.stringify(res.data || '');
-    throw new Error(`Admin API ${res.status}: ${res.statusText}${detail ? ' ' + detail : ''}`);
+    let message = res.statusText || 'Request failed';
+    let data: any = res.data;
+    if (typeof data === 'string') {
+      try { data = JSON.parse(data); } catch { data = null; }
+    }
+    if (data && typeof data === 'object') {
+      const firstValidationError = data.errors && typeof data.errors === 'object'
+        ? Object.values(data.errors).flat().filter(Boolean)[0]
+        : null;
+      message = String(data.message || data.error || firstValidationError || message);
+      if (firstValidationError && data.message && !String(data.message).includes(String(firstValidationError))) {
+        message = `${data.message}: ${firstValidationError}`;
+      }
+    } else if (typeof res.data === 'string' && res.data.trim()) {
+      message = res.data.trim().slice(0, 200);
+    }
+    const err: any = new Error(message);
+    err.status = res.status;
+    throw err;
   }
   return res.data;
 }
@@ -1396,18 +1413,48 @@ async function adminGet<T = any>(path: string, params?: Record<string, any>): Pr
   return adminFetch<T>(`${path}${qs}`);
 }
 
+function paginatorMeta(payload: any, params?: any) {
+  const perPage = Number(payload?.per_page || params?.per_page || 20);
+  const total = Number(payload?.total ?? 0);
+  const currentPage = Number(payload?.current_page || params?.page || 1);
+  const lastPage = Number(payload?.last_page || Math.ceil(total / perPage) || 1);
+  return {
+    total,
+    per_page: perPage,
+    current_page: currentPage,
+    last_page: lastPage,
+    from: payload?.from ?? (total === 0 ? 0 : (currentPage - 1) * perPage + 1),
+    to: payload?.to ?? Math.min(currentPage * perPage, total),
+  };
+}
+
 export const adminApi = {
   getDashboard: async () => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/dashboard`);
       const d = res?.data || res || {};
-      return sbResponse({ stats: d });
+      return sbResponse({
+        stats: d.stats || {},
+        recent_ads: d.recent_ads || [],
+        recent_users: d.recent_users || [],
+        pending_ads: d.pending_ads || [],
+        recent_reports: d.recent_reports || [],
+      });
     } catch (e: any) { return sbError(e); }
   },
   getUsers: async (params?: any) => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/users`, params);
-      return sbResponse({ data: res?.data || [], meta: res?.meta || buildMeta(0, params?.page || 1, params?.per_page || 20) });
+      return sbResponse({
+        data: Array.isArray(res?.data) ? res.data : [],
+        meta: paginatorMeta(res, params),
+      });
+    } catch (e: any) { return sbError(e); }
+  },
+  getUser: async (id: number) => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/users/${id}`);
+      return sbResponse(res?.data || res);
     } catch (e: any) { return sbError(e); }
   },
   suspendUser: async (id: number) => {
@@ -1440,11 +1487,24 @@ export const adminApi = {
     if (res?.status < 200 || res?.status >= 300) {
       return sbError({ message: res?.data?.error || res?.data?.message || 'Failed to load ads', status: res?.status });
     }
-    const responseData = res?.data || { data: [], meta: null };
+    const responseData = res?.data || { data: [] };
     return sbResponse({
-      data: normalizeAds(responseData.data || []),
-      meta: responseData.meta || buildMeta(0, params?.page || 1, params?.per_page || 20),
+      data: responseData.data || [],
+      meta: paginatorMeta(responseData, params),
+      status_counts: responseData.status_counts || null,
     });
+  },
+  getAd: async (id: number) => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/ad/${id}`);
+      return sbResponse(res?.data || res);
+    } catch (e: any) { return sbError(e); }
+  },
+  deactivateAd: async (id: number) => {
+    try {
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/ads/${id}/deactivate`);
+      return sbResponse({ data: res?.data || res || { message: 'Deactivated' } });
+    } catch (e: any) { return sbError(e); }
   },
   getPublicAds: async (params?: any) => {
     try {
@@ -1464,10 +1524,10 @@ export const adminApi = {
       return sbResponse({ data: res?.data || { message: 'Approved' } });
     } catch (e: any) { return sbError(e); }
   },
-  rejectAd: async (id: number) => {
+  rejectAd: async (id: number, reason: string = 'Rejected by admin') => {
     try {
-      const res: any = await adminFetch(`/${STEALTH_PREFIX}/ads/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason: 'Rejected by admin' }), headers: { 'Content-Type': 'application/json' } });
-      return sbResponse({ data: res?.data || { message: 'Rejected' } });
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/ads/${id}/reject`, { reason });
+      return sbResponse({ data: res?.data || res || { message: 'Rejected' } });
     } catch (e: any) { return sbError(e); }
   },
   verifyAd: async (id: number) => {
@@ -1507,7 +1567,9 @@ export const adminApi = {
   getCategories: async () => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/categories`);
-      return sbResponse({ data: res?.data || [], tree: res?.tree || res?.data || [], all: res?.all || [] });
+      const all = res?.all || [];
+      const tree = res?.tree || all;
+      return sbResponse({ data: all, tree, all });
     } catch (e: any) { return sbError(e); }
   },
   createCategory: async (data: any) => {
@@ -1546,22 +1608,30 @@ export const adminApi = {
   getReports: async (params?: any) => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/reports`, params);
-      return sbResponse({ data: res?.data || [], meta: res?.meta || buildMeta(0, params?.page || 1, params?.per_page || 20) });
+      return sbResponse({
+        data: Array.isArray(res?.data) ? res.data : [],
+        meta: paginatorMeta(res, params),
+        status_counts: res?.status_counts || null,
+      });
+    } catch (e: any) { return sbError(e); }
+  },
+  reviewReport: async (id: number) => {
+    try {
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/reports/${id}/review`);
+      return sbResponse({ data: res?.data || res || { message: 'Marked under review' } });
     } catch (e: any) { return sbError(e); }
   },
   resolveReport: async (id: number) => {
     try {
       const res: any = await adminPost(`/${STEALTH_PREFIX}/reports/${id}/resolve`);
-      return sbResponse({ data: res?.data || { message: 'Resolved' } });
+      return sbResponse({ data: res?.data || res || { message: 'Resolved' } });
     } catch (e: any) { return sbError(e); }
   },
   dismissReport: async (id: number) => {
     try {
       const res: any = await adminPost(`/${STEALTH_PREFIX}/reports/${id}/dismiss`);
-      return sbResponse({ data: res?.data || { message: 'Dismissed' } });
-    } catch (e: any) {
-      return adminApi.resolveReport(id);
-    }
+      return sbResponse({ data: res?.data || res || { message: 'Dismissed' } });
+    } catch (e: any) { return sbError(e); }
   },
 
   getBanners: async () => {
@@ -1593,19 +1663,22 @@ export const adminApi = {
   getBroadcasts: async (params?: any) => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/broadcasts`, params);
-      return sbResponse({ data: res?.data || [], meta: res?.meta || buildMeta(0, params?.page || 1, params?.per_page || 20) });
+      return sbResponse({
+        data: Array.isArray(res?.data) ? res.data : [],
+        meta: paginatorMeta(res, params),
+      });
     } catch (e: any) { return sbError(e); }
   },
   getBroadcast: async (id: number) => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/broadcasts/${id}`);
-      return sbResponse({ data: res?.data || null });
+      return sbResponse(res?.data || res || null);
     } catch (e: any) { return sbError(e); }
   },
   createBroadcast: async (data: any) => {
     try {
-      const res: any = await adminPost(`/${STEALTH_PREFIX}/broadcast`, data);
-      return sbResponse({ data: res?.data || { message: 'Created' } });
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/broadcasts`, data);
+      return sbResponse(res?.data || res || { message: 'Created' });
     } catch (e: any) { return sbError(e); }
   },
   resendBroadcast: async (id: number) => {
@@ -1617,19 +1690,43 @@ export const adminApi = {
   deleteBroadcast: async (id: number) => {
     try {
       const res: any = await adminDelete(`/${STEALTH_PREFIX}/broadcasts/${id}`);
-      return sbResponse({ data: res?.data || { message: 'Deleted' } });
+      return sbResponse({ data: res?.data || res || { message: 'Deleted' } });
+    } catch (e: any) { return sbError(e); }
+  },
+  getAdminNotifications: async () => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/notifications`);
+      return sbResponse({
+        data: res?.data || (Array.isArray(res) ? res : []),
+        pending_ads_count: res?.pending_ads_count || 0,
+        unread_count: res?.unread_count ?? (Array.isArray(res?.data) ? res.data.filter((n: any) => !n.is_read).length : 0),
+      });
+    } catch (e: any) { return sbError(e); }
+  },
+  markNotificationRead: async (id: number) => {
+    try {
+      const res: any = await adminPut(`/${STEALTH_PREFIX}/notifications/${id}/read`);
+      return sbResponse({ data: res?.data || res || { success: true } });
+    } catch (e: any) { return sbError(e); }
+  },
+  markAllNotificationsRead: async () => {
+    try {
+      const res: any = await adminPut(`/${STEALTH_PREFIX}/notifications/read-all`);
+      return sbResponse({ data: res?.data || res || { success: true } });
     } catch (e: any) { return sbError(e); }
   },
 
   getSettings: async () => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/settings`);
-      return sbResponse({ data: res?.data || res || {} });
+      return sbResponse(res?.data || res || {});
     } catch (e: any) { return sbError(e); }
   },
   updateSettings: async (data: any) => {
-    const res: any = await adminPut(`/${STEALTH_PREFIX}/settings`, data);
-    return sbResponse({ data: res?.data || res || { message: 'Updated' } });
+    try {
+      const res: any = await adminPut(`/${STEALTH_PREFIX}/settings`, data);
+      return sbResponse({ data: res?.data || res || { message: 'Updated' } });
+    } catch (e: any) { return sbError(e); }
   },
 
   getWatermarkSettings: async () => {

@@ -33,19 +33,50 @@ class AdminController extends Controller
             'total_ads' => Ad::count(),
             'active_ads' => Ad::where('status', 'active')->count(),
             'pending_ads' => Ad::where('status', 'pending')->count(),
+            'rejected_ads' => Ad::where('status', 'rejected')->count(),
+            'sold_ads' => Ad::where('status', 'sold')->count(),
             'flagged_ads' => Ad::where('verification_status', 'flagged')->count(),
             'processing_ads' => Ad::where('processing_status', 'processing')->count(),
-            'total_views' => Ad::sum('views'),
+            'total_views' => (int) Ad::sum('views'),
             'new_users_today' => User::whereDate('created_at', today())->count(),
             'new_ads_today' => Ad::whereDate('created_at', today())->count(),
+            'suspended_users' => User::where('status', 'suspended')->count(),
+            'banned_users' => User::where('status', 'banned')->count(),
+            'unresolved_reports' => DB::table('reports')->whereIn('status', ['pending', 'reviewed'])->count(),
         ];
 
-        $recentAds = Ad::with(['user', 'category', 'location'])
+        $recentAds = Ad::with(['user', 'category', 'location', 'images'])
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
 
-        $recentUsers = User::orderBy('created_at', 'desc')
+        $recentUsers = User::withCount('ads')
+            ->orderBy('created_at', 'desc')
+            ->limit(5)
+            ->get();
+
+        $pendingAds = Ad::with(['user', 'category', 'location', 'images'])
+            ->where('status', 'pending')
+            ->orderBy('created_at', 'desc')
+            ->limit(3)
+            ->get();
+
+        $recentReports = DB::table('reports')
+            ->leftJoin('users', 'reports.user_id', '=', 'users.id')
+            ->leftJoin('ads', 'reports.ad_id', '=', 'ads.id')
+            ->select(
+                'reports.id',
+                'reports.ad_id',
+                'reports.user_id',
+                'reports.reason',
+                'reports.description',
+                'reports.status',
+                'reports.created_at',
+                'users.name as reporter_name',
+                'ads.title as ad_title',
+                DB::raw("(select url from ad_images where ad_images.ad_id = ads.id order by is_primary desc, sort_order asc limit 1) as ad_image")
+            )
+            ->orderBy('reports.created_at', 'desc')
             ->limit(5)
             ->get();
 
@@ -53,6 +84,8 @@ class AdminController extends Controller
             'stats' => $stats,
             'recent_ads' => $recentAds,
             'recent_users' => $recentUsers,
+            'pending_ads' => $pendingAds,
+            'recent_reports' => $recentReports,
         ]);
     }
 
@@ -62,34 +95,81 @@ class AdminController extends Controller
         // Auto-approve pending ads based on settings
         $this->autoApprovePendingAds();
         
-        $query = Ad::with(['user', 'category', 'location', 'images']);
+        $query = Ad::with(['user', 'category', 'subcategory', 'location', 'images']);
+
+        $applyCommonFilters = function ($q) use ($request) {
+            if ($request->category_id) {
+                $q->where('category_id', $request->category_id);
+            }
+
+            if ($request->user_id) {
+                $q->where('user_id', $request->user_id);
+            }
+
+            if ($request->verification_status && $request->verification_status !== 'all') {
+                $q->where('verification_status', $request->verification_status);
+            }
+
+            if ($request->processing_status && $request->processing_status !== 'all') {
+                $q->where('processing_status', $request->processing_status);
+            }
+
+            if ($request->date_from) {
+                $q->whereDate('created_at', '>=', $request->date_from);
+            }
+
+            if ($request->date_to) {
+                $q->whereDate('created_at', '<=', $request->date_to);
+            }
+
+            if ($request->search) {
+                $search = $request->search;
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('title', 'like', '%' . $search . '%')
+                        ->orWhere('description', 'like', '%' . $search . '%')
+                        ->orWhereHas('user', function ($userQuery) use ($search) {
+                            $userQuery->where('name', 'like', '%' . $search . '%')
+                                ->orWhere('email', 'like', '%' . $search . '%');
+                        });
+                });
+            }
+        };
+
+        $applyCommonFilters($query);
+
+        $inactiveStatuses = ['paused', 'expired', 'suspended', 'draft'];
 
         if ($request->status && $request->status !== 'all') {
-            $query->where('status', $request->status);
+            if ($request->status === 'inactive') {
+                $query->whereIn('status', $inactiveStatuses);
+            } else {
+                $query->where('status', $request->status);
+            }
         }
 
-        if ($request->category_id) {
-            $query->where('category_id', $request->category_id);
-        }
+        $perPage = (int) ($request->per_page ?: 20);
+        $perPage = max(5, min($perPage, 100));
 
-        if ($request->verification_status && $request->verification_status !== 'all') {
-            $query->where('verification_status', $request->verification_status);
-        }
+        $ads = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
-        if ($request->processing_status && $request->processing_status !== 'all') {
-            $query->where('processing_status', $request->processing_status);
-        }
+        $countsQuery = Ad::query();
+        $applyCommonFilters($countsQuery);
+        $rawCounts = $countsQuery->select('status', DB::raw('COUNT(*) as aggregate'))
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
 
-        if ($request->search) {
-            $query->where(function($q) use ($request) {
-                $q->where('title', 'like', '%' . $request->search . '%')
-                  ->orWhere('description', 'like', '%' . $request->search . '%');
-            });
-        }
+        $statusCounts = [
+            'all' => (int) $rawCounts->sum(),
+            'active' => (int) ($rawCounts['active'] ?? 0),
+            'pending' => (int) ($rawCounts['pending'] ?? 0),
+            'rejected' => (int) ($rawCounts['rejected'] ?? 0),
+            'sold' => (int) ($rawCounts['sold'] ?? 0),
+            'inactive' => (int) collect($inactiveStatuses)->sum(fn ($status) => (int) ($rawCounts[$status] ?? 0)),
+        ];
 
-        $ads = $query->orderBy('created_at', 'desc')->paginate(20);
-
-        return response()->json($ads);
+        return response()->json(array_merge($ads->toArray(), [
+            'status_counts' => $statusCounts,
+        ]));
     }
 
     // Auto-approve pending ads based on settings
@@ -542,22 +622,46 @@ class AdminController extends Controller
     // Users Management
     public function users(Request $request)
     {
-        $query = User::query();
+        $query = User::query()->withCount('ads');
 
         if ($request->search) {
-            $query->where(function($q) use ($request) {
-                $q->where('name', 'like', '%' . $request->search . '%')
-                  ->orWhere('email', 'like', '%' . $request->search . '%');
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                  ->orWhere('email', 'like', '%' . $search . '%')
+                  ->orWhere('phone', 'like', '%' . $search . '%');
             });
         }
 
-        if ($request->role) {
+        if ($request->role && $request->role !== 'all') {
             $query->where('role', $request->role);
         }
 
-        $users = $query->orderBy('created_at', 'desc')->paginate(20);
+        if ($request->status && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+
+        $perPage = (int) ($request->per_page ?: 20);
+        $perPage = max(5, min($perPage, 100));
+
+        $users = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
         return response()->json($users);
+    }
+
+    public function showUser($id)
+    {
+        $user = User::withCount('ads')->findOrFail($id);
+        $ads = Ad::with(['category', 'location', 'images'])
+            ->where('user_id', $user->id)
+            ->orderBy('created_at', 'desc')
+            ->limit(10)
+            ->get();
+
+        return response()->json([
+            'user' => $user,
+            'recent_ads' => $ads,
+        ]);
     }
 
     public function updateUser(Request $request, $id)
@@ -638,11 +742,15 @@ class AdminController extends Controller
     // Categories Management
     public function categories(Request $request)
     {
-        $all = Category::with(['children' => function ($q) {
-            $q->with(['children' => function ($qq) {
-                $qq->orderBy('sort_order')->orderBy('name');
-            }])->orderBy('sort_order')->orderBy('name');
-        }])->orderBy('sort_order')->orderBy('name')->get();
+        $all = Category::withCount(['ads', 'children'])
+            ->with(['children' => function ($q) {
+                $q->withCount(['ads', 'children'])->with(['children' => function ($qq) {
+                    $qq->withCount(['ads', 'children'])->orderBy('sort_order')->orderBy('name');
+                }])->orderBy('sort_order')->orderBy('name');
+            }])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
 
         $parents = $all->whereNull('parent_id')->values();
         return response()->json([
@@ -697,6 +805,7 @@ class AdminController extends Controller
             'icon' => 'nullable|string',
             'image' => 'nullable|string',
             'description' => 'nullable|string',
+            'parent_id' => 'sometimes|nullable|integer|exists:categories,id|not_in:' . $id,
             'is_active' => 'sometimes|boolean',
             'is_featured' => 'sometimes|boolean',
             'is_trending' => 'sometimes|boolean',
@@ -794,20 +903,112 @@ class AdminController extends Controller
     // Reports
     public function reports(Request $request)
     {
-        $reports = DB::table('reports')
-            ->join('users', 'reports.user_id', '=', 'users.id')
-            ->join('ads', 'reports.ad_id', '=', 'ads.id')
-            ->select('reports.*', 'users.name as reporter_name', 'ads.title as ad_title')
-            ->orderBy('reports.created_at', 'desc')
-            ->paginate(20);
+        $buildQuery = function () use ($request) {
+            $query = DB::table('reports')
+                ->leftJoin('users', 'reports.user_id', '=', 'users.id')
+                ->leftJoin('ads', 'reports.ad_id', '=', 'ads.id')
+                ->leftJoin('users as sellers', 'ads.user_id', '=', 'sellers.id')
+                ->select(
+                    'reports.*',
+                    'users.name as reporter_name',
+                    'users.email as reporter_email',
+                    'users.avatar as reporter_avatar',
+                    'ads.title as ad_title',
+                    'ads.slug as ad_slug',
+                    'ads.price as ad_price',
+                    'ads.currency as ad_currency',
+                    'ads.status as ad_status',
+                    'sellers.name as seller_name',
+                    DB::raw("(select url from ad_images where ad_images.ad_id = ads.id order by is_primary desc, sort_order asc limit 1) as ad_image")
+                );
 
-        return response()->json($reports);
+            if ($request->status && $request->status !== 'all') {
+                $requestedStatus = $request->status === 'under_review' ? 'reviewed' : $request->status;
+                $query->where('reports.status', $requestedStatus);
+            }
+
+            if ($request->search) {
+                $search = $request->search;
+                $query->where(function ($sub) use ($search) {
+                    $sub->where('reports.reason', 'like', '%' . $search . '%')
+                        ->orWhere('reports.description', 'like', '%' . $search . '%')
+                        ->orWhere('ads.title', 'like', '%' . $search . '%')
+                        ->orWhere('users.name', 'like', '%' . $search . '%')
+                        ->orWhere('users.email', 'like', '%' . $search . '%');
+                });
+            }
+
+            return $query;
+        };
+
+        $perPage = (int) ($request->per_page ?: 20);
+        $perPage = max(5, min($perPage, 100));
+
+        $reports = $buildQuery()->orderBy('reports.created_at', 'desc')->paginate($perPage);
+
+        $reports->setCollection(
+            $reports->getCollection()->map(function ($report) {
+                $row = (array) $report;
+                $row['reporter'] = $row['reporter_name'] ?? null;
+                $row['ad'] = [
+                    'id' => $row['ad_id'] ?? null,
+                    'title' => $row['ad_title'] ?? null,
+                    'slug' => $row['ad_slug'] ?? null,
+                    'price' => $row['ad_price'] ?? null,
+                    'currency' => $row['ad_currency'] ?? null,
+                    'status' => $row['ad_status'] ?? null,
+                    'image' => $row['ad_image'] ?? null,
+                    'seller' => $row['seller_name'] ?? null,
+                ];
+                return $row;
+            })
+        );
+
+        $rawCounts = $buildQuery()
+            ->reorder()
+            ->select('reports.status', DB::raw('COUNT(*) as aggregate'))
+            ->groupBy('reports.status')
+            ->pluck('aggregate', 'reports.status');
+
+        $statusCounts = [
+            'all' => (int) $rawCounts->sum(),
+            'pending' => (int) ($rawCounts['pending'] ?? 0),
+            'reviewed' => (int) ($rawCounts['reviewed'] ?? 0),
+            'resolved' => (int) ($rawCounts['resolved'] ?? 0),
+            'dismissed' => (int) ($rawCounts['dismissed'] ?? 0),
+        ];
+
+        return response()->json(array_merge($reports->toArray(), [
+            'status_counts' => $statusCounts,
+        ]));
     }
 
-    public function resolveReport($id)
+    public function resolveReport(Request $request, $id)
     {
-        DB::table('reports')->where('id', $id)->update(['status' => 'resolved']);
+        $this->updateReportStatus($request, $id, 'resolved');
         return response()->json(['message' => 'Report resolved']);
+    }
+
+    public function reviewReport(Request $request, $id)
+    {
+        $this->updateReportStatus($request, $id, 'reviewed');
+        return response()->json(['message' => 'Report marked as under review']);
+    }
+
+    public function dismissReport(Request $request, $id)
+    {
+        $this->updateReportStatus($request, $id, 'dismissed');
+        return response()->json(['message' => 'Report dismissed']);
+    }
+
+    protected function updateReportStatus(Request $request, $id, string $status): void
+    {
+        DB::table('reports')->where('id', $id)->update([
+            'status' => $status,
+            'reviewed_by' => $request->user()?->id,
+            'reviewed_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     // Analytics
@@ -1037,10 +1238,13 @@ class AdminController extends Controller
         $pendingAdsCount = \App\Models\AdminNotification::where('type', 'new_ad_pending')
             ->where('is_read', false)
             ->count();
+
+        $unreadCount = \App\Models\AdminNotification::where('is_read', false)->count();
         
         return response()->json([
             'data' => $notifications,
             'pending_ads_count' => $pendingAdsCount,
+            'unread_count' => $unreadCount,
         ]);
     }
     
@@ -1050,6 +1254,13 @@ class AdminController extends Controller
         $notification = \App\Models\AdminNotification::findOrFail($id);
         $notification->update(['is_read' => true]);
         
+        return response()->json(['success' => true]);
+    }
+
+    public function markAllNotificationsRead()
+    {
+        \App\Models\AdminNotification::where('is_read', false)->update(['is_read' => true]);
+
         return response()->json(['success' => true]);
     }
 

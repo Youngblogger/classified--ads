@@ -25,8 +25,18 @@ class BroadcastController extends Controller
 
     public function show($id)
     {
-        $broadcast = Broadcast::with('notifications.user')->findOrFail($id);
-        return response()->json($broadcast);
+        $broadcast = Broadcast::with('creator')->findOrFail($id);
+
+        $notifications = Notification::with('user')
+            ->where('type', 'broadcast')
+            ->where('data->broadcast_id', (int) $id)
+            ->orderBy('created_at', 'desc')
+            ->limit(100)
+            ->get();
+
+        return response()->json(array_merge($broadcast->toArray(), [
+            'notifications' => $notifications,
+        ]));
     }
 
     public function store(Request $request)
@@ -35,13 +45,15 @@ class BroadcastController extends Controller
             'title' => 'required|string|max:255',
             'message' => 'required|string|max:1000',
             'recipient_type' => 'required|in:all,users,admins,verified',
+            'type' => 'sometimes|in:info,warning,success,error',
         ]);
 
         $broadcast = Broadcast::create([
             'created_by' => $request->user()->id,
             'title' => $validated['title'],
             'message' => $validated['message'],
-            'target' => $validated['recipient_type'],
+            'type' => $validated['type'] ?? 'info',
+            'target' => $validated['recipient_type'] === 'verified' ? 'specific' : $validated['recipient_type'],
             'status' => 'sent',
             'sent_at' => now(),
         ]);
@@ -63,6 +75,11 @@ class BroadcastController extends Controller
         }
 
         $recipients = $query->get();
+
+        if ($validated['recipient_type'] === 'verified') {
+            $broadcast->update(['target_users' => $recipients->pluck('id')->values()->all()]);
+        }
+
         $count = 0;
         $emailsSent = 0;
 
@@ -82,7 +99,7 @@ class BroadcastController extends Controller
             }
         }
 
-        $broadcast->update(['recipient_count' => $count]);
+        $broadcast->update(['recipients_count' => $count]);
 
         return response()->json([
             'message' => 'Broadcast sent',

@@ -29,7 +29,7 @@ export default function AdminLoginPage() {
           if (userData.role === 'admin') {
             setAlreadyAuthenticated(true);
             redirectTimerRef.current = setTimeout(() => {
-              router.replace('/admin/ads-moderation');
+              router.replace('/admin');
             }, 2000);
             return;
           }
@@ -74,7 +74,7 @@ export default function AdminLoginPage() {
           <p className="text-gray-400 mt-2">You are already authenticated as admin. Redirecting to dashboard...</p>
           <div className="mt-6 flex gap-3 justify-center">
             <button
-              onClick={() => router.replace('/admin/ads-moderation')}
+              onClick={() => router.replace('/admin')}
               className="px-5 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl transition-colors"
             >
               Go to Dashboard
@@ -139,7 +139,7 @@ export default function AdminLoginPage() {
           version: 0
         }));
         
-        router.replace('/admin/ads-moderation');
+        router.replace('/admin');
         return;
       }
 

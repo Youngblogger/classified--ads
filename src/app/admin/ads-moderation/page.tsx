@@ -1173,7 +1173,12 @@ export default function AdsModerationPage() {
         });
         if (statusFilter !== 'all') sbParams.append('status', statusFilter);
         if (searchTerm) sbParams.append('search', searchTerm);
-        const sbRes = await fetch(`/api/admin/ads/all?${sbParams}`);
+        const sbRes = await fetch(`/api/admin/ads/all?${sbParams}`, {
+          headers: {
+            'Authorization': `Bearer ${getToken()}`,
+            'Accept': 'application/json',
+          },
+        });
         const sbData = sbRes.ok ? await sbRes.json() : null;
         if (sbRes.ok && sbData) {
           const rawListings = sbData.data || [];
