@@ -82,7 +82,7 @@ class AuthController extends Controller
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
             'name' => 'nullable|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
+            'email' => 'required|string|email|max:255',
             'password' => 'required|string|min:8|confirmed',
             'phone' => 'nullable|string|max:20',
         ]);
@@ -105,24 +105,43 @@ class AuthController extends Controller
             $displayName = 'User';
         }
 
-        $user = User::create([
-            'name' => $displayName,
-            'first_name' => $firstName ?: null,
-            'last_name' => $lastName ?: null,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'phone' => $request->phone,
-            'email_verified_at' => null,
-            'verified' => false,
-        ]);
+        $existingUser = User::where('email', $request->email)->first();
+        if ($existingUser) {
+            if ($existingUser->isVerifiedAccount()) {
+                return response()->json([
+                    'errors' => ['email' => ['The email has already been taken.']],
+                ], 422);
+            }
 
-        WelcomeAccountService::handleAccountRegistration($user);
+            // Preserve the existing unverified account and reissue verification.
+            $existingUser->update([
+                'name' => $displayName,
+                'first_name' => $firstName ?: null,
+                'last_name' => $lastName ?: null,
+                'password' => Hash::make($request->password),
+                'phone' => $request->phone,
+            ]);
+            $user = $existingUser;
+        } else {
+            $user = User::create([
+                'name' => $displayName,
+                'first_name' => $firstName ?: null,
+                'last_name' => $lastName ?: null,
+                'email' => $request->email,
+                'password' => Hash::make($request->password),
+                'phone' => $request->phone,
+                'email_verified_at' => null,
+                'verified' => false,
+            ]);
 
-        // Send email notification to admin about new user registration
-        try {
-            AdminEmailNotificationService::newUserRegistered($user);
-        } catch (\Exception $e) {
-            // Log error but don't fail the request
+            WelcomeAccountService::handleAccountRegistration($user);
+
+            // Send email notification to admin about new user registration
+            try {
+                AdminEmailNotificationService::newUserRegistered($user);
+            } catch (\Exception $e) {
+                // Log error but don't fail the request
+            }
         }
 
         UserVerification::updateOrCreate(

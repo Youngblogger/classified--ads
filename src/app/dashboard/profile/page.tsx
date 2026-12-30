@@ -119,8 +119,8 @@ export default function ProfilePage() {
   const isPhoneVerified = Boolean(user?.phone_verified_at);
 
   const detailRows: { label: string; value: string; icon?: LucideIcon }[] = [
-    { label: 'Full name', value: user?.name || displayName },
     { label: 'Display name', value: user?.review_display_name || '' },
+    { label: 'Full name', value: user?.name || displayName },
     { label: 'Email', value: user?.email || '', icon: Mail },
     { label: 'Phone', value: user?.phone || '', icon: Phone },
     { label: 'Gender', value: genderLabel },
@@ -545,6 +545,22 @@ export default function ProfilePage() {
             <h2 className="mb-4 text-sm font-semibold text-gray-900">Personal information</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
+                <label htmlFor="profile-review-name" className={labelClass}>
+                  Display name
+                </label>
+                <input
+                  id="profile-review-name"
+                  name="review_display_name"
+                  value={form.review_display_name}
+                  onChange={(e) => updateField('review_display_name', e.target.value)}
+                  onBlur={() => void persistProfile(formRef.current)}
+                  maxLength={30}
+                  placeholder="Optional"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
                 <label htmlFor="profile-name" className={labelClass}>
                   Full name
                 </label>
@@ -560,22 +576,6 @@ export default function ProfilePage() {
                     autoComplete="name"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label htmlFor="profile-review-name" className={labelClass}>
-                  Display name
-                </label>
-                <input
-                  id="profile-review-name"
-                  name="review_display_name"
-                  value={form.review_display_name}
-                  onChange={(e) => updateField('review_display_name', e.target.value)}
-                  onBlur={() => void persistProfile(formRef.current)}
-                  maxLength={30}
-                  placeholder="Optional"
-                  className={inputClass}
-                />
               </div>
 
               <div>
