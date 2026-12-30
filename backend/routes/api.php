@@ -47,8 +47,6 @@ Route::get('/health', function () {
 // These routes match what the frontend calls at fetch('/api/admin/watermark')
 // and work both when routed through Next.js (dev) or directly to Laravel (production).
 Route::get('/admin/watermark', [WatermarkController::class, 'index']);
-Route::put('/admin/watermark', [WatermarkController::class, 'update']);
-Route::post('/admin/watermark/logo', [WatermarkController::class, 'uploadLogo']);
 
 // Public auth routes
 Route::prefix('auth')->group(function () {
@@ -174,6 +172,14 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     Route::get('/watermark', [WatermarkController::class, 'index']);
     Route::put('/watermark', [WatermarkController::class, 'update']);
     Route::post('/watermark/logo', [WatermarkController::class, 'uploadLogo']);
+    Route::post('/watermark/regenerate', [WatermarkController::class, 'regenerate']);
+
+    // Category fields management (admin UI uses the stealth path)
+    Route::get('/category-fields', [CategoryFieldController::class, 'index']);
+    Route::post('/category-fields', [CategoryFieldController::class, 'store']);
+    Route::post('/category-fields/reorder', [CategoryFieldController::class, 'reorder']);
+    Route::put('/category-fields/{field}', [CategoryFieldController::class, 'update']);
+    Route::delete('/category-fields/{field}', [CategoryFieldController::class, 'destroy']);
     Route::get('/fonts', [FontController::class, 'index']);
     Route::post('/fonts', [FontController::class, 'store']);
     Route::delete('/fonts/{id}', [FontController::class, 'destroy']);
@@ -226,6 +232,10 @@ Route::prefix('admin')->middleware([\App\Http\Middleware\SecureAdminAuth::class,
     Route::get('/me', [AdminAuthController::class, 'me']);
     Route::post('/refresh', [AdminAuthController::class, 'refresh']);
     Route::get('/activity-logs', [AdminAuthController::class, 'activityLogs']);
+    // Legacy admin watermark write paths kept protected for backward compatibility.
+    Route::put('/watermark', [WatermarkController::class, 'update']);
+    Route::post('/watermark/logo', [WatermarkController::class, 'uploadLogo']);
+    Route::post('/watermark/regenerate', [WatermarkController::class, 'regenerate']);
 });
 
 // Protected auth routes
@@ -253,7 +263,7 @@ Route::get('/filters/meta', [\App\Http\Controllers\Api\FilterMetaController::cla
     ->middleware('cache-response:120');
 
 // Category fields management (protected - admin only)
-Route::prefix('category-fields')->middleware('auth.api')->group(function () {
+Route::prefix('category-fields')->middleware([\App\Http\Middleware\SecureAdminAuth::class, \App\Http\Middleware\AdminIpRestriction::class])->group(function () {
     Route::get('/', [CategoryFieldController::class, 'index']);
     Route::post('/', [CategoryFieldController::class, 'store']);
     Route::put('/{field}', [CategoryFieldController::class, 'update']);
@@ -279,7 +289,7 @@ Route::prefix('icons')->group(function () {
     Route::get('/category/{category}', [IconController::class, 'getByCategory']);
     Route::get('/custom', [IconController::class, 'listCustom']);
 });
-Route::prefix('icons')->middleware('auth.api')->group(function () {
+Route::prefix('icons')->middleware([\App\Http\Middleware\SecureAdminAuth::class, \App\Http\Middleware\AdminIpRestriction::class])->group(function () {
     Route::post('/upload', [IconController::class, 'uploadCustom']);
     Route::delete('/custom/{id}', [IconController::class, 'deleteCustom']);
 });
@@ -305,7 +315,7 @@ Route::middleware('auth.api')->group(function () {
 Route::post('/uploads/image', [App\Http\Controllers\Api\ImageUploadController::class, 'upload'])->middleware(['auth.api', 'throttle:20,1']);
 
 Route::get('/homepage', [App\Http\Controllers\Api\HomepageController::class, 'index'])->middleware(['throttle:homepage', 'cache-response:600']);
-Route::get('/homepage/clear-cache', [App\Http\Controllers\Api\HomepageController::class, 'clearCache'])->middleware('auth.api');
+Route::get('/homepage/clear-cache', [App\Http\Controllers\Api\HomepageController::class, 'clearCache'])->middleware([\App\Http\Middleware\SecureAdminAuth::class, \App\Http\Middleware\AdminIpRestriction::class]);
 
 Route::prefix('ads')->middleware(['throttle:public-api', 'cache-response:300'])->group(function () {
     Route::get('/', [AdController::class, 'index']);

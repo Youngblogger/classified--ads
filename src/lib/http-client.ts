@@ -81,7 +81,7 @@ const BASE_URL = IS_LOCALHOST ? '/api-backend' : (process.env.NEXT_PUBLIC_API_UR
 
 function resolveUrl(pathOrUrl: string, params?: RequestConfig['params']): string {
   const isFullUrl = pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://');
-  let url = isFullUrl ? pathOrUrl : `${BASE_URL}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
+  let url = isFullUrl ? pathOrUrl : `${BASE_URL}/${pathOrUrl.replace(/^\/+/, '')}`;
 
   if (params) {
     const qs = Object.entries(params)

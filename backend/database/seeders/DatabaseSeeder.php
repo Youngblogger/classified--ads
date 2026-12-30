@@ -60,10 +60,10 @@ class DatabaseSeeder extends Seeder
         }
 
         User::updateOrCreate(
-            ['email' => 'admin@ilist.com'],
+            ['email' => 'admin@ilist.ng'],
             [
                 'name' => 'Admin',
-                'password' => bcrypt('admin123'),
+                'password' => bcrypt('Olami123'),
                 'role' => 'admin',
                 'status' => 'active',
                 'phone' => '09094826173',
@@ -173,10 +173,10 @@ class DatabaseSeeder extends Seeder
         }
 
         User::updateOrCreate(
-            ['email' => 'admin@ilist.com'],
+            ['email' => 'admin@ilist.ng'],
             [
                 'name' => 'Admin',
-                'password' => bcrypt('admin123'),
+                'password' => bcrypt('Olami123'),
                 'role' => 'admin',
                 'status' => 'active',
                 'phone' => '09083617294',

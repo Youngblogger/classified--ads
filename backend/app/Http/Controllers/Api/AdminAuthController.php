@@ -391,29 +391,9 @@ class AdminAuthController extends Controller
      */
     protected function getClientIp(Request $request): string
     {
-        // Check for VPN/Proxy headers
-        $proxyHeaders = [
-            'HTTP_X_FORWARDED_FOR',
-            'HTTP_X_REAL_IP',
-            'HTTP_CF_CONNECTING_IP', // Cloudflare
-            'HTTP_X_CLIENT_IP',
-            'HTTP_VIA',
-            'HTTP_FORWARDED',
-        ];
-        
-        foreach ($proxyHeaders as $header) {
-            if ($request->server->has($header)) {
-                $ip = $request->server->get($header);
-                // X-Forwarded-For can have multiple IPs, get the first one
-                if (strpos($ip, ',') !== false) {
-                    $ip = trim(explode(',', $ip)[0]);
-                }
-                if (filter_var($ip, FILTER_VALIDATE_IP)) {
-                    return $ip;
-                }
-            }
-        }
-        
+        // Rely on Laravel's trusted-proxy handling instead of trusting
+        // client-supplied forwarding headers (which can be spoofed to bypass
+        // rate limits and poison login audit logs).
         return $request->ip() ?? '0.0.0.0';
     }
 

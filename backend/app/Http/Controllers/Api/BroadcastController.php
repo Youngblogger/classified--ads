@@ -7,6 +7,7 @@ use App\Models\Broadcast;
 use App\Models\User;
 use App\Models\Notification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class BroadcastController extends Controller
 {
@@ -29,10 +30,11 @@ class BroadcastController extends Controller
 
         $notifications = Notification::with('user')
             ->where('type', 'broadcast')
-            ->where('data->broadcast_id', (int) $id)
             ->orderBy('created_at', 'desc')
-            ->limit(100)
-            ->get();
+            ->get()
+            ->filter(fn ($notification) => (int) ($notification->data['broadcast_id'] ?? 0) === (int) $id)
+            ->take(100)
+            ->values();
 
         return response()->json(array_merge($broadcast->toArray(), [
             'notifications' => $notifications,
@@ -48,20 +50,85 @@ class BroadcastController extends Controller
             'type' => 'sometimes|in:info,warning,success,error',
         ]);
 
-        $broadcast = Broadcast::create([
-            'created_by' => $request->user()->id,
-            'title' => $validated['title'],
-            'message' => $validated['message'],
-            'type' => $validated['type'] ?? 'info',
-            'target' => $validated['recipient_type'] === 'verified' ? 'specific' : $validated['recipient_type'],
-            'status' => 'sent',
-            'sent_at' => now(),
-        ]);
+        $recipients = $this->resolveRecipients($validated['recipient_type']);
 
-        // Get recipients
+        $broadcast = DB::transaction(function () use ($request, $validated, $recipients) {
+            $broadcast = Broadcast::create([
+                'created_by' => $request->user()->id,
+                'title' => $validated['title'],
+                'message' => $validated['message'],
+                'type' => $validated['type'] ?? 'info',
+                'target' => $validated['recipient_type'] === 'verified' ? 'specific' : $validated['recipient_type'],
+                'status' => 'sent',
+                'sent_at' => now(),
+                'target_users' => $validated['recipient_type'] === 'verified'
+                    ? $recipients->pluck('id')->values()->all()
+                    : null,
+                'recipients_count' => $recipients->count(),
+            ]);
+
+            $this->deliverToRecipients($broadcast, $recipients);
+
+            return $broadcast->fresh();
+        });
+
+        return response()->json([
+            'message' => 'Broadcast sent',
+            'broadcast' => $broadcast,
+            'recipient_count' => $broadcast->recipients_count,
+            'emails_sent' => $this->lastEmailsSent,
+        ], 201);
+    }
+
+    public function resend($id)
+    {
+        $broadcast = Broadcast::findOrFail($id);
+
+        $recipients = $this->resolveBroadcastRecipients($broadcast);
+
+        DB::transaction(function () use ($broadcast, $recipients) {
+            $broadcast->update([
+                'status' => 'sent',
+                'sent_at' => now(),
+                'recipients_count' => $recipients->count(),
+            ]);
+
+            $this->deliverToRecipients($broadcast, $recipients);
+        });
+
+        return response()->json([
+            'message' => 'Broadcast resent',
+            'broadcast' => $broadcast->fresh(),
+            'recipient_count' => $recipients->count(),
+            'emails_sent' => $this->lastEmailsSent,
+        ]);
+    }
+
+    public function destroy($id)
+    {
+        $broadcast = Broadcast::findOrFail($id);
+
+        DB::transaction(function () use ($broadcast, $id) {
+            // Delete related notifications (filter in PHP for portability across DB drivers).
+            $notificationIds = Notification::where('type', 'broadcast')
+                ->get()
+                ->filter(fn ($notification) => (int) ($notification->data['broadcast_id'] ?? 0) === (int) $id)
+                ->pluck('id');
+            Notification::whereIn('id', $notificationIds)->delete();
+
+            $broadcast->delete();
+        });
+
+        return response()->json(['message' => 'Broadcast deleted']);
+    }
+
+    protected int $lastEmailsSent = 0;
+
+    protected function resolveRecipients(string $recipientType)
+    {
         $query = User::query();
-        
-        switch ($validated['recipient_type']) {
+
+        switch ($recipientType) {
             case 'admins':
                 $query->where('role', 'admin');
                 break;
@@ -74,62 +141,39 @@ class BroadcastController extends Controller
             // 'all' - no filter
         }
 
-        $recipients = $query->get();
+        return $query->get();
+    }
 
-        if ($validated['recipient_type'] === 'verified') {
-            $broadcast->update(['target_users' => $recipients->pluck('id')->values()->all()]);
+    protected function resolveBroadcastRecipients(Broadcast $broadcast)
+    {
+        if ($broadcast->target === 'specific') {
+            $ids = is_array($broadcast->target_users) ? $broadcast->target_users : [];
+
+            return User::whereIn('id', $ids)->get();
         }
 
-        $count = 0;
+        return $this->resolveRecipients($broadcast->target);
+    }
+
+    protected function deliverToRecipients(Broadcast $broadcast, $recipients): void
+    {
         $emailsSent = 0;
 
         foreach ($recipients as $user) {
             \App\Services\NotificationService::send(
                 $user->id,
                 'broadcast',
-                $validated['title'],
-                $validated['message'],
+                $broadcast->title,
+                $broadcast->message,
                 ['broadcast_id' => $broadcast->id],
                 false
             );
-            $count++;
 
-            if ($user->role !== 'admin' && \App\Services\NotificationService::sendMarketingEmail($user, $validated['title'], $validated['message'])) {
+            if ($user->role !== 'admin' && \App\Services\NotificationService::sendMarketingEmail($user, $broadcast->title, $broadcast->message)) {
                 $emailsSent++;
             }
         }
 
-        $broadcast->update(['recipients_count' => $count]);
-
-        return response()->json([
-            'message' => 'Broadcast sent',
-            'broadcast' => $broadcast,
-            'recipient_count' => $count,
-            'emails_sent' => $emailsSent,
-        ], 201);
-    }
-
-    public function resend($id)
-    {
-        $broadcast = Broadcast::findOrFail($id);
-
-        $broadcast->update([
-            'status' => 'sent',
-            'sent_at' => now(),
-        ]);
-
-        return response()->json(['message' => 'Broadcast resent', 'broadcast' => $broadcast]);
-    }
-
-    public function destroy($id)
-    {
-        $broadcast = Broadcast::findOrFail($id);
-        
-        // Delete related notifications
-        Notification::where('data->broadcast_id', $id)->delete();
-        
-        $broadcast->delete();
-
-        return response()->json(['message' => 'Broadcast deleted']);
+        $this->lastEmailsSent = $emailsSent;
     }
 }

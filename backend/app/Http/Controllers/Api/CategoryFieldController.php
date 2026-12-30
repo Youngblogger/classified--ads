@@ -89,6 +89,8 @@ class CategoryFieldController extends Controller
                 'message' => 'Field created successfully',
                 'field' => $field,
             ], 201);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error('Failed to create category field: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to create field', 'message' => $e->getMessage()], 500);
@@ -114,6 +116,8 @@ class CategoryFieldController extends Controller
                 'message' => 'Field updated successfully',
                 'field' => $field,
             ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error('Failed to update category field: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to update field', 'message' => $e->getMessage()], 500);
@@ -144,6 +148,8 @@ class CategoryFieldController extends Controller
             }
 
             return response()->json(['message' => 'Fields reordered successfully']);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error('Failed to reorder fields: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to reorder fields', 'message' => $e->getMessage()], 500);

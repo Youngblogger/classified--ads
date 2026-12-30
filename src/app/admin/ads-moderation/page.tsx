@@ -1209,7 +1209,7 @@ export default function AdsModerationPage() {
         if (!res.ok) {
           if (res.status === 401) {
             toast.error('Session expired');
-            window.location.href = '/admin/login';
+            window.location.href = '/admin';
             return;
           }
         } else {

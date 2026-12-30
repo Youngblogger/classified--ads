@@ -49,6 +49,16 @@ class WatermarkController extends Controller
         return response()->json($settings);
     }
 
+    public function regenerate()
+    {
+        RegenerateAllWatermarksJob::dispatch();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Watermark regeneration queued.',
+        ]);
+    }
+
     public function uploadLogo(Request $request)
     {
         $request->validate([

@@ -105,6 +105,11 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        source: '/admin/login',
+        destination: '/admin',
+        permanent: false,
+      },
+      {
         source: '/ad/ad-undefined',
         destination: '/',
         permanent: false,

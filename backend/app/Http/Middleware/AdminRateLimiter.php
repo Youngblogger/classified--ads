@@ -43,6 +43,11 @@ class AdminRateLimiter
         $response = $next($request);
 
         if ($response instanceof \Symfony\Component\HttpFoundation\Response) {
+            // Successful logins should not consume failed-attempt quota.
+            if ($response->isSuccessful()) {
+                RateLimiter::clear($key);
+            }
+
             $remaining = RateLimiter::remaining($key, $this->maxAttempts);
             
             $response->headers->set('X-RateLimit-Limit', $this->maxAttempts);

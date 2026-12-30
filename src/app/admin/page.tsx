@@ -17,7 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
-import { getAdImageUrl } from '@/lib/utils';
+import { getAdCardImage, getAdImageUrl } from '@/lib/utils';
 import {
   assertOk,
   formatDate,
@@ -246,7 +246,7 @@ export default function AdminDashboardPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {recentAds.map((ad) => {
-                    const image = getAdImageUrl(ad);
+                    const image = getAdCardImage(ad)?.url || '';
                     const seller = ad.user?.name || 'Unknown seller';
                     return (
                       <tr key={ad.id} className="hover:bg-slate-50/60">
@@ -382,7 +382,7 @@ export default function AdminDashboardPage() {
           ) : (
             <ul className="divide-y divide-slate-100">
               {pendingAds.map((ad) => {
-                const image = getAdImageUrl(ad);
+                const image = getAdCardImage(ad)?.url || '';
                 const busy = actionLoading === ad.id;
                 return (
                   <li key={ad.id} className="flex gap-2.5 px-4 py-1">

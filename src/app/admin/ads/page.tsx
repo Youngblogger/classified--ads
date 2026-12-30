@@ -22,7 +22,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
-import { getAdImageUrl } from '@/lib/utils';
+import { getAdCardImage, getAdImageUrl } from '@/lib/utils';
 import {
   assertOk,
   formatDate,
@@ -141,8 +141,8 @@ function AdsPageSkeleton() {
 }
 
 function AdThumb({ ad, size = 'md' }: { ad: AdRecord; size?: 'sm' | 'md' | 'lg' }) {
-  const url = getAdImageUrl(ad);
-  const hasImage = Boolean((ad.images && ad.images.length > 0) || ad.image_url);
+  const url = getAdCardImage(ad)?.url || '';
+  const hasImage = Boolean(url);
   const dims = size === 'sm' ? 'h-10 w-10' : size === 'lg' ? 'h-16 w-16' : 'h-12 w-12';
   return (
     <span className={`${dims} flex flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-slate-400`}>

@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
-import { getAdImageUrl } from '@/lib/utils';
+import { getAdCardImage } from '@/lib/utils';
 import {
   assertOk,
   formatDate,
@@ -632,7 +632,7 @@ function UsersContent() {
               ) : (
                 <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                   {profileAds.map((ad) => {
-                    const image = getAdImageUrl(ad);
+                    const image = getAdCardImage(ad)?.url || '';
                     return (
                       <li key={ad.id} className="flex items-center gap-3 p-3">
                         <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-slate-400">

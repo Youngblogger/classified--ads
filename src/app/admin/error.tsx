@@ -18,7 +18,7 @@ export default function AdminError({
     localStorage.removeItem('admin_token');
     localStorage.removeItem('admin_user');
     localStorage.removeItem('admin-auth-storage');
-    window.location.href = '/admin/login';
+    window.location.href = '/admin';
   };
 
   return (

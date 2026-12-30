@@ -16,7 +16,7 @@ function SessionExpiredContent() {
       setCountdown((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          if (isAdmin) { router.push('/admin/login'); } else { useUIStore.getState().toggleLoginModal(); router.push('/'); }
+          if (isAdmin) { router.push('/admin'); } else { useUIStore.getState().toggleLoginModal(); router.push('/'); }
           return 0;
         }
         return prev - 1;
@@ -54,7 +54,7 @@ function SessionExpiredContent() {
           </p>
           
           <button
-            onClick={() => { if (isAdmin) { window.location.href = '/admin/login'; } else { useUIStore.getState().toggleLoginModal(); window.location.href = '/'; } }}
+            onClick={() => { if (isAdmin) { window.location.href = '/admin'; } else { useUIStore.getState().toggleLoginModal(); window.location.href = '/'; } }}
             className="inline-block w-full py-3 bg-primary-600 text-white rounded-xl hover:bg-primary-700 font-medium transition-colors"
           >
             Continue to Login

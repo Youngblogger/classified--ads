@@ -1365,6 +1365,11 @@ async function adminFetch<T>(path: string, options: RequestInit = {}): Promise<T
     headers: (options.headers as Record<string, string>) || undefined,
   });
   if (res.status < 200 || res.status >= 300) {
+    if (res.status === 401) {
+      const authErr: any = new Error('Your session has expired. Please sign in again to continue.');
+      authErr.status = 401;
+      throw authErr;
+    }
     let message = res.statusText || 'Request failed';
     let data: any = res.data;
     if (typeof data === 'string') {
@@ -1743,10 +1748,8 @@ export const adminApi = {
   },
   regenerateWatermarks: async () => {
     try {
-      const res = await fetch('/api/admin/watermark/regenerate', { method: 'POST' });
-      const json = await res.json();
-      if (res.ok) return sbResponse(json);
-      return sbError(new Error(json?.error || 'Regeneration failed'));
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/watermark/regenerate`);
+      return sbResponse(res || { message: 'Watermarks regenerated' });
     } catch (e: any) { return sbError(e); }
   },
 

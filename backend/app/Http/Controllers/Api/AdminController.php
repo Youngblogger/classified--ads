@@ -13,11 +13,14 @@ use App\Services\NotificationService;
 use App\Services\AdminEmailNotificationService;
 use App\Services\CacheService;
 use App\Services\AuditService;
+use App\Services\ImageStorageService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
 {
@@ -258,10 +261,14 @@ class AdminController extends Controller
         return response()->json(['message' => 'Ad approved', 'ad' => $ad]);
     }
 
-    public function rejectAd($id)
+    public function rejectAd(Request $request, $id)
     {
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:1000',
+        ]);
+
         $ad = Ad::findOrFail($id);
-        $rejectionReason = request('reason', 'Your ad does not meet our listing guidelines.');
+        $rejectionReason = trim((string) ($validated['reason'] ?? '')) ?: 'Your ad does not meet our listing guidelines.';
         $alreadyRejected = $ad->status === 'rejected' && $ad->rejection_reason === $rejectionReason;
         $ad->update([
             'status' => 'rejected',
@@ -309,8 +316,8 @@ class AdminController extends Controller
     public function deleteAd($id)
     {
         $ad = Ad::findOrFail($id);
-        NotificationService::adDeleted($ad, 'Your ad was removed by an administrator.');
         $ad->delete();
+        NotificationService::adDeleted($ad, 'Your ad was removed by an administrator.');
         return response()->json(['success' => true, 'message' => 'Ad deleted']);
     }
 
@@ -366,8 +373,8 @@ class AdminController extends Controller
             'price' => 'sometimes|numeric',
             'category_id' => 'sometimes|exists:categories,id',
             'location_id' => 'sometimes|exists:locations,id',
-            'state' => 'sometimes|string|max:100',
-            'lga' => 'sometimes|string|max:100',
+            'state' => 'sometimes|nullable|string|max:100',
+            'lga' => 'sometimes|nullable|string|max:100',
             'attributes' => 'sometimes|array',
             'edited_by_admin' => 'sometimes|boolean',
         ]);
@@ -465,6 +472,15 @@ class AdminController extends Controller
             'images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:5120',
         ]);
 
+        $maxImages = (int) (DB::table('settings')->where('key', 'max_images_per_ad')->value('value') ?: 6);
+        $existingCount = $ad->images()->count();
+        if ($existingCount + count($request->file('images')) > max(1, $maxImages)) {
+            return response()->json([
+                'success' => false,
+                'message' => "This advertisement can have at most {$maxImages} images.",
+            ], 422);
+        }
+
         $storage = app(ImageStorageService::class);
         $uploadedImages = [];
 
@@ -558,7 +574,15 @@ class AdminController extends Controller
             'image_ids' => 'required|array',
             'image_ids.*' => 'integer|exists:ad_images,id'
         ]);
-        
+
+        $ownedImageIds = $ad->images()->pluck('id')->map(fn ($imageId) => (int) $imageId)->all();
+        $foreignImageIds = array_diff(array_map('intval', $validated['image_ids']), $ownedImageIds);
+        if (!empty($foreignImageIds)) {
+            throw ValidationException::withMessages([
+                'image_ids' => ['One or more images do not belong to this advertisement.'],
+            ]);
+        }
+
         // Update order - first image becomes primary
         $firstImage = true;
         foreach ($validated['image_ids'] as $imageId) {
@@ -611,10 +635,12 @@ class AdminController extends Controller
         ]);
 
         $ads = Ad::whereIn('id', $validated['ids'])->get();
+        DB::transaction(function () use ($ads, $validated) {
+            Ad::whereIn('id', $validated['ids'])->delete();
+        });
         foreach ($ads as $ad) {
             NotificationService::adDeleted($ad, 'Your ad was removed by an administrator.');
         }
-        Ad::whereIn('id', $validated['ids'])->delete();
 
         return response()->json(['message' => 'Ads deleted successfully', 'count' => count($validated['ids'])]);
     }
@@ -667,6 +693,7 @@ class AdminController extends Controller
     public function updateUser(Request $request, $id)
     {
         $user = User::findOrFail($id);
+        $currentAdminId = $request->user()?->id;
         $wasVerified = $user->verified;
         
         $validated = $request->validate([
@@ -677,7 +704,41 @@ class AdminController extends Controller
             'verified' => 'sometimes|boolean',
         ]);
 
+        // Prevent an admin from demoting/deactivating themselves or removing the last admin.
+        $newRole = $validated['role'] ?? $user->role;
+        $newStatus = $validated['status'] ?? $user->status;
+        if ($currentAdminId && (int) $currentAdminId === (int) $user->id) {
+            if ($newRole !== 'admin' || $newStatus !== 'active') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You cannot change your own admin role or deactivate your own account.',
+                ], 422);
+            }
+        }
+        if ($user->role === 'admin' && $newStatus !== 'active') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Administrator accounts cannot be deactivated.',
+            ], 422);
+        }
+        if ($user->role === 'admin' && $newRole !== 'admin' && User::where('role', 'admin')->count() <= 1) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot remove the last administrator account.',
+            ], 422);
+        }
+
+        if ($newStatus === 'active') {
+            $validated['suspended_at'] = null;
+            $validated['banned_at'] = null;
+            $validated['ban_reason'] = null;
+        }
+
         $user->update($validated);
+
+        if ($newStatus !== 'active') {
+            $user->tokens()->delete();
+        }
         
         if (isset($validated['verified']) && $validated['verified'] && !$wasVerified) {
             NotificationService::accountVerified($user);
@@ -686,20 +747,52 @@ class AdminController extends Controller
         return response()->json($user);
     }
 
-    public function deleteUser($id)
+    public function deleteUser(Request $request, $id)
     {
         $user = User::findOrFail($id);
+
+        if ($request->user() && (int) $request->user()->id === (int) $user->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You cannot delete your own account.',
+            ], 422);
+        }
+
+        if ($user->role === 'admin') {
+            if (User::where('role', 'admin')->count() <= 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot delete the last administrator account.',
+                ], 422);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Administrator accounts cannot be deleted from user management.',
+            ], 422);
+        }
+
+        $user->tokens()->delete();
         $user->delete();
         return response()->json(['message' => 'User deleted']);
     }
 
-    public function suspendUser($id)
+    public function suspendUser(Request $request, $id)
     {
         $user = User::findOrFail($id);
+
+        if ((int) ($request->user()?->id) === (int) $user->id || $user->role === 'admin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Administrator accounts cannot be suspended.',
+            ], 422);
+        }
+
         $user->update([
             'status' => 'suspended',
             'suspended_at' => now(),
         ]);
+        $user->tokens()->delete();
         
         NotificationService::accountSuspended($user);
         
@@ -708,13 +801,26 @@ class AdminController extends Controller
 
     public function banUser(Request $request, $id)
     {
+        $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+
         $user = User::findOrFail($id);
-        $reason = $request->reason ?? 'Violation of terms';
+
+        if ((int) ($request->user()?->id) === (int) $user->id || $user->role === 'admin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Administrator accounts cannot be banned.',
+            ], 422);
+        }
+
+        $reason = trim((string) ($request->reason ?? '')) ?: 'Violation of terms';
         $user->update([
             'status' => 'banned',
             'banned_at' => now(),
             'ban_reason' => $reason,
         ]);
+        $user->tokens()->delete();
         
         NotificationService::accountBanned($user, $reason);
         
@@ -761,15 +867,17 @@ class AdminController extends Controller
 
     public function reorderCategories(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'items' => 'required|array',
             'items.*.id' => 'required|exists:categories,id',
             'items.*.sort_order' => 'required|integer|min:0',
         ]);
 
-        foreach ($request->items as $item) {
-            Category::where('id', $item['id'])->update(['sort_order' => $item['sort_order']]);
-        }
+        DB::transaction(function () use ($validated) {
+            foreach ($validated['items'] as $item) {
+                Category::where('id', $item['id'])->update(['sort_order' => $item['sort_order']]);
+            }
+        });
 
         Cache::forget('categories_mega_menu');
         return response()->json(['message' => 'Categories reordered']);
@@ -813,25 +921,58 @@ class AdminController extends Controller
             'sort_order' => 'sometimes|integer',
         ]);
 
+        // Prevent category hierarchy cycles (e.g. assigning a descendant as parent).
+        if (!empty($validated['parent_id'])) {
+            $ancestorId = (int) $validated['parent_id'];
+            $visited = [];
+            while ($ancestorId && !isset($visited[$ancestorId])) {
+                if ($ancestorId === (int) $category->id) {
+                    throw ValidationException::withMessages([
+                        'parent_id' => ['A category cannot be moved under itself or one of its subcategories.'],
+                    ]);
+                }
+                $visited[$ancestorId] = true;
+                $ancestorId = (int) (Category::where('id', $ancestorId)->value('parent_id') ?? 0);
+            }
+        }
+
         $category->update($validated);
+        Cache::forget('categories_mega_menu');
         return response()->json($category);
     }
 
     public function deleteCategory($id)
     {
         $category = Category::findOrFail($id);
+
+        if ($category->children()->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot delete a category that has subcategories. Move or delete the subcategories first.',
+            ], 422);
+        }
+
+        if ($category->ads()->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot delete a category that still has linked advertisements. Reassign or remove those ads first.',
+            ], 422);
+        }
+
         $category->delete();
+        Cache::forget('categories_mega_menu');
         return response()->json(['message' => 'Category deleted']);
     }
 
     public function uploadCategoryImage(Request $request)
     {
         $request->validate([
-            'image' => 'required|file|mimes:jpeg,png,jpg,webp,svg|max:2048',
+            'image' => 'required|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
 
         $file = $request->file('image');
-        $filename = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $file->getClientOriginalExtension();
+        $extension = $file->extension() ?: 'jpg';
+        $filename = time() . '_' . Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) . '.' . $extension;
         $path = $file->storeAs('categories', $filename, 'public');
 
         return response()->json([
@@ -903,7 +1044,7 @@ class AdminController extends Controller
     // Reports
     public function reports(Request $request)
     {
-        $buildQuery = function () use ($request) {
+        $buildQuery = function (bool $applyStatusFilter = true) use ($request) {
             $query = DB::table('reports')
                 ->leftJoin('users', 'reports.user_id', '=', 'users.id')
                 ->leftJoin('ads', 'reports.ad_id', '=', 'ads.id')
@@ -922,7 +1063,7 @@ class AdminController extends Controller
                     DB::raw("(select url from ad_images where ad_images.ad_id = ads.id order by is_primary desc, sort_order asc limit 1) as ad_image")
                 );
 
-            if ($request->status && $request->status !== 'all') {
+            if ($applyStatusFilter && $request->status && $request->status !== 'all') {
                 $requestedStatus = $request->status === 'under_review' ? 'reviewed' : $request->status;
                 $query->where('reports.status', $requestedStatus);
             }
@@ -964,7 +1105,7 @@ class AdminController extends Controller
             })
         );
 
-        $rawCounts = $buildQuery()
+        $rawCounts = $buildQuery(false)
             ->reorder()
             ->select('reports.status', DB::raw('COUNT(*) as aggregate'))
             ->groupBy('reports.status')
@@ -1003,6 +1144,11 @@ class AdminController extends Controller
 
     protected function updateReportStatus(Request $request, $id, string $status): void
     {
+        $exists = DB::table('reports')->where('id', $id)->exists();
+        if (!$exists) {
+            abort(404, 'Report not found.');
+        }
+
         DB::table('reports')->where('id', $id)->update([
             'status' => $status,
             'reviewed_by' => $request->user()?->id,
@@ -1094,9 +1240,14 @@ class AdminController extends Controller
     // Top States by Ad Posts with Categories
     public function statesAnalytics(Request $request)
     {
-        $limit = $request->limit ?? 20;
-        $sortBy = $request->sort_by ?? 'total_ads';
-        $sortOrder = $request->sort_order ?? 'desc';
+        $validated = $request->validate([
+            'limit' => 'sometimes|integer|min:1|max:100',
+            'sort_by' => 'sometimes|string|in:total_ads',
+            'sort_order' => 'sometimes|string|in:asc,desc',
+        ]);
+        $limit = (int) ($validated['limit'] ?? 20);
+        $sortBy = $validated['sort_by'] ?? 'total_ads';
+        $sortOrder = $validated['sort_order'] ?? 'desc';
 
         $statesData = Ad::select('locations.name as state_name', 'locations.id as location_id')
             ->join('locations', 'ads.location_id', '=', 'locations.id')
@@ -1203,13 +1354,32 @@ class AdminController extends Controller
 
     public function updateSettings(Request $request)
     {
-        foreach ($request->all() as $key => $value) {
-            DB::table('settings')->updateOrInsert(
-                ['key' => $key],
-                ['value' => $value, 'updated_at' => now()]
-            );
-        }
-        return response()->json(['message' => 'Settings updated']);
+        $validated = $request->validate([
+            'auto_approval_enabled' => 'sometimes|boolean',
+            'approval_duration_minutes' => 'sometimes|integer|min:0|max:1440',
+            'max_images_per_ad' => 'sometimes|integer|min:1|max:50',
+            'ad_expiration_days' => 'sometimes|integer|min:1|max:365',
+        ]);
+
+        DB::transaction(function () use ($validated) {
+            foreach ($validated as $key => $value) {
+                if (is_bool($value)) {
+                    $value = $value ? '1' : '0';
+                }
+
+                DB::table('settings')->updateOrInsert(
+                    ['key' => $key],
+                    ['value' => $value, 'updated_at' => now()]
+                );
+            }
+        });
+
+        $settings = DB::table('settings')->pluck('value', 'key');
+
+        return response()->json([
+            'message' => 'Settings updated',
+            'settings' => $settings,
+        ]);
     }
 
     // Admin Notifications - Get recent admin-relevant notifications

@@ -86,12 +86,12 @@ class IconController extends Controller
     public function uploadCustom(Request $request)
     {
         $request->validate([
-            'icon' => 'required|file|mimes:svg,png|max:1024',
+            'icon' => 'required|image|mimes:png,jpg,jpeg,webp|max:1024',
             'name' => 'required|string|max:100|unique:icons,name',
         ]);
 
         $file = $request->file('icon');
-        $extension = $file->getClientOriginalExtension();
+        $extension = $file->extension() ?: 'png';
         $filename = Str::slug($request->name) . '.' . $extension;
 
         $path = $file->storeAs('icons', $filename, 'public');

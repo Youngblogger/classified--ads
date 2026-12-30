@@ -152,7 +152,16 @@ class SecureAdminAuth
                 'action' => $method . ' ' . $path,
                 'ip_address' => $ip,
                 'user_agent' => $userAgent,
-                'request_data' => json_encode($request->except(['password', 'token', 'secret_key'])),
+                'request_data' => json_encode($request->except([
+                    'password',
+                    'password_confirmation',
+                    'current_password',
+                    'new_password',
+                    'token',
+                    'access_token',
+                    'secret_key',
+                    'admin_secret',
+                ])),
                 'created_at' => Carbon::now(),
                 'updated_at' => Carbon::now(),
             ]);

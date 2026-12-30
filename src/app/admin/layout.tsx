@@ -140,19 +140,15 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     }
 
     try {
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/secure-control-9ja/auth/logout`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/json',
-        },
-      });
+      if (token) {
+        await adminApiClient.post('/secure-control-9ja/auth/logout', undefined, { admin: true });
+      }
     } catch (e) {
       console.log('Logout API error:', e);
     }
 
     adminLogout();
-    window.location.href = '/admin/login';
+    window.location.href = '/admin';
   }, [token, adminLogout]);
 
   const resetInactivityTimer = useCallback(() => {
@@ -195,7 +191,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   }, [isVerified, resetInactivityTimer]);
 
   // Login form state - MUST be before any early returns
-  const [loginEmail, setLoginEmail] = useState('admin@example.com');
+  const [loginEmail, setLoginEmail] = useState('admin@ilist.ng');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginShowPassword, setLoginShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
@@ -271,18 +267,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const isLoginPage = pathname === '/admin/login';
-
   // Verify auth with backend on mount / navigation
   useEffect(() => {
-    if (isLoginPage) {
-      setInitialTokenChecked(true);
-      setAuthChecked(true);
-      setVerifiedUser(null);
-      setIsVerified(false);
-      return;
-    }
-
     const checkAuth = async () => {
       const store = useAdminAuthStore.getState();
       let adminToken: string | null = null;
@@ -305,12 +291,24 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         setIsVerified(true);
 
         try {
-          const resp = await adminApiClient.get('/secure-control-9ja/auth/me');
-          const respData = resp?.data || resp;
-          const profile = respData?.user || respData?.data?.user || respData;
-          if (profile?.role !== 'admin') {
+          const resp = await adminApiClient.get('/secure-control-9ja/auth/me', { admin: true });
+          if (resp?.status === 401 || resp?.status === 403) {
             adminLogout();
             setIsVerified(false);
+            setVerifiedUser(null);
+            setLoginError(
+              resp.status === 401
+                ? 'Your session has expired. Please sign in again to continue.'
+                : (resp?.data?.message || 'Access denied. Admin privileges required.')
+            );
+          } else {
+            const respData = resp?.data || resp;
+            const profile = respData?.user || respData?.data?.user || respData;
+            if (profile?.role !== 'admin') {
+              adminLogout();
+              setIsVerified(false);
+              setVerifiedUser(null);
+            }
           }
         } catch {}
       }
@@ -320,7 +318,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     };
 
     checkAuth();
-  }, [pathname, adminLogout, setAdminUser, isLoginPage]);
+  }, [pathname, adminLogout, setAdminUser]);
 
   // Fetch admin notifications and sidebar counters
   const fetchAdminNotifications = useCallback(async () => {
@@ -425,11 +423,6 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     router.push(`/admin/search?q=${encodeURIComponent(query)}`);
   };
 
-  // Login page bypass - render page's own login component
-  if (isLoginPage) {
-    return <div className="min-h-screen bg-slate-50">{children}</div>;
-  }
-
   // Show loading while verifying auth
   if (!initialTokenChecked || !authChecked) {
     return (
@@ -472,7 +465,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                placeholder="admin@example.com"
+                placeholder="admin@ilist.ng"
                 required
                 autoComplete="off"
               />
@@ -788,7 +781,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                   <div className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
                     <div className="border-b border-slate-100 px-4 py-3">
                       <p className="truncate text-sm font-semibold text-slate-900">{adminName}</p>
-                      <p className="truncate text-xs text-slate-500">{admin?.email || 'admin@example.com'}</p>
+                      <p className="truncate text-xs text-slate-500">{admin?.email || 'admin@ilist.ng'}</p>
                       <span className="mt-2 inline-flex items-center rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-medium text-primary-700 ring-1 ring-inset ring-primary-600/20">
                         Admin
                       </span>
