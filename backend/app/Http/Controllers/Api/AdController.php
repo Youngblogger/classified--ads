@@ -375,6 +375,12 @@ $userId = $request->user()?->id;
             event(new AdSaved($ad));
 
             try {
+                \App\Services\NotificationService::adPublished($ad);
+            } catch (\Throwable $e) {
+                Log::warning('Failed to notify seller about published ad: ' . $e->getMessage());
+            }
+
+            try {
                 \App\Jobs\NotifyFollowersOfNewAdJob::dispatch($ad->id, $user->id);
                 \App\Jobs\CheckSavedSearchesJob::dispatch($ad->id);
             } catch (\Exception $e) {
@@ -573,7 +579,9 @@ $userId = $request->user()?->id;
                 'condition' => 'sometimes|in:new,like_new,good,fair',
                 'phone' => 'sometimes|string|max:20',
                 'whatsapp' => 'nullable|string|max:20',
-                'status' => 'sometimes|in:active,pending,rejected,expired',
+                // Status changes use the dedicated seller/admin lifecycle
+                // endpoints so approval rules and notifications cannot be
+                // bypassed through a regular ad edit.
                 'is_featured' => 'sometimes|boolean',
                 'removed_images' => 'sometimes|string',
                 'images.*' => 'image|mimes:jpg,jpeg,png,webp,gif|max:5120',
@@ -582,7 +590,7 @@ $userId = $request->user()?->id;
             $fillableData = array_intersect_key($validated, array_flip([
                 'title', 'description', 'price', 'negotiable', 'currency',
                 'category_id', 'condition', 'phone', 'whatsapp',
-                'status', 'is_featured', 'state', 'lga',
+                'is_featured', 'state', 'lga',
             ]));
 
             if (isset($validated['negotiable'])) {
@@ -670,6 +678,7 @@ $userId = $request->user()?->id;
         $ad->update(['status' => 'sold']);
 
         CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+        \App\Services\NotificationService::adClosed($ad);
 
         return response()->json([
             'success' => true,
@@ -692,6 +701,7 @@ $userId = $request->user()?->id;
 
         $ad->update(['status' => 'pending']);
         CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+        \App\Services\NotificationService::adPendingReview($ad);
 
         return response()->json([
             'success' => true,
@@ -714,6 +724,7 @@ $userId = $request->user()?->id;
 
         $ad->update(['status' => 'paused']);
         CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+        \App\Services\NotificationService::adPaused($ad);
 
         return response()->json([
             'success' => true,
@@ -736,6 +747,7 @@ $userId = $request->user()?->id;
 
         $ad->update(['status' => 'active']);
         CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+        \App\Services\NotificationService::adReactivated($ad);
 
         return response()->json([
             'success' => true,

@@ -18,7 +18,7 @@ class NotificationService
     public static function preferenceKeyForType(string $type): ?string
     {
         return match ($type) {
-            'ad_approved', 'ad_rejected', 'ad_expiring', 'ad_deleted', 'ad_published', 'ad_pending' => 'ad_activity',
+            'ad_approved', 'ad_rejected', 'ad_expiring', 'ad_deleted', 'ad_published', 'ad_pending', 'ad_paused', 'ad_reactivated', 'ad_closed' => 'ad_activity',
             'new_message' => 'new_message',
             'new_view' => 'new_view',
             'new_favorite' => 'new_favorite',
@@ -39,36 +39,47 @@ class NotificationService
         return (bool) ($settings[$preferenceKey] ?? true);
     }
 
-    public static function send($userId, $type, $title, $message, $data = null)
+    public static function send($userId, $type, $title, $message, $data = null, bool $sendEmail = true, bool $sendInApp = true)
     {
         $user = User::find($userId);
         if (!$user || !self::isTypeEnabled($user, (string) $type)) {
             return null;
         }
 
-        $notification = Notification::create([
-            'user_id' => $userId,
-            'type' => $type,
-            'title' => $title,
-            'message' => $message,
-            'data' => $data ?: null,
-            'read_at' => null,
-        ]);
+        if (!$sendInApp && !$sendEmail) {
+            return null;
+        }
 
-        CacheService::clearUnreadCount($userId);
+        $notification = null;
+        if ($sendInApp) {
+            $notification = Notification::create([
+                'user_id' => $userId,
+                'type' => $type,
+                'title' => $title,
+                'message' => $message,
+                'data' => $data ?: null,
+                'read_at' => null,
+            ]);
+
+            CacheService::clearUnreadCount($userId);
+        }
 
         $settings = $user->notificationSettings();
 
-        // Types with dedicated email jobs handle their own email delivery.
-        if ($settings['email_notifications'] && !in_array($type, ['new_ad_followed', 'new_ad_followed_email'], true)) {
-            self::sendEmailNotification($user, (string) $title, (string) $message, is_array($data) ? $data : null);
+        // Types with dedicated email jobs (and callers that send a separate
+        // marketing email) handle their own email delivery.
+        $emailSent = false;
+        if ($sendEmail && $settings['email_notifications'] && !in_array($type, ['new_ad_followed', 'new_ad_followed_email'], true)) {
+            $emailSent = self::sendEmailNotification($user, (string) $title, (string) $message, is_array($data) ? $data : null);
         }
 
-        if ($settings['push_notifications']) {
+        if ($notification && $settings['push_notifications']) {
             self::emitToSocket($userId, $notification);
         }
 
-        return $notification;
+        // Email-only deliveries return true so callers can mark their own
+        // delivery markers without creating a visible in-app notification.
+        return $notification ?? ($emailSent ? true : null);
     }
 
     public static function sendEmailNotification(User $user, string $title, string $message, ?array $data = null): bool
@@ -122,7 +133,7 @@ class NotificationService
                     'created_at' => $notification->created_at->toISOString(),
                 ],
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::warning('Failed to emit notification via socket: ' . $e->getMessage());
         }
     }
@@ -365,6 +376,30 @@ class NotificationService
     }
 
     // Ad Status Notifications
+    public static function adPaused($ad)
+    {
+        return self::sendToAdOwner($ad, 'ad_paused', 'Ad Paused',
+            "Your ad '{$ad->title}' has been paused and is hidden from buyers.", [
+                'status' => 'paused',
+            ]);
+    }
+
+    public static function adReactivated($ad)
+    {
+        return self::sendToAdOwner($ad, 'ad_reactivated', 'Ad Reactivated',
+            "Your ad '{$ad->title}' is active again and visible to buyers.", [
+                'status' => 'active',
+            ]);
+    }
+
+    public static function adClosed($ad)
+    {
+        return self::sendToAdOwner($ad, 'ad_closed', 'Ad Closed',
+            "Your ad '{$ad->title}' has been marked as sold and closed.", [
+                'status' => 'sold',
+            ]);
+    }
+
     public static function adPublished($ad)
     {
         return self::send($ad->user_id, 'ad_published', '🎉 Your Ad is Live!', 

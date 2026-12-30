@@ -17,7 +17,10 @@ class ProcessSavedSearches extends Command
     {
         $this->info('Processing saved searches...');
 
-        $savedSearches = SavedSearch::where('notify_in_app', true)
+        $savedSearches = SavedSearch::where(function ($query) {
+                $query->where('notify_in_app', true)
+                    ->orWhere('notify_email', true);
+            })
             ->whereIn('frequency', ['daily', 'weekly'])
             ->dueForNotification()
             ->get();
@@ -58,13 +61,17 @@ class ProcessSavedSearches extends Command
                     });
                 }
 
-                $newAds = $query->where('created_at', '>=', $savedSearch->last_notified_at ?? now()->subDay())
-                    ->count();
+                $defaultWindowStart = $savedSearch->frequency === 'weekly'
+                    ? now()->subWeek()
+                    : now()->subDay();
+                $since = $savedSearch->last_notified_at ?? $defaultWindowStart;
+
+                $newAds = $query->where('created_at', '>=', $since)->count();
 
                 if ($newAds > 0) {
                     $frequencyLabel = $savedSearch->frequency === 'daily' ? 'today' : 'this week';
 
-                    NotificationService::send(
+                    $result = NotificationService::send(
                         $savedSearch->user_id,
                         'saved_search_digest',
                         "{$newAds} New Ads Matching '{$savedSearch->name}'",
@@ -73,8 +80,16 @@ class ProcessSavedSearches extends Command
                             'saved_search_id' => $savedSearch->id,
                             'saved_search_name' => $savedSearch->name,
                             'new_ads_count' => $newAds,
-                        ]
+                        ],
+                        (bool) $savedSearch->notify_email,
+                        (bool) $savedSearch->notify_in_app
                     );
+
+                    // Only advance the digest window after a delivery was
+                    // created; transient failures stay eligible for retry.
+                    if (!$result) {
+                        continue;
+                    }
 
                     $processed++;
                 }

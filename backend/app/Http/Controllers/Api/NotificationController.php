@@ -11,11 +11,17 @@ use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
+    /**
+     * Notification rows used only as internal delivery markers (for example,
+     * follower-email dedupe records) must never appear in the user's inbox.
+     */
+    public const INTERNAL_TYPES = ['new_ad_followed_email', 'saved_search_match_email'];
+
     public function index(Request $request)
     {
         $perPage = min((int) $request->input('per_page', 20), 50);
 
-        $query = $request->user()->notifications();
+        $query = $request->user()->notifications()->whereNotIn('type', self::INTERNAL_TYPES);
 
         if ($request->boolean('unread')) {
             $query->whereNull('read_at');
@@ -40,6 +46,7 @@ class NotificationController extends Controller
     {
         $notification = $request->user()
             ->notifications()
+            ->whereNotIn('type', self::INTERNAL_TYPES)
             ->where('id', $id)
             ->firstOrFail();
 
@@ -48,14 +55,20 @@ class NotificationController extends Controller
 
     public function unread(Request $request)
     {
-        $notifications = $request->user()
+        $query = $request->user()
             ->notifications()
-            ->whereNull('read_at')
+            ->whereNotIn('type', self::INTERNAL_TYPES)
+            ->whereNull('read_at');
+
+        $count = (clone $query)->count();
+
+        $notifications = $query
             ->orderBy('created_at', 'desc')
             ->limit(20)
             ->get();
 
-        return NotificationResource::collection($notifications);
+        return NotificationResource::collection($notifications)
+            ->additional(['count' => $count]);
     }
 
     public function unreadCount(Request $request)
@@ -64,7 +77,10 @@ class NotificationController extends Controller
         $cacheKey = 'unread_count:' . $user->id;
 
         $count = CacheService::remember($cacheKey, CacheService::TTL_UNREAD_COUNT, function () use ($user) {
-            return $user->notifications()->whereNull('read_at')->count();
+            return $user->notifications()
+                ->whereNotIn('type', self::INTERNAL_TYPES)
+                ->whereNull('read_at')
+                ->count();
         });
 
         return response()->json(['count' => $count])
@@ -75,6 +91,7 @@ class NotificationController extends Controller
     {
         $notification = $request->user()
             ->notifications()
+            ->whereNotIn('type', self::INTERNAL_TYPES)
             ->where('id', $id)
             ->firstOrFail();
 
@@ -88,6 +105,7 @@ class NotificationController extends Controller
     {
         $notification = $request->user()
             ->notifications()
+            ->whereNotIn('type', self::INTERNAL_TYPES)
             ->where('id', $id)
             ->firstOrFail();
 
@@ -101,6 +119,7 @@ class NotificationController extends Controller
     {
         $request->user()
             ->notifications()
+            ->whereNotIn('type', self::INTERNAL_TYPES)
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
 
@@ -113,6 +132,7 @@ class NotificationController extends Controller
     {
         $notification = $request->user()
             ->notifications()
+            ->whereNotIn('type', self::INTERNAL_TYPES)
             ->where('id', $id)
             ->firstOrFail();
 
@@ -126,6 +146,7 @@ class NotificationController extends Controller
     {
         $request->user()
             ->notifications()
+            ->whereNotIn('type', self::INTERNAL_TYPES)
             ->delete();
 
         CacheService::clearUnreadCount($request->user()->id);

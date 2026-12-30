@@ -54,10 +54,26 @@ class AutoApproveAdsJob implements ShouldQueue
 
     protected function approveAd(Ad $ad): void
     {
-        $ad->update(['status' => 'active']);
-        
+        // Conditional update keeps concurrent auto-approval runners idempotent.
+        $updated = Ad::where('id', $ad->id)
+            ->where('status', 'pending')
+            ->update(['status' => 'active']);
+
+        if ($updated === 0) {
+            return;
+        }
+
+        $ad->status = 'active';
+
         // Send notification to user
         NotificationService::adPublished($ad);
+        NotificationService::notifyFollowersOfNewAd($ad);
+
+        try {
+            \App\Jobs\CheckSavedSearchesJob::dispatch($ad->id);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Failed to dispatch saved search check after auto-approval: ' . $e->getMessage());
+        }
     }
 
     protected function getSettings(): array

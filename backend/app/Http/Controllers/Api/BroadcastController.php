@@ -67,13 +67,14 @@ class BroadcastController extends Controller
         $emailsSent = 0;
 
         foreach ($recipients as $user) {
-            Notification::create([
-                'user_id' => $user->id,
-                'type' => 'broadcast',
-                'title' => $validated['title'],
-                'message' => $validated['message'],
-                'data' => ['broadcast_id' => $broadcast->id],
-            ]);
+            \App\Services\NotificationService::send(
+                $user->id,
+                'broadcast',
+                $validated['title'],
+                $validated['message'],
+                ['broadcast_id' => $broadcast->id],
+                false
+            );
             $count++;
 
             if ($user->role !== 'admin' && \App\Services\NotificationService::sendMarketingEmail($user, $validated['title'], $validated['message'])) {

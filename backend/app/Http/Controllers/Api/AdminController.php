@@ -113,9 +113,29 @@ class AdminController extends Controller
             $cutoffTime = now()->subMinutes($durationMinutes);
             
             // Find and auto-approve pending ads older than duration
-            Ad::where('status', 'pending')
+            $pendingAds = Ad::where('status', 'pending')
                 ->where('created_at', '<=', $cutoffTime)
-                ->update(['status' => 'active']);
+                ->get();
+
+            foreach ($pendingAds as $ad) {
+                $updated = Ad::where('id', $ad->id)
+                    ->where('status', 'pending')
+                    ->update(['status' => 'active']);
+
+                if ($updated === 0) {
+                    continue;
+                }
+
+                $ad->status = 'active';
+                NotificationService::adPublished($ad);
+                NotificationService::notifyFollowersOfNewAd($ad);
+
+                try {
+                    \App\Jobs\CheckSavedSearchesJob::dispatch($ad->id);
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Failed to dispatch saved search check after auto-approval: ' . $e->getMessage());
+                }
+            }
         } catch (\Exception $e) {
             // Silently fail - don't break the main functionality
         }
@@ -141,10 +161,19 @@ class AdminController extends Controller
     public function approveAd($id)
     {
         $ad = Ad::findOrFail($id);
+        $wasStatus = $ad->status;
         $ad->update(['status' => 'active']);
         
-        NotificationService::adApproved($ad);
-        NotificationService::notifyFollowersOfNewAd($ad);
+        if ($wasStatus !== 'active') {
+            NotificationService::adApproved($ad);
+            NotificationService::notifyFollowersOfNewAd($ad);
+
+            try {
+                \App\Jobs\CheckSavedSearchesJob::dispatch($ad->id);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Failed to dispatch saved search check after approval: ' . $e->getMessage());
+            }
+        }
         
         return response()->json(['message' => 'Ad approved', 'ad' => $ad]);
     }
@@ -153,12 +182,15 @@ class AdminController extends Controller
     {
         $ad = Ad::findOrFail($id);
         $rejectionReason = request('reason', 'Your ad does not meet our listing guidelines.');
+        $alreadyRejected = $ad->status === 'rejected' && $ad->rejection_reason === $rejectionReason;
         $ad->update([
             'status' => 'rejected',
             'rejection_reason' => $rejectionReason,
         ]);
         
-        NotificationService::adRejected($ad, $rejectionReason);
+        if (!$alreadyRejected) {
+            NotificationService::adRejected($ad, $rejectionReason);
+        }
         
         return response()->json(['message' => 'Ad rejected', 'ad' => $ad]);
     }
@@ -197,6 +229,7 @@ class AdminController extends Controller
     public function deleteAd($id)
     {
         $ad = Ad::findOrFail($id);
+        NotificationService::adDeleted($ad, 'Your ad was removed by an administrator.');
         $ad->delete();
         return response()->json(['success' => true, 'message' => 'Ad deleted']);
     }
@@ -204,24 +237,36 @@ class AdminController extends Controller
     public function deactivateAd($id)
     {
         $ad = Ad::findOrFail($id);
+        $wasPaused = $ad->status === 'paused';
         $ad->update(['status' => 'paused']);
         CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+        if (!$wasPaused) {
+            NotificationService::adPaused($ad);
+        }
         return response()->json(['success' => true, 'message' => 'Ad deactivated', 'status' => 'paused']);
     }
 
     public function suspendAd($id)
     {
         $ad = Ad::findOrFail($id);
+        $wasSuspended = $ad->status === 'suspended';
         $ad->update(['status' => 'suspended']);
         CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+        if (!$wasSuspended) {
+            NotificationService::adDeleted($ad, 'Your ad has been suspended by an administrator.');
+        }
         return response()->json(['success' => true, 'message' => 'Ad suspended', 'status' => 'suspended']);
     }
 
     public function removeAd($id)
     {
         $ad = Ad::findOrFail($id);
+        $wasSuspended = $ad->status === 'suspended';
         $ad->update(['status' => 'suspended']);
         CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+        if (!$wasSuspended) {
+            NotificationService::adDeleted($ad, 'Your ad was removed from listings by an administrator.');
+        }
         return response()->json(['success' => true, 'message' => 'Ad removed from listings', 'status' => 'suspended']);
     }
 
@@ -485,6 +530,10 @@ class AdminController extends Controller
             'ids.*' => 'integer|exists:ads,id'
         ]);
 
+        $ads = Ad::whereIn('id', $validated['ids'])->get();
+        foreach ($ads as $ad) {
+            NotificationService::adDeleted($ad, 'Your ad was removed by an administrator.');
+        }
         Ad::whereIn('id', $validated['ids'])->delete();
 
         return response()->json(['message' => 'Ads deleted successfully', 'count' => count($validated['ids'])]);
@@ -921,13 +970,14 @@ class AdminController extends Controller
         $count = 0;
         
         foreach ($recipients as $user) {
-            Notification::create([
-                'user_id' => $user->id,
-                'type' => 'broadcast',
-                'title' => $validated['title'],
-                'message' => $validated['message'],
-                'data' => ['broadcast' => true],
-            ]);
+            NotificationService::send(
+                $user->id,
+                'broadcast',
+                $validated['title'],
+                $validated['message'],
+                ['broadcast' => true],
+                false
+            );
 
             if ($user->role !== 'admin') {
                 NotificationService::sendMarketingEmail($user, $validated['title'], $validated['message']);

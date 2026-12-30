@@ -44,6 +44,16 @@ class SendNewAdEmailJob implements ShouldQueue
             Log::info("SendNewAdEmailJob: Follower {$this->followerId} has no verified email");
             return;
         }
+
+        // Re-check the preference when the job runs so toggles apply in real time.
+        $settings = $follower->notificationSettings();
+        $rawSettings = $follower->notification_settings ?? [];
+        $legacyOptOut = array_key_exists('followed_sellers_email', $rawSettings)
+            && !$rawSettings['followed_sellers_email'];
+        if ($legacyOptOut || !$settings['email_notifications']) {
+            Log::info("SendNewAdEmailJob: Follower {$this->followerId} has disabled email notifications");
+            return;
+        }
         
         // Prevent duplicate emails
         $existingNotification = Notification::where('user_id', $this->followerId)
@@ -65,14 +75,15 @@ class SendNewAdEmailJob implements ShouldQueue
                 'type' => 'new_ad_followed_email',
                 'title' => 'Email: New Ad from Followed Seller',
                 'message' => "Email sent to {$follower->email} for ad: {$ad->title}",
-                'data' => json_encode([
+                'data' => [
                     'ad_id' => $this->adId,
                     'email_sent' => true,
-                ]),
+                ],
+                'read_at' => now(),
             ]);
             
             Log::info("SendNewAdEmailJob: Email sent for ad {$this->adId} to {$follower->email}");
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error("SendNewAdEmailJob: Failed to send email to {$follower->email}: {$e->getMessage()}");
             throw $e;
         }

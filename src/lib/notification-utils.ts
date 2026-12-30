@@ -18,6 +18,9 @@ export const NOTIFICATION_ICONS: Record<string, any> = {
   ad_deleted: AlertTriangle,
   ad_published: CheckCircle,
   ad_pending: Clock,
+  ad_paused: Clock,
+  ad_reactivated: CheckCircle,
+  ad_closed: CheckCircle,
   new_message: MessageSquare,
   new_ad_followed: Package,
   account_verified: Shield,
@@ -50,6 +53,9 @@ export const NOTIFICATION_COLORS: Record<string, string> = {
   ad_deleted: 'bg-red-100 text-red-600',
   ad_published: 'bg-emerald-100 text-emerald-600',
   ad_pending: 'bg-amber-100 text-amber-600',
+  ad_paused: 'bg-amber-100 text-amber-600',
+  ad_reactivated: 'bg-emerald-100 text-emerald-600',
+  ad_closed: 'bg-slate-100 text-slate-600',
   new_message: 'bg-blue-100 text-blue-600',
   new_ad_followed: 'bg-violet-100 text-violet-600',
   account_verified: 'bg-emerald-100 text-emerald-600',
@@ -90,6 +96,9 @@ const TYPE_LABELS: Record<string, string> = {
   ad_deleted: 'Ad Removed',
   ad_published: 'Ad Published',
   ad_pending: 'Ad Pending Review',
+  ad_paused: 'Ad Paused',
+  ad_reactivated: 'Ad Reactivated',
+  ad_closed: 'Ad Closed',
   new_message: 'New Message',
   new_ad_followed: 'New Listing',
   new_favorite: 'Ad Saved',
@@ -221,10 +230,13 @@ export function getNotificationAction(
         : { label: 'View My Ads', href: '/dashboard/my-ads' };
 
     case 'ad_deleted':
+    case 'ad_paused':
+    case 'ad_closed':
       return { label: 'View My Ads', href: '/dashboard/my-ads' };
 
     case 'ad_approved':
     case 'ad_published':
+    case 'ad_reactivated':
       return viewListing ?? { label: 'View My Listing', href: '/dashboard/my-ads' };
 
     case 'new_review':
@@ -265,13 +277,17 @@ export const NOTIFICATIONS_CHANGED_EVENT = 'ilist:notifications-changed';
 
 export interface NotificationsChangedDetail {
   source?: string;
+  count?: number;
 }
 
-export function dispatchNotificationsChanged(source?: string): void {
+export function dispatchNotificationsChanged(
+  source?: string,
+  detail?: Omit<NotificationsChangedDetail, 'source'>,
+): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
     new CustomEvent<NotificationsChangedDetail>(NOTIFICATIONS_CHANGED_EVENT, {
-      detail: { source },
+      detail: { source, ...(detail ?? {}) },
     }),
   );
 }

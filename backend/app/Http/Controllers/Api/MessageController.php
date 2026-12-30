@@ -156,7 +156,10 @@ class MessageController extends Controller
 
         NotificationService::newMessage($conversation, $user, $validated['message'] ?? '');
 
-        CacheService::clearUnreadCount($conversation->receiver_id);
+        $recipientId = $conversation->sender_id === $user->id
+            ? $conversation->receiver_id
+            : $conversation->sender_id;
+        CacheService::clearUnreadCount($recipientId);
 
         $message->load('sender');
 
@@ -172,6 +175,10 @@ class MessageController extends Controller
         ]);
 
         $user = $request->user();
+        if ((int) $user->id === (int) $validated['receiver_id']) {
+            return response()->json(['error' => 'Cannot message yourself'], 400);
+        }
+
         $conversation = $this->findOrCreateConversation($user->id, $validated['receiver_id'], $validated['ad_id'] ?? null);
 
         $message = Message::create([
@@ -183,6 +190,11 @@ class MessageController extends Controller
         $conversation->update(['last_message_at' => now()]);
 
         NotificationService::newMessage($conversation, $user, $validated['content']);
+
+        $recipientId = $conversation->sender_id === $user->id
+            ? $conversation->receiver_id
+            : $conversation->sender_id;
+        CacheService::clearUnreadCount($recipientId);
 
         return response()->json(['conversation' => $conversation, 'message' => new MessageResource($message)], 201);
     }
@@ -237,11 +249,15 @@ class MessageController extends Controller
 
     private function findOrCreateConversation(int $userId, int $receiverId, ?int $adId): Conversation
     {
-        $query = Conversation::where(fn($q) => $q->where('sender_id', $userId)->where('receiver_id', $receiverId))
-            ->orWhere(fn($q) => $q->where('receiver_id', $userId)->where('sender_id', $receiverId));
+        $query = Conversation::where(fn($q) => $q
+            ->where(fn($qq) => $qq->where('sender_id', $userId)->where('receiver_id', $receiverId))
+            ->orWhere(fn($qq) => $qq->where('receiver_id', $userId)->where('sender_id', $receiverId))
+        );
 
         if ($adId) {
             $query->where('ad_id', $adId);
+        } else {
+            $query->whereNull('ad_id');
         }
 
         return $query->first() ?? Conversation::create([

@@ -41,19 +41,21 @@ class SavedSearch extends Model
 
     public function scopeDueForNotification($query)
     {
-        return $query->where(function ($q) {
+        $now = now();
+
+        return $query->where(function ($q) use ($now) {
             $q->whereNull('last_notified_at')
-                ->orWhere(function ($q2) {
+                ->orWhere(function ($q2) use ($now) {
                     $q2->where('frequency', 'daily')
-                        ->whereRaw('last_notified_at < NOW() - INTERVAL 1 DAY');
+                        ->where('last_notified_at', '<', $now->copy()->subDay());
                 })
-                ->orWhere(function ($q2) {
+                ->orWhere(function ($q2) use ($now) {
                     $q2->where('frequency', 'weekly')
-                        ->whereRaw('last_notified_at < NOW() - INTERVAL 7 DAY');
+                        ->where('last_notified_at', '<', $now->copy()->subWeek());
                 })
-                ->orWhere(function ($q2) {
+                ->orWhere(function ($q2) use ($now) {
                     $q2->where('frequency', 'instant')
-                        ->whereRaw('last_notified_at < NOW() - INTERVAL 1 HOUR');
+                        ->where('last_notified_at', '<', $now->copy()->subHour());
                 });
         });
     }

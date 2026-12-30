@@ -93,6 +93,8 @@ export default function Header({
   const searchRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const notifiedIdsRef = useRef<Set<string>>(new Set());
+  const lastUnreadCountRef = useRef<number | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -271,13 +273,24 @@ export default function Header({
   };
 
   const handleNewNotification = useCallback((notification: any) => {
+    const key = notification?.id !== undefined && notification?.id !== null
+      ? String(notification.id)
+      : null;
+    if (key) {
+      if (notifiedIdsRef.current.has(key)) return;
+      notifiedIdsRef.current.add(key);
+    }
+
     setRecentNotifications(prev => {
       const safe = Array.isArray(prev) ? prev : [];
+      if (key && safe.some((item: any) => String(item?.id) === key)) return safe;
       return [notification, ...safe].slice(0, 10);
     });
-    setUnreadCount(prev => prev + 1);
+    const nextUnreadCount = (lastUnreadCountRef.current ?? 0) + 1;
+    lastUnreadCountRef.current = nextUnreadCount;
+    setUnreadCount(nextUnreadCount);
     // Let the mobile badge / notification centre sync without a reload.
-    dispatchNotificationsChanged('header');
+    dispatchNotificationsChanged('header', { count: nextUnreadCount });
 
     const IconComponent = NOTIFICATION_ICONS[notification.type] || Bell;
     toast.custom(
@@ -303,9 +316,44 @@ export default function Header({
     );
   }, []);
 
+  const handleNotificationsSync = useCallback((items: any[], count?: number) => {
+    const normalized = normalizeNotificationArray(items);
+    normalized.forEach((notification: any) => {
+      if (notification?.id !== undefined && notification?.id !== null) {
+        notifiedIdsRef.current.add(String(notification.id));
+      }
+    });
+    setRecentNotifications(normalized);
+    if (typeof count === 'number') {
+      setUnreadCount(count);
+      if (lastUnreadCountRef.current !== count) {
+        lastUnreadCountRef.current = count;
+        // Keep the mobile badge in sync without issuing another poll request.
+        dispatchNotificationsChanged('header', { count });
+      }
+    }
+  }, []);
+
+  const handleUnreadCount = useCallback((count: number) => {
+    setUnreadCount(count);
+    if (lastUnreadCountRef.current !== count) {
+      lastUnreadCountRef.current = count;
+      dispatchNotificationsChanged('header', { count });
+    }
+  }, []);
+
+  useEffect(() => {
+    notifiedIdsRef.current.clear();
+    lastUnreadCountRef.current = null;
+    setRecentNotifications([]);
+    setUnreadCount(0);
+  }, [user?.id]);
+
   useSocket({
     userId: user?.id,
     onNotification: handleNewNotification,
+    onNotificationsSync: handleNotificationsSync,
+    onUnreadCount: handleUnreadCount,
   });
 
   const hasValidToken = useCallback(() => {
@@ -332,20 +380,38 @@ export default function Header({
 
   useEffect(() => {
     if (authState === 'authenticated' && hasValidToken()) {
-      fetchNotifications();
       fetchRecentMessages();
     }
   }, [authState, hasValidToken]);
 
   const fetchNotifications = async () => {
     try {
-      const [countRes, unreadRes] = await Promise.all([
-        api.get('/notifications/unread-count', { cache: 'no-store' }),
-        api.get('/notifications/unread'),
-      ]);
-      setUnreadCount(countRes?.data?.count || 0);
-      const normalized = normalizeNotificationArray(unreadRes?.data);
+      const unreadRes = await api.get('/notifications/unread');
+      const payload = unreadRes?.data;
+      const rawItems = Array.isArray(payload?.data?.data)
+        ? payload.data.data
+        : Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload)
+            ? payload
+            : [];
+      const normalized = normalizeNotificationArray(rawItems);
+      normalized.forEach((notification: any) => {
+        if (notification?.id !== undefined && notification?.id !== null) {
+          notifiedIdsRef.current.add(String(notification.id));
+        }
+      });
       setRecentNotifications(normalized);
+      const count = typeof payload?.count === 'number'
+        ? payload.count
+        : typeof payload?.meta?.total === 'number'
+          ? payload.meta.total
+          : normalized.length;
+      setUnreadCount(count);
+      if (lastUnreadCountRef.current !== count) {
+        lastUnreadCountRef.current = count;
+        dispatchNotificationsChanged('header', { count });
+      }
     } catch (error) {
       console.error('Failed to fetch notifications:', error);
       setRecentNotifications([]);
@@ -386,8 +452,10 @@ export default function Header({
         const safe = Array.isArray(prev) ? prev : [];
         return safe.map(n => n.id === notificationId ? { ...n, read_at: new Date().toISOString(), is_read: true } : n);
       });
-      setUnreadCount(prev => Math.max(0, prev - 1));
-      dispatchNotificationsChanged('header');
+      const nextUnreadCount = Math.max(0, (lastUnreadCountRef.current ?? unreadCount) - 1);
+      lastUnreadCountRef.current = nextUnreadCount;
+      setUnreadCount(nextUnreadCount);
+      dispatchNotificationsChanged('header', { count: nextUnreadCount });
     } catch (error) {
       console.error('Failed to mark as read:', error);
       toast.error('Failed to mark notification as read');
@@ -407,7 +475,8 @@ export default function Header({
         return safe.map(n => ({ ...n, read_at: new Date().toISOString(), is_read: true }));
       });
       setUnreadCount(0);
-      dispatchNotificationsChanged('header');
+      lastUnreadCountRef.current = 0;
+      dispatchNotificationsChanged('header', { count: 0 });
     } catch (error) {
       console.error('Failed to mark all as read:', error);
       toast.error('Failed to mark all as read');

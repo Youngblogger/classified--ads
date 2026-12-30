@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -8,7 +8,7 @@ import { Search, MapPin, Bell, User, ChevronDown, Menu, X } from 'lucide-react';
 import { useGlobalStore, useUIStore, useAuthStore } from '@/lib/store';
 import { useAuthContext } from '@/components/providers/AuthProvider';
 
-import { api, authApi, notificationsApi } from '@/lib/api';
+import { api, authApi } from '@/lib/api';
 import { subscribeNotificationsChanged } from '@/lib/notification-utils';
 import { getFullAvatarUrl } from './headerUtils';
 import { formatSellerName, getUserInitials } from '@/lib/name-format';
@@ -62,41 +62,23 @@ export default function MobileHeader({
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const isAuthedUser = authState === 'authenticated' || (hasHydrated && isAuthenticated);
 
-  const fetchUnreadNotificationCount = useCallback(async () => {
-    // MobileHeader remains mounted (hidden) on desktop via
-    // ResponsiveHeader — only fetch while actually presented on mobile.
-    if (typeof window !== 'undefined' && !window.matchMedia('(max-width: 767px)').matches) return;
-    try {
-      const res: any = await notificationsApi.getUnreadCount();
-      if (!res?.error && typeof res?.data?.count === 'number') {
-        setUnreadNotificationCount(res.data.count);
-      }
-    } catch {
-      // Keep the last known count on transient failures.
-    }
-  }, []);
-
   useEffect(() => {
     if (!isAuthedUser) {
       setUnreadNotificationCount(0);
       return;
     }
-    fetchUnreadNotificationCount();
-    const unsubscribe = subscribeNotificationsChanged(() => {
-      fetchUnreadNotificationCount();
+    // The Header's coordinated 15s notification poll is mounted alongside
+    // MobileHeader on every screen and broadcasts the latest count through
+    // this event, so mobile doesn't run a second uncoordinated poller.
+    const unsubscribe = subscribeNotificationsChanged((detail) => {
+      if (typeof detail.count === 'number') {
+        setUnreadNotificationCount(detail.count);
+      }
     });
-    const refresh = () => {
-      if (document.visibilityState === 'visible') fetchUnreadNotificationCount();
-    };
-    window.addEventListener('focus', refresh);
-    // Same 15s cadence as the existing notification polling hook.
-    const interval = setInterval(refresh, 15000);
     return () => {
       unsubscribe();
-      window.removeEventListener('focus', refresh);
-      clearInterval(interval);
     };
-  }, [isAuthedUser, fetchUnreadNotificationCount]);
+  }, [isAuthedUser]);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);

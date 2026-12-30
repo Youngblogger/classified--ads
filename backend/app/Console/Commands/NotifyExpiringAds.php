@@ -27,11 +27,16 @@ class NotifyExpiringAds extends Command
             ->get();
 
         foreach ($ads as $ad) {
+            $expiryKey = \Carbon\Carbon::parse($ad->expires_at)->toIso8601String();
+
+            // Treat each expiry cycle as its own notification. Repeated scheduler
+            // runs for the same expiry are deduped, while a renewed ad with a new
+            // expiry date can be notified again.
             $alreadyNotified = Notification::where('user_id', $ad->user_id)
                 ->where('type', 'ad_expiring')
-                ->where('created_at', '>=', $now->copy()->subDays(3))
                 ->whereJsonContains('data', ['ad_id' => $ad->id])
-                ->exists();
+                ->get(['id', 'data'])
+                ->contains(fn (Notification $notification) => ($notification->data['expires_at'] ?? null) === $expiryKey);
 
             if ($alreadyNotified) {
                 continue;
