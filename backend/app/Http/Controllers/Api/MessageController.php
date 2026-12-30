@@ -89,9 +89,15 @@ class MessageController extends Controller
 
         $message = Message::create($messageData);
         $conversation->update(['last_message_at' => now()]);
-        $message->load('sender');
 
-        CacheService::clearUnreadCount($conversation->receiver_id);
+        NotificationService::newMessage($conversation, $user, $validated['content'] ?? '');
+
+        $recipientId = $conversation->sender_id === $user->id
+            ? $conversation->receiver_id
+            : $conversation->sender_id;
+        CacheService::clearUnreadCount($recipientId);
+
+        $message->load('sender');
 
         return response()->json(new MessageResource($message), 201);
     }
@@ -148,9 +154,7 @@ class MessageController extends Controller
         $message = Message::create($messageData);
         $conversation->update(['last_message_at' => now()]);
 
-        if ($conversation->ad) {
-            NotificationService::newMessageOnAd($conversation->ad, $user, $validated['message'] ?? '');
-        }
+        NotificationService::newMessage($conversation, $user, $validated['message'] ?? '');
 
         CacheService::clearUnreadCount($conversation->receiver_id);
 
@@ -177,6 +181,8 @@ class MessageController extends Controller
         ]);
 
         $conversation->update(['last_message_at' => now()]);
+
+        NotificationService::newMessage($conversation, $user, $validated['content']);
 
         return response()->json(['conversation' => $conversation, 'message' => new MessageResource($message)], 201);
     }

@@ -84,6 +84,9 @@ Schedule::call(function () {
 // Process saved searches (daily notifications)
 Schedule::command('saved-searches:process')->hourly();
 
+// Warn sellers about ads that are about to expire
+Schedule::command('ads:notify-expiring --days=2')->hourly();
+
 // Clean up expired cache entries
 Schedule::command('cache:clear --tags=metrics')->daily();
 

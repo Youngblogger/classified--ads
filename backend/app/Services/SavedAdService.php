@@ -41,6 +41,11 @@ class SavedAdService
 
         if ($ad) {
             event(new AdSaved($ad));
+
+            $saver = \App\Models\User::find($userId);
+            if ($saver && (int) $ad->user_id !== (int) $userId) {
+                NotificationService::newFavorite($ad, $saver);
+            }
         }
 
         Log::info('Ad saved by user', [

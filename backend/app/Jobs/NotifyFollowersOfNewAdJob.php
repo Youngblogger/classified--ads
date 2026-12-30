@@ -97,17 +97,18 @@ class NotifyFollowersOfNewAdJob implements ShouldQueue
     
     protected function shouldSendEmailNotification(User $user): bool
     {
-        // Check if user has email notifications enabled for followed sellers
-        // For now, check if user has email verified
-        if (!$user->email_verified_at) {
+        if (!$user->email || !$user->email_verified_at) {
             return false;
         }
-        
-        // You can add more preference checks here
-        // e.g., check user's notification_settings
-        $settings = $user->notification_settings ?? [];
-        
-        return $settings['followed_sellers_email'] ?? true;
+
+        $raw = $user->notification_settings ?? [];
+        if (array_key_exists('followed_sellers_email', $raw) && !$raw['followed_sellers_email']) {
+            return false;
+        }
+
+        $settings = $user->notificationSettings();
+
+        return $settings['email_notifications'];
     }
     
     protected function createInAppNotification(User $follower, Ad $ad, array $data): void

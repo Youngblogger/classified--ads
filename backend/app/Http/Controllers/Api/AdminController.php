@@ -928,6 +928,11 @@ class AdminController extends Controller
                 'message' => $validated['message'],
                 'data' => ['broadcast' => true],
             ]);
+
+            if ($user->role !== 'admin') {
+                NotificationService::sendMarketingEmail($user, $validated['title'], $validated['message']);
+            }
+
             $count++;
         }
         

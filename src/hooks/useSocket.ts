@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useCallback, useState } from 'react';
+import { http } from '@/lib/http-client';
 
 const POLL_INTERVAL = 15000;
 
@@ -20,6 +21,62 @@ export function useSocket(options: {
     setStatus('connected');
     return () => setStatus('disconnected');
   }, []);
+
+  // Lightweight polling fallback for notification updates when no socket
+  // server is configured. Initial fetch seeds known IDs so existing unread
+  // notifications are not replayed as new toasts.
+  useEffect(() => {
+    const userId = options.userId;
+    const hasNotificationHandler = typeof options.onNotification === 'function';
+    if (!userId || !hasNotificationHandler) return;
+
+    let cancelled = false;
+    let inFlight = false;
+    let knownIds: Set<string> | null = null;
+
+    const poll = async () => {
+      if (inFlight || cancelled) return;
+      inFlight = true;
+      try {
+        const res = await http.get('/notifications/unread');
+        if (cancelled || !res || res.status >= 400) return;
+        const payload: any = res.data;
+        const items: any[] = Array.isArray(payload?.data?.data)
+          ? payload.data.data
+          : Array.isArray(payload?.data)
+            ? payload.data
+            : Array.isArray(payload)
+              ? payload
+              : [];
+
+        if (knownIds === null) {
+          knownIds = new Set(items.map((n: any) => String(n.id)));
+          return;
+        }
+
+        const fresh = items
+          .filter((n: any) => n?.id !== undefined && !knownIds!.has(String(n.id)))
+          .sort((a: any, b: any) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
+
+        for (const notification of fresh) {
+          knownIds.add(String(notification.id));
+          callbacksRef.current.onNotification?.(notification);
+        }
+      } catch {
+        // Ignore transient polling errors; the next interval retries.
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void poll();
+    const interval = setInterval(() => void poll(), POLL_INTERVAL);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [options.userId, options.onNotification]);
 
   const joinConversation = useCallback((_conversationId: string | number) => {
     // polling handles updates; no-op for join

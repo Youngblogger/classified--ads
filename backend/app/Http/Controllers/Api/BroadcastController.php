@@ -64,6 +64,7 @@ class BroadcastController extends Controller
 
         $recipients = $query->get();
         $count = 0;
+        $emailsSent = 0;
 
         foreach ($recipients as $user) {
             Notification::create([
@@ -74,6 +75,10 @@ class BroadcastController extends Controller
                 'data' => ['broadcast_id' => $broadcast->id],
             ]);
             $count++;
+
+            if ($user->role !== 'admin' && \App\Services\NotificationService::sendMarketingEmail($user, $validated['title'], $validated['message'])) {
+                $emailsSent++;
+            }
         }
 
         $broadcast->update(['recipient_count' => $count]);
@@ -82,6 +87,7 @@ class BroadcastController extends Controller
             'message' => 'Broadcast sent',
             'broadcast' => $broadcast,
             'recipient_count' => $count,
+            'emails_sent' => $emailsSent,
         ], 201);
     }
 

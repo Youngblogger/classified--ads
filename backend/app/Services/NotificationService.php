@@ -2,10 +2,14 @@
 
 namespace App\Services;
 
+use App\Mail\NotificationEmail;
+use App\Models\Ad;
+use App\Models\Conversation;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class NotificationService
 {
@@ -47,15 +51,59 @@ class NotificationService
             'type' => $type,
             'title' => $title,
             'message' => $message,
-            'data' => $data ? json_encode($data) : null,
+            'data' => $data ?: null,
             'read_at' => null,
         ]);
 
-        if ($user->notificationSettings()['push_notifications']) {
+        CacheService::clearUnreadCount($userId);
+
+        $settings = $user->notificationSettings();
+
+        // Types with dedicated email jobs handle their own email delivery.
+        if ($settings['email_notifications'] && !in_array($type, ['new_ad_followed', 'new_ad_followed_email'], true)) {
+            self::sendEmailNotification($user, (string) $title, (string) $message, is_array($data) ? $data : null);
+        }
+
+        if ($settings['push_notifications']) {
             self::emitToSocket($userId, $notification);
         }
 
         return $notification;
+    }
+
+    public static function sendEmailNotification(User $user, string $title, string $message, ?array $data = null): bool
+    {
+        if (!$user->email) {
+            return false;
+        }
+
+        $actionUrl = null;
+        $slug = $data['ad_slug'] ?? null;
+        if (is_string($slug) && $slug !== '') {
+            $actionUrl = rtrim((string) config('app.url'), '/') . '/ad/' . $slug;
+        }
+
+        try {
+            Mail::to($user->email)->send(new NotificationEmail($title, $message, $actionUrl));
+            return true;
+        } catch (\Throwable $e) {
+            Log::error('Failed to send notification email', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+    public static function sendMarketingEmail(User $user, string $title, string $message): bool
+    {
+        $settings = $user->notificationSettings();
+
+        if (!$settings['marketing_emails'] || !$settings['email_notifications']) {
+            return false;
+        }
+
+        return self::sendEmailNotification($user, $title, $message);
     }
 
     protected static function emitToSocket($userId, $notification)
@@ -121,6 +169,44 @@ class NotificationService
                 'sender_id' => $sender->id,
                 'sender_name' => $sender->name
             ]);
+    }
+
+    public static function newMessage(Conversation $conversation, User $sender, string $messagePreview = '')
+    {
+        $recipientId = $conversation->sender_id === $sender->id
+            ? $conversation->receiver_id
+            : $conversation->sender_id;
+
+        if (!$recipientId || $recipientId === $sender->id) {
+            return null;
+        }
+
+        $ad = $conversation->ad_id ? Ad::find($conversation->ad_id) : null;
+        $preview = trim($messagePreview);
+        if ($preview === '') {
+            $preview = 'You have a new message.';
+        } elseif (mb_strlen($preview) > 80) {
+            $preview = mb_substr($preview, 0, 80) . '...';
+        }
+
+        $title = 'New Message from ' . $sender->name;
+        $message = $ad
+            ? "{$sender->name} sent you a message about '{$ad->title}': {$preview}"
+            : "{$sender->name} sent you a message: {$preview}";
+
+        $data = [
+            'conversation_id' => $conversation->id,
+            'sender_id' => $sender->id,
+            'sender_name' => $sender->name,
+        ];
+
+        if ($ad) {
+            $data['ad_id'] = $ad->id;
+            $data['ad_slug'] = $ad->slug;
+            $data['ad_title'] = $ad->title;
+        }
+
+        return self::send($recipientId, 'new_message', $title, $message, $data);
     }
 
     // User Notifications
@@ -240,10 +326,41 @@ class NotificationService
     // Favorite Notifications
     public static function newFavorite($ad, $user)
     {
+        if ((int) $ad->user_id === (int) $user->id) {
+            return null;
+        }
+
         return self::sendToAdOwner($ad, 'new_favorite', 'Someone Saved Your Ad ❤️', 
             "A buyer saved your ad '{$ad->title}' to their favorites!", [
                 'favoriter_id' => $user->id,
                 'favoriter_name' => $user->name
+            ]);
+    }
+
+    public static function newView(Ad $ad, ?User $viewer = null, ?string $visitorKey = null)
+    {
+        if ($viewer && (int) $viewer->id === (int) $ad->user_id) {
+            return null;
+        }
+
+        $viewerName = $viewer?->name ?: 'Someone';
+
+        return self::sendToAdOwner($ad, 'new_view', 'Your Ad Was Viewed', 
+            "{$viewerName} viewed your ad '{$ad->title}'.", [
+                'viewer_id' => $viewer?->id,
+                'viewer_name' => $viewer?->name,
+                'visitor_key' => $visitorKey,
+            ]);
+    }
+
+    public static function adExpiring(Ad $ad)
+    {
+        $expiresAt = $ad->expires_at ? \Carbon\Carbon::parse($ad->expires_at) : null;
+        $when = $expiresAt ? $expiresAt->format('M j, Y') : 'soon';
+
+        return self::sendToAdOwner($ad, 'ad_expiring', 'Your Ad Is Expiring Soon', 
+            "Your ad '{$ad->title}' will expire on {$when}. Renew it to keep it visible to buyers.", [
+                'expires_at' => $expiresAt?->toIso8601String(),
             ]);
     }
 

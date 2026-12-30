@@ -396,6 +396,11 @@ class AnalyticsController extends Controller
 
         $counted = AdAnalytic::recordView($adId, $userId, $visitorKey);
 
+        if ($counted) {
+            $viewer = $userId ? User::find($userId) : null;
+            \App\Services\NotificationService::newView($ad, $viewer, $visitorKey);
+        }
+
         Cache::forget('ad_detail_slug_' . $ad->slug);
 
         return response()->json([
