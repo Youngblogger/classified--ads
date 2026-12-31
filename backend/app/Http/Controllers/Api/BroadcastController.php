@@ -24,6 +24,19 @@ class BroadcastController extends Controller
         return response()->json($broadcasts);
     }
 
+    public function recipientCounts(Request $request)
+    {
+        $types = ['all', 'unverified', 'verified', 'admins'];
+        $counts = [];
+        foreach ($types as $type) {
+            $counts[$type] = $this->recipientQuery($type)->count();
+        }
+
+        return response()->json([
+            'counts' => $counts,
+        ]);
+    }
+
     public function show($id)
     {
         $broadcast = Broadcast::with('creator')->findOrFail($id);
@@ -46,7 +59,7 @@ class BroadcastController extends Controller
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'message' => 'required|string|max:1000',
-            'recipient_type' => 'required|in:all,users,admins,verified',
+            'recipient_type' => 'required|in:all,users,admins,verified,unverified',
             'type' => 'sometimes|in:info,warning,success,error',
         ]);
 
@@ -124,7 +137,7 @@ class BroadcastController extends Controller
 
     protected int $lastEmailsSent = 0;
 
-    protected function resolveRecipients(string $recipientType)
+    protected function recipientQuery(string $recipientType)
     {
         $query = User::query();
 
@@ -135,13 +148,21 @@ class BroadcastController extends Controller
             case 'verified':
                 $query->whereNotNull('email_verified_at');
                 break;
+            case 'unverified':
+                $query->whereNull('email_verified_at')->where('role', '!=', 'admin');
+                break;
             case 'users':
                 $query->where('role', 'user');
                 break;
             // 'all' - no filter
         }
 
-        return $query->get();
+        return $query;
+    }
+
+    protected function resolveRecipients(string $recipientType)
+    {
+        return $this->recipientQuery($recipientType)->get();
     }
 
     protected function resolveBroadcastRecipients(Broadcast $broadcast)

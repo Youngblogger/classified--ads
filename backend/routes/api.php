@@ -166,6 +166,7 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     // Messages
     Route::get('/messages', [AdminController::class, 'messages']);
     Route::get('/broadcasts', [BroadcastController::class, 'index']);
+    Route::get('/broadcasts/recipient-counts', [BroadcastController::class, 'recipientCounts']);
     Route::post('/broadcasts', [BroadcastController::class, 'store']);
     Route::get('/broadcasts/{id}', [BroadcastController::class, 'show']);
     Route::post('/broadcasts/{id}/resend', [BroadcastController::class, 'resend']);

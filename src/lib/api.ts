@@ -1728,6 +1728,12 @@ export const adminApi = {
       });
     } catch (e: any) { return sbError(e); }
   },
+  getBroadcastRecipientCounts: async () => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/broadcasts/recipient-counts`);
+      return sbResponse(res?.data || res || { counts: {} });
+    } catch (e: any) { return sbError(e); }
+  },
   getBroadcast: async (id: number) => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/broadcasts/${id}`);

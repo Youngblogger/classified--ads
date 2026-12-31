@@ -6,6 +6,7 @@ import {
   Bell,
   Check,
   CheckCheck,
+  CheckCircle2,
   Eye,
   Flag,
   Info,
@@ -14,9 +15,12 @@ import {
   Plus,
   RefreshCw,
   Send,
+  Shield,
   Trash2,
   TriangleAlert,
+  UserCheck,
   Users,
+  UserX,
   X,
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
@@ -72,17 +76,17 @@ interface BroadcastRecord {
 }
 
 const AUDIENCE_OPTIONS = [
-  { value: 'all', label: 'All users' },
-  { value: 'users', label: 'Regular users' },
-  { value: 'verified', label: 'Verified users' },
-  { value: 'admins', label: 'Admins only' },
-];
+  { value: 'all', label: 'All Users', description: 'Everyone registered on iList.', icon: Users },
+  { value: 'unverified', label: 'Regular Users', description: 'Users who are not verified.', icon: UserX },
+  { value: 'verified', label: 'Verified Users', description: 'Accounts with verified status.', icon: UserCheck },
+  { value: 'admins', label: 'Administrators', description: 'Users with administrative access.', icon: Shield },
+] as const;
 
 const TYPE_OPTIONS = [
-  { value: 'info', label: 'Information' },
-  { value: 'success', label: 'Success' },
-  { value: 'warning', label: 'Warning' },
-];
+  { value: 'info', label: 'Information', description: 'General updates and platform news.', icon: Info, selected: 'border-sky-300 bg-sky-50 ring-1 ring-sky-200', iconWrap: 'bg-sky-100 text-sky-700', dot: 'bg-sky-500' },
+  { value: 'success', label: 'Success', description: 'Positive updates and achievements.', icon: CheckCircle2, selected: 'border-emerald-300 bg-emerald-50 ring-1 ring-emerald-200', iconWrap: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500' },
+  { value: 'warning', label: 'Warning', description: 'Important notices requiring attention.', icon: TriangleAlert, selected: 'border-amber-300 bg-amber-50 ring-1 ring-amber-200', iconWrap: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
+] as const;
 
 function audienceLabel(target?: string | null): string {
   switch (target) {
@@ -166,6 +170,10 @@ export default function NotificationsPage() {
   });
   const [composeError, setComposeError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [recipientCounts, setRecipientCounts] = useState<Partial<Record<string, number>> | null>(null);
+  const [countsLoading, setCountsLoading] = useState(false);
+  const [countsError, setCountsError] = useState<string | null>(null);
+  const [confirmSendOpen, setConfirmSendOpen] = useState(false);
 
   // Details modal
   const [detailId, setDetailId] = useState<number | null>(null);
@@ -297,11 +305,40 @@ export default function NotificationsPage() {
     }
   };
 
+  const fetchRecipientCounts = async () => {
+    try {
+      setCountsLoading(true);
+      setCountsError(null);
+      const res = await adminApi.getBroadcastRecipientCounts();
+      if ((res as any)?.error) throw new Error((res as any).error?.message || 'Failed to load recipient estimates');
+      const counts = (res as any)?.data?.counts ?? (res as any)?.counts;
+      if (!counts || typeof counts !== 'object') throw new Error('Invalid recipient estimate response');
+      setRecipientCounts({
+        all: Number(counts.all ?? 0),
+        unverified: Number(counts.unverified ?? 0),
+        verified: Number(counts.verified ?? 0),
+        admins: Number(counts.admins ?? 0),
+      });
+    } catch (err: any) {
+      setRecipientCounts(null);
+      setCountsError(err?.message || 'Failed to load recipient estimates');
+    } finally {
+      setCountsLoading(false);
+    }
+  };
+
   const openCompose = () => {
     setComposeForm({ title: '', message: '', recipient_type: 'all', type: 'info' });
     setComposeError(null);
+    setRecipientCounts(null);
+    setCountsError(null);
+    setConfirmSendOpen(false);
     setComposeOpen(true);
+    void fetchRecipientCounts();
   };
+
+  const selectedRecipientCount = recipientCounts ? recipientCounts[composeForm.recipient_type] : null;
+  const recipientEstimateReady = !countsLoading && !countsError && typeof selectedRecipientCount === 'number';
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -316,6 +353,22 @@ export default function NotificationsPage() {
       setComposeError('Message is required.');
       return;
     }
+    if (countsLoading) {
+      setComposeError('Please wait for recipient estimate to load.');
+      return;
+    }
+    if (countsError || !recipientEstimateReady) {
+      setComposeError('Recipient estimate is unavailable. Please retry before sending.');
+      return;
+    }
+    setConfirmSendOpen(true);
+  };
+
+  const confirmSend = async () => {
+    setComposeError(null);
+    const title = composeForm.title.trim();
+    const message = composeForm.message.trim();
+    if (!title || !message || !recipientEstimateReady) return;
     setSending(true);
     try {
       const res = await adminApi.createBroadcast({
@@ -331,6 +384,7 @@ export default function NotificationsPage() {
           ? `Announcement sent to ${recipientCount} recipient${recipientCount === 1 ? '' : 's'}`
           : 'Announcement sent'
       );
+      setConfirmSendOpen(false);
       setComposeOpen(false);
       setPage(1);
       await loadBroadcasts();
@@ -660,108 +714,202 @@ export default function NotificationsPage() {
       </section>
 
       {/* Compose modal */}
-      <Modal
-        open={composeOpen}
-        onClose={() => {
-          if (!sending) setComposeOpen(false);
-        }}
-        title="New announcement"
-        subtitle="Notify users directly in their iList notification centre"
-        maxWidth="max-w-xl"
-        footer={
-          <>
-            <button
-              type="button"
-              disabled={sending}
-              onClick={() => setComposeOpen(false)}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="admin-announcement-form"
-              disabled={sending}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
-            >
-              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              Send Announcement
-            </button>
-          </>
-        }
-      >
-        <form id="admin-announcement-form" onSubmit={handleSend} className="space-y-4" noValidate>
-          {composeError && (
-            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-              {composeError}
+      {composeOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/45" onClick={() => { if (!sending) { setComposeOpen(false); setConfirmSendOpen(false); } }} />
+          <div className="relative flex max-h-[calc(100vh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-sky-100">
+                  <Megaphone className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold tracking-tight text-slate-900">Create Announcement</h2>
+                  <p className="mt-1 text-sm text-slate-500">Compose and distribute an announcement to your selected audience.</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => { if (!sending) { setComposeOpen(false); setConfirmSendOpen(false); } }} className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
+                <X className="h-5 w-5" />
+              </button>
             </div>
-          )}
-          <div>
-            <FieldLabel htmlFor="announcement-title">Title</FieldLabel>
-            <input
-              id="announcement-title"
-              type="text"
-              value={composeForm.title}
-              onChange={(e) => setComposeForm((prev) => ({ ...prev, title: e.target.value }))}
-              className={inputClass}
-              placeholder="e.g. Scheduled maintenance this weekend"
-              maxLength={255}
-              required
-            />
+
+            <form id="admin-announcement-form" onSubmit={handleSend} className="flex min-h-0 flex-1 flex-col" noValidate>
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+                {composeError && (
+                  <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    {composeError}
+                  </div>
+                )}
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+                  <div className="space-y-5">
+                    <div>
+                      <label htmlFor="announcement-title" className="block text-sm font-medium text-slate-700">Announcement Title <span className="text-red-500">*</span></label>
+                      <input id="announcement-title" type="text" maxLength={255} value={composeForm.title} onChange={(e) => setComposeForm((prev) => ({ ...prev, title: e.target.value }))} className="mt-1.5 block h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100" placeholder="Enter a clear announcement title" />
+                      <p className="mt-1.5 text-xs text-slate-400">Use a short, specific title users can understand at a glance.</p>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-3">
+                        <label htmlFor="announcement-message" className="block text-sm font-medium text-slate-700">Announcement Message <span className="text-red-500">*</span></label>
+                        <span className={`text-xs font-medium ${composeForm.message.length > 1000 ? 'text-red-600' : composeForm.message.length >= 900 ? 'text-amber-600' : 'text-slate-400'}`}>{composeForm.message.length}/1000</span>
+                      </div>
+                      <textarea id="announcement-message" rows={6} maxLength={1000} value={composeForm.message} onChange={(e) => setComposeForm((prev) => ({ ...prev, message: e.target.value.slice(0, 1000) }))} className="mt-1.5 block min-h-[150px] w-full resize-y rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 shadow-sm outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100" placeholder="Write your announcement here. Share important updates, platform news or information with your audience..." />
+                      <p className="mt-1.5 text-xs text-slate-400">This message will be shown in the iList notification centre for the selected audience.</p>
+                    </div>
+
+                    <div>
+                      <div className="mb-3">
+                        <h3 className="text-sm font-medium text-slate-900">Target Audience</h3>
+                        <p className="mt-1 text-sm text-slate-500">Choose who should receive this announcement.</p>
+                      </div>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {AUDIENCE_OPTIONS.map((option) => {
+                          const Icon = option.icon;
+                          const active = composeForm.recipient_type === option.value;
+                          return (
+                            <button key={option.value} type="button" onClick={() => setComposeForm((prev) => ({ ...prev, recipient_type: option.value }))} className={`flex items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition ${active ? 'border-sky-300 bg-sky-50/70 ring-1 ring-sky-200' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}`} aria-pressed={active}>
+                              <span className={`mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${active ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-600'}`}>
+                                <Icon className="h-4 w-4" />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center justify-between gap-2">
+                                  <span className="text-sm font-medium text-slate-900">{option.label}</span>
+                                  <span className={`flex h-4 w-4 items-center justify-center rounded-full border ${active ? 'border-sky-600 bg-sky-600' : 'border-slate-300 bg-white'}`}>
+                                    {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                                  </span>
+                                </span>
+                                <span className="mt-1 block text-xs leading-5 text-slate-500">{option.description}</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-medium text-slate-900">Estimated Recipients</p>
+                            <p className="mt-1 text-xs text-slate-500">Users who will receive this announcement.</p>
+                          </div>
+                          <div className="text-right">
+                            {countsLoading ? (
+                              <div className="inline-flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /><span>Calculating...</span></div>
+                            ) : countsError ? (
+                              <div className="text-sm font-medium text-red-600">Unavailable</div>
+                            ) : (
+                              <div className="text-lg font-semibold tracking-tight text-slate-900">
+                                {(selectedRecipientCount ?? 0).toLocaleString()}
+                                <span className="ml-1 text-sm font-medium text-slate-500">{(selectedRecipientCount ?? 0) === 1 ? 'user' : 'users'}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        {countsError ? (
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-100 bg-red-50 px-3 py-2">
+                            <p className="text-xs text-red-700">{countsError}</p>
+                            <button type="button" onClick={() => void fetchRecipientCounts()} className="text-xs font-medium text-red-700 underline underline-offset-2 hover:text-red-800">Retry</button>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-5">
+                    <div>
+                      <div className="mb-3">
+                        <h3 className="text-sm font-medium text-slate-900">Notification Style</h3>
+                        <p className="mt-1 text-sm text-slate-500">Choose the visual priority of this announcement.</p>
+                      </div>
+                      <div className="space-y-3">
+                        {TYPE_OPTIONS.map((option) => {
+                          const Icon = option.icon;
+                          const active = composeForm.type === option.value;
+                          return (
+                            <button key={option.value} type="button" onClick={() => setComposeForm((prev) => ({ ...prev, type: option.value }))} className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition ${active ? option.selected : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}`} aria-pressed={active}>
+                              <span className={`mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${option.iconWrap}`}><Icon className="h-4 w-4" /></span>
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center justify-between gap-3">
+                                  <span className="text-sm font-medium text-slate-900">{option.label}</span>
+                                  <span className={`h-2.5 w-2.5 rounded-full ${active ? option.dot : 'bg-slate-200'}`} />
+                                </span>
+                                <span className="mt-1 block text-xs leading-5 text-slate-500">{option.description}</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-3">
+                        <h3 className="text-sm font-medium text-slate-900">Preview</h3>
+                        <p className="mt-1 text-sm text-slate-500">How this announcement will appear in the notification centre.</p>
+                      </div>
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                          <div className="flex items-start gap-3">
+                            <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${composeForm.type === 'success' ? 'bg-emerald-100 text-emerald-700' : composeForm.type === 'warning' ? 'bg-amber-100 text-amber-700' : 'bg-sky-100 text-sky-700'}`}>
+                              {composeForm.type === 'success' ? <CheckCircle2 className="h-5 w-5" /> : composeForm.type === 'warning' ? <TriangleAlert className="h-5 w-5" /> : <Info className="h-5 w-5" />}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${composeForm.type === 'success' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : composeForm.type === 'warning' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-sky-50 text-sky-700 border-sky-200'}`}>Announcement</span>
+                                <span className="text-[11px] text-slate-400">Just now</span>
+                              </div>
+                              <p className="mt-2 text-sm font-semibold text-slate-900 break-words">{composeForm.title.trim() || 'Announcement title'}</p>
+                              <p className="mt-1 text-sm leading-6 text-slate-600 whitespace-pre-wrap break-words">{composeForm.message.trim() || 'Your announcement message will appear here. Use this preview to confirm the tone and clarity before sending.'}</p>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+                          <Bell className="h-3.5 w-3.5" />
+                          <span>Preview only. No notification is created until you send.</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-200 bg-slate-50/70 px-6 py-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-slate-500">Your announcement will be delivered to <span className="font-medium text-slate-700">{(AUDIENCE_OPTIONS.find((o) => o.value === composeForm.recipient_type)?.label || 'All Users').toLowerCase()}</span>.</p>
+                  <div className="flex items-center justify-end gap-3">
+                    <button type="button" onClick={() => { if (!sending) { setComposeOpen(false); setConfirmSendOpen(false); } }} disabled={sending} className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+                    <button type="submit" disabled={sending || !recipientEstimateReady || !composeForm.title.trim() || !composeForm.message.trim()} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50">
+                      {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                      {sending ? 'Sending...' : 'Send Announcement'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+
+            {confirmSendOpen && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900/20 p-4">
+                <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-sky-100"><Send className="h-4 w-4" /></div>
+                    <div>
+                      <h3 className="text-base font-semibold text-slate-900">Send this announcement?</h3>
+                      <p className="mt-1 text-sm leading-6 text-slate-500">
+                        <span className="font-medium text-slate-700">{composeForm.title.trim() || 'Untitled announcement'}</span> will be sent to <span className="font-medium text-slate-700">{AUDIENCE_OPTIONS.find((o) => o.value === composeForm.recipient_type)?.label || 'All Users'}</span>.
+                      </p>
+                      <p className="mt-2 text-sm text-slate-500">Estimated recipients: <span className="font-medium text-slate-700">{typeof selectedRecipientCount === 'number' ? selectedRecipientCount.toLocaleString() : 'Unavailable'}</span></p>
+                    </div>
+                  </div>
+                  <div className="mt-5 flex items-center justify-end gap-3">
+                    <button type="button" onClick={() => setConfirmSendOpen(false)} disabled={sending} className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Go Back</button>
+                    <button type="button" onClick={confirmSend} disabled={sending || !recipientEstimateReady} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50">
+                      {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                      {sending ? 'Sending...' : 'Confirm & Send'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-          <div>
-            <FieldLabel htmlFor="announcement-message">Message</FieldLabel>
-            <textarea
-              id="announcement-message"
-              rows={5}
-              value={composeForm.message}
-              onChange={(e) => setComposeForm((prev) => ({ ...prev, message: e.target.value }))}
-              className={inputClass}
-              placeholder="Write the message users will receive..."
-              maxLength={1000}
-              required
-            />
-            <p className="mt-1 text-right text-xs text-slate-400">{composeForm.message.length}/1000</p>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <FieldLabel htmlFor="announcement-audience">Audience</FieldLabel>
-              <select
-                id="announcement-audience"
-                value={composeForm.recipient_type}
-                onChange={(e) => setComposeForm((prev) => ({ ...prev, recipient_type: e.target.value }))}
-                className={selectClass}
-              >
-                {AUDIENCE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <FieldLabel htmlFor="announcement-type">Notification type</FieldLabel>
-              <select
-                id="announcement-type"
-                value={composeForm.type}
-                onChange={(e) => setComposeForm((prev) => ({ ...prev, type: e.target.value }))}
-                className={selectClass}
-              >
-                {TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800">
-            <TriangleAlert className="mr-1.5 inline h-3.5 w-3.5" />
-            Announcements are delivered immediately as in-app notifications and may also trigger an email to
-            non-admin recipients.
-          </p>
-        </form>
-      </Modal>
+        </div>
+      )}
 
       {/* Broadcast detail modal */}
       <Modal
