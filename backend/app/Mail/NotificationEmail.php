@@ -16,6 +16,7 @@ class NotificationEmail extends Mailable
         public string $title,
         public string $notificationMessage,
         public ?string $actionUrl = null,
+        public ?string $actionLabel = null,
     ) {}
 
     public function envelope(): Envelope
@@ -33,6 +34,7 @@ class NotificationEmail extends Mailable
                 'title' => $this->title,
                 'notificationMessage' => $this->notificationMessage,
                 'actionUrl' => $this->actionUrl,
+                'actionLabel' => $this->actionLabel ?: ('View on ' . config('app.name', 'iList')),
                 'appName' => config('app.name', 'iList'),
             ],
         );

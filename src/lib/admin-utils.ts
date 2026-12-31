@@ -89,6 +89,7 @@ export const AD_STATUS_LABELS: Record<string, string> = {
   active: 'Active',
   pending: 'Pending',
   rejected: 'Rejected',
+  removed: 'Removed by Admin',
   sold: 'Sold',
   paused: 'Deactivated',
   expired: 'Expired',

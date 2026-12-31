@@ -18,6 +18,7 @@ import {
   Settings2,
   ShieldCheck,
   Trash2,
+  ShieldX,
   X,
   XCircle,
 } from 'lucide-react';
@@ -53,6 +54,7 @@ const STATUS_TABS = [
   { key: 'active', label: 'Active' },
   { key: 'pending', label: 'Pending' },
   { key: 'rejected', label: 'Rejected' },
+  { key: 'removed', label: 'Removed' },
   { key: 'sold', label: 'Sold' },
   { key: 'inactive', label: 'Inactive' },
 ];
@@ -215,6 +217,12 @@ function AdvertisementsContent() {
     type: 'delete' | 'deactivate';
     ad: AdRecord;
   } | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<AdRecord | null>(null);
+  const [removePrimary, setRemovePrimary] = useState('');
+  const [removeSecondary, setRemoveSecondary] = useState('');
+  const [removeExplanation, setRemoveExplanation] = useState('');
+  const [removeStep, setRemoveStep] = useState<'form' | 'confirm'>('form');
+  const [removing, setRemoving] = useState(false);
   const [confirmLoading, setConfirmLoading] = useState(false);
 
   const requestIdRef = useRef(0);
@@ -374,6 +382,50 @@ function AdvertisementsContent() {
     setRejectTarget(ad);
   };
 
+  const REMOVAL_REASONS = [
+    { key: 'misleading_false', label: 'Misleading or False Advertisement', description: 'The advertisement contains inaccurate, deceptive or misleading information.' },
+    { key: 'community_guidelines', label: 'Violation of Community Guidelines', description: 'The advertisement violates iList community standards or posting policies.' },
+    { key: 'suspected_fraud', label: 'Suspected Fraudulent Activity', description: 'The advertisement contains suspicious information or activity that may indicate potential fraud.' },
+    { key: 'prohibited_item', label: 'Prohibited or Restricted Item', description: 'The advertisement promotes goods or services prohibited under iList policies.' },
+    { key: 'duplicate', label: 'Duplicate Advertisement', description: 'The same or substantially similar advertisement has been posted multiple times.' },
+    { key: 'inappropriate_content', label: 'Inappropriate Content', description: 'The advertisement contains offensive, abusive or inappropriate content.' },
+    { key: 'incorrect_category', label: 'Incorrect Category', description: 'The advertisement has been posted under an unrelated or incorrect category.' },
+    { key: 'misleading_images', label: 'Misleading Images or Description', description: "The advertisement's images or description do not accurately represent the advertised item or service." },
+    { key: 'invalid_contact', label: 'Invalid Contact Information', description: 'The advertisement contains incorrect, misleading or unverifiable contact information.' },
+    { key: 'other_policy_violation', label: 'Other Policy Violation', description: 'The advertisement violates another applicable iList policy.' },
+  ];
+
+  const openRemove = (ad: AdRecord) => {
+    setRemoveTarget(ad);
+    setRemovePrimary('');
+    setRemoveSecondary('');
+    setRemoveExplanation('');
+    setRemoveStep('form');
+  };
+
+  const handleRemove = async () => {
+    if (!removeTarget) return;
+    if (!removePrimary) { toast.error('Select a primary removal reason.'); return; }
+    setRemoving(true);
+    try {
+      assertOk(await adminApi.removeAd(removeTarget.id, {
+        primary_reason: removePrimary,
+        secondary_reason: removeSecondary || null,
+        explanation: removeExplanation.trim() || null,
+      }));
+      toast.success('Advertisement removed. The seller has been notified.');
+      const id = removeTarget.id;
+      setRemoveTarget(null);
+      setRemoveStep('form');
+      await loadAds();
+      if (detailId === id) openDetails(id);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to remove advertisement'));
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   const handleReject = async () => {
     if (!rejectTarget) return;
     setRejecting(true);
@@ -504,6 +556,14 @@ function AdvertisementsContent() {
         hidden: !isActive,
         disabled: actionLoading === ad.id,
         onClick: () => setConfirmState({ type: 'deactivate', ad }),
+      },
+      {
+        label: 'Remove',
+        icon: ShieldX,
+        tone: 'danger',
+        hidden: ad.status === 'removed',
+        disabled: actionLoading === ad.id,
+        onClick: () => openRemove(ad),
       },
       {
         label: 'Delete',
@@ -1161,6 +1221,89 @@ function AdvertisementsContent() {
       </ConfirmDialog>
 
       {/* Delete / deactivate confirmation */}
+      <Modal
+        open={!!removeTarget}
+        title="Remove Advertisement"
+        subtitle="Select a reason for removing this advertisement. The seller will be notified of this decision."
+        onClose={() => {
+          if (!removing) { setRemoveTarget(null); setRemoveStep('form'); }
+        }}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={removing}
+              onClick={() => { if (!removing) { if (removeStep === 'confirm') { setRemoveStep('form'); } else { setRemoveTarget(null); setRemoveStep('form'); } } }}
+              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {removeStep === 'confirm' ? 'Back' : 'Cancel'}
+            </button>
+            <button
+              type="button"
+              disabled={removing || (removeStep === 'form' && !removePrimary)}
+              onClick={() => {
+                if (removeStep === 'form') {
+                  if (!removePrimary) { toast.error('Select a primary removal reason.'); return; }
+                  setRemoveStep('confirm');
+                  return;
+                }
+                void handleRemove();
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+            >
+              {removing ? 'Removing...' : (removeStep === 'form' ? 'Continue' : 'Confirm Removal')}
+            </button>
+          </div>
+        }
+      >
+        {removeStep === 'form' ? (
+          <div className="space-y-4">
+            <div>
+              <p className="mb-2 text-sm font-medium text-slate-700">Primary removal reason <span className="text-red-500">*</span></p>
+              <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                {REMOVAL_REASONS.map((r) => (
+                  <label key={r.key} className={`flex cursor-pointer gap-3 rounded-xl border px-3 py-2.5 text-sm ${removePrimary === r.key ? 'border-red-300 bg-red-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+                    <input type="radio" name="removePrimary" className="mt-1" checked={removePrimary === r.key} onChange={() => setRemovePrimary(r.key)} />
+                    <span>
+                      <span className="block font-medium text-slate-800">{r.label}</span>
+                      <span className="block text-xs text-slate-500">{r.description}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">Secondary reason (optional)</label>
+              <select value={removeSecondary} onChange={(e) => setRemoveSecondary(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-red-400">
+                <option value="">None</option>
+                {REMOVAL_REASONS.filter((r) => r.key !== removePrimary).map((r) => (
+                  <option key={r.key} value={r.key}>{r.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">Additional explanation (optional)</label>
+              <textarea
+                value={removeExplanation}
+                onChange={(e) => setRemoveExplanation(e.target.value)}
+                rows={4}
+                maxLength={2000}
+                placeholder="Provide additional information to help the seller understand why this advertisement was removed..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-red-400"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+            <p><span className="font-medium text-slate-700">Advertisement:</span> <span className="text-slate-900">{removeTarget?.title}</span></p>
+            <p><span className="font-medium text-slate-700">Primary reason:</span> <span className="text-slate-900">{REMOVAL_REASONS.find(r=>r.key===removePrimary)?.label || removePrimary}</span></p>
+            <p><span className="font-medium text-slate-700">Secondary reason:</span> <span className="text-slate-900">{REMOVAL_REASONS.find(r=>r.key===removeSecondary)?.label || 'None'}</span></p>
+            <p><span className="font-medium text-slate-700">Additional explanation:</span> <span className="text-slate-900 whitespace-pre-line">{removeExplanation.trim() || 'None'}</span></p>
+            <p className="text-slate-600">The seller will receive an in-app notification and email.</p>
+          </div>
+        )}
+      </Modal>
+
       <ConfirmDialog
         open={!!confirmState}
         title={confirmState?.type === 'delete' ? 'Delete advertisement' : 'Deactivate advertisement'}

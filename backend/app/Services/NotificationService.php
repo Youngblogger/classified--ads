@@ -18,7 +18,7 @@ class NotificationService
     public static function preferenceKeyForType(string $type): ?string
     {
         return match ($type) {
-            'ad_approved', 'ad_rejected', 'ad_expiring', 'ad_deleted', 'ad_published', 'ad_pending', 'ad_paused', 'ad_reactivated', 'ad_closed' => 'ad_activity',
+            'ad_approved', 'ad_rejected', 'ad_expiring', 'ad_deleted', 'ad_removed', 'ad_published', 'ad_pending', 'ad_paused', 'ad_reactivated', 'ad_closed', 'ad_appeal_submitted', 'ad_appeal_decision' => 'ad_activity',
             'new_message' => 'new_message',
             'new_view' => 'new_view',
             'new_favorite' => 'new_favorite',
@@ -52,7 +52,7 @@ class NotificationService
 
         $notification = null;
         $settings = $user->notificationSettings();
-        $inAppEnabled = $sendInApp && ($settings['push_notifications'] ?? true);
+        $inAppEnabled = $sendInApp;
         $emailEnabled = $sendEmail && ($settings['email_notifications'] ?? true);
 
         if ($inAppEnabled) {
@@ -90,14 +90,18 @@ class NotificationService
             return false;
         }
 
-        $actionUrl = null;
-        $slug = $data['ad_slug'] ?? null;
-        if (is_string($slug) && $slug !== '') {
-            $actionUrl = rtrim((string) config('app.url'), '/') . '/ad/' . $slug;
+        $actionUrl = $data['action_url'] ?? null;
+        $actionLabel = $data['action_label'] ?? null;
+        if (!is_string($actionUrl) || trim($actionUrl) === '') {
+            $actionUrl = null;
+            $slug = $data['ad_slug'] ?? null;
+            if (is_string($slug) && $slug !== '') {
+                $actionUrl = rtrim((string) config('app.url'), '/') . '/ad/' . $slug;
+            }
         }
 
         try {
-            Mail::to($user->email)->send(new NotificationEmail($title, $message, $actionUrl));
+            Mail::to($user->email)->send(new NotificationEmail($title, $message, $actionUrl, $actionLabel));
             return true;
         } catch (\Throwable $e) {
             Log::error('Failed to send notification email', [
@@ -173,6 +177,156 @@ class NotificationService
             "Your ad '{$ad->title}' has been removed. Reason: {$reasonText}", [
                 'reason' => $reasonText
             ]);
+    }
+
+    public static function adRemoved($ad, string $primaryReasonKey, ?string $secondaryReasonKey = null, ?string $explanation = null)
+    {
+        $primaryLabel = \App\Support\AdModerationReasons::labelFor($primaryReasonKey) ?? $primaryReasonKey;
+        $secondaryLabel = $secondaryReasonKey ? (\App\Support\AdModerationReasons::labelFor($secondaryReasonKey) ?? $secondaryReasonKey) : null;
+
+        $messageLines = [
+            "Your advertisement \"{$ad->title}\" has been removed by the iList moderation team.",
+            "",
+            "Reason: {$primaryLabel}.",
+        ];
+        if ($secondaryLabel) {
+            $messageLines[] = "Secondary reason: {$secondaryLabel}.";
+        }
+        if ($explanation) {
+            $messageLines[] = "";
+            $messageLines[] = "Additional information:";
+            $messageLines[] = $explanation;
+        }
+        $messageLines[] = "";
+        $messageLines[] = "If you believe this decision was made incorrectly, you can request a review from our moderation team.";
+
+        $actionUrl = rtrim((string) (config('app.frontend_url') ?: config('app.url')), '/') . '/dashboard/my-ads/' . $ad->id . '?tab=removed';
+
+        return self::send($ad->user_id, 'ad_removed', 'Advertisement Removed',
+            implode("\n", $messageLines),
+            [
+                'ad_id' => $ad->id,
+                'ad_slug' => $ad->slug,
+                'ad_title' => $ad->title,
+                'primary_reason' => $primaryReasonKey,
+                'primary_reason_label' => $primaryLabel,
+                'secondary_reason' => $secondaryReasonKey,
+                'secondary_reason_label' => $secondaryLabel,
+                'explanation' => $explanation,
+                'action_url' => $actionUrl,
+                'action_label' => 'View Removal Details',
+                'status' => 'removed',
+            ],
+            true,
+            true
+        );
+    }
+
+    public static function adAppealSubmitted($appeal)
+    {
+        $ad = $appeal->ad;
+        $user = $appeal->user;
+        if (!$ad || !$user) return null;
+
+        $actionUrl = rtrim((string) (config('app.frontend_url') ?: config('app.url')), '/') . '/dashboard/my-ads/' . $ad->id . '?tab=removed';
+
+        // Notify seller confirmation
+        return self::send($user->id, 'ad_appeal_submitted', 'Review Request Submitted',
+            "Your review request for \"{$ad->title}\" has been submitted successfully. Our moderation team will review your case.",
+            [
+                'ad_id' => $ad->id,
+                'appeal_id' => $appeal->id,
+                'action_url' => $actionUrl,
+                'action_label' => 'View Details',
+                'status' => $appeal->status,
+            ]
+        );
+    }
+
+    public static function notifyAdminsOfAppealSubmitted($appeal): void
+    {
+        $ad = $appeal->ad;
+        $seller = $appeal->user;
+        if (!$ad || !$seller) return;
+
+        // Deduplicate: one admin notification per appeal.
+        $exists = \App\Models\AdminNotification::where('type', 'ad_appeal_submitted')
+            ->where('reference_type', 'ad_appeal')
+            ->where('reference_id', $appeal->id)
+            ->exists();
+        if ($exists) return;
+
+        $primaryReason = \App\Support\AdModerationReasons::labelFor($ad->removal_reason_primary) ?? $ad->removal_reason_primary ?? 'Not specified';
+        $adminActionUrl = rtrim((string) (config('app.frontend_url') ?: config('app.url')), '/') . '/admin/appeals?appeal=' . $appeal->id;
+        $title = 'New Advertisement Appeal Submitted';
+        $message = "Seller: {$seller->name} ({$seller->email})\n"
+            . "Advertisement: {$ad->title} (ID #{$ad->id})\n"
+            . "Original removal reason: {$primaryReason}\n"
+            . "Submitted: " . ($appeal->created_at?->format('Y-m-d H:i:s') ?? now()->format('Y-m-d H:i:s')) . "\n\n"
+            . "Appeal explanation:\n" . (string) $appeal->reason;
+
+        \App\Models\AdminNotification::create([
+            'type' => 'ad_appeal_submitted',
+            'title' => $title,
+            'message' => $message,
+            'reference_type' => 'ad_appeal',
+            'reference_id' => $appeal->id,
+            'is_read' => false,
+        ]);
+
+        $admins = \App\Models\User::where('role', 'admin')->where('status', 'active')->get();
+        foreach ($admins as $admin) {
+            try {
+                if (!$admin->email) continue;
+                self::sendEmailNotification(
+                    $admin,
+                    $title,
+                    $message,
+                    ['action_url' => $adminActionUrl, 'action_label' => 'Review Appeal']
+                );
+            } catch (\Throwable $e) {
+                Log::warning('Admin appeal email notification failed', [
+                    'appeal_id' => $appeal->id,
+                    'admin_id' => $admin->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+    }
+
+    public static function adAppealDecision($appeal)
+    {
+        $ad = $appeal->ad;
+        $user = $appeal->user;
+        if (!$ad || !$user) return null;
+
+        $status = $appeal->status;
+        $actionUrl = rtrim((string) (config('app.frontend_url') ?: config('app.url')), '/') . '/dashboard/my-ads/' . $ad->id . '?tab=removed';
+
+        if ($status === 'approved') {
+            $title = 'Appeal Approved';
+            $message = "Good news! Your appeal for \"{$ad->title}\" was approved." .
+                ($appeal->admin_response ? "\n\nModerator response:\n{$appeal->admin_response}" : '') .
+                "\n\nIf your ad was restored, it may require moderation review before becoming publicly visible.";
+        } elseif ($status === 'rejected') {
+            $title = 'Appeal Rejected';
+            $message = "Your appeal for \"{$ad->title}\" was reviewed and rejected." .
+                ($appeal->admin_response ? "\n\nModerator response:\n{$appeal->admin_response}" : '') .
+                "\n\nThe advertisement remains removed.";
+        } else {
+            $title = 'Appeal Update';
+            $message = "Your appeal for \"{$ad->title}\" is now {$status}." .
+                ($appeal->admin_response ? "\n\nModerator response:\n{$appeal->admin_response}" : '');
+        }
+
+        return self::send($user->id, 'ad_appeal_decision', $title, $message, [
+            'ad_id' => $ad->id,
+            'appeal_id' => $appeal->id,
+            'appeal_status' => $status,
+            'action_url' => $actionUrl,
+            'action_label' => 'View Details',
+            'admin_response' => $appeal->admin_response,
+        ]);
     }
 
     public static function newMessageOnAd($ad, $sender, $messagePreview)

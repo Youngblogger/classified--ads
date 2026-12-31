@@ -94,6 +94,7 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     // Ads management
     Route::get('/ads', [AdminController::class, 'ads']);
     Route::get('/ads/flagged', [AdminController::class, 'flaggedAds']);
+    Route::get('/ads/moderation-reasons', [AdminController::class, 'moderationReasons']);
     Route::get('/ad/{id}', [AdminController::class, 'getAd']);
     Route::put('/ad/{id}', [AdminController::class, 'updateAd']);
     Route::post('/ads/{id}/approve', [AdminController::class, 'approveAd']);
@@ -106,6 +107,11 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     Route::post('/ads/{id}/remove', [AdminController::class, 'removeAd']);
     Route::delete('/ads/{id}', [AdminController::class, 'deleteAd']);
     Route::post('/ads/bulk-delete', [AdminController::class, 'bulkDeleteAds']);
+
+    // Ad appeals (admin)
+    Route::get('/ad-appeals', [AdminController::class, 'appeals']);
+    Route::get('/ad-appeals/{id}', [AdminController::class, 'showAppeal']);
+    Route::post('/ad-appeals/{id}/review', [AdminController::class, 'reviewAppeal']);
     
     // Ad Image Management
     Route::post('/ad/{id}/images', [AdminController::class, 'uploadImages']);
@@ -360,6 +366,9 @@ Route::middleware('auth.api')->group(function () {
     Route::put('/ads/{slug}', [AdController::class, 'update']);
     Route::delete('/ads/{slug}', [AdController::class, 'destroy']);
     Route::get('/my-ads', [AdController::class, 'myAds']);
+    Route::get('/my-ads/{id}', [AdController::class, 'myAdShow']);
+    Route::post('/my-ads/{id}/appeals', [AdController::class, 'submitAppeal']);
+    Route::get('/my-ads/{id}/appeals', [AdController::class, 'myAdAppeals']);
     Route::post('/ads/{id}/close', [AdController::class, 'closeAd']);
     Route::post('/ads/{id}/sold', [AdController::class, 'closeAd']);
     Route::post('/ads/{id}/pause', [AdController::class, 'pauseAd']);

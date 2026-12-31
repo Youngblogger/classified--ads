@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Ad extends Model
@@ -16,6 +17,7 @@ class Ad extends Model
         'tags', 'ai_summary', 'image_validation', 'verification_status', 'processing_status',
         'ai_category_id', 'ai_confidence', 'is_auto_categorized', 'rejection_reason', 'processed_at', 'price',
         'edited_by_admin', 'is_seeded', 'quality_score', 'is_flagged', 'quality_flags', 'last_quality_check', 'idempotency_key',
+        'removal_reason_primary', 'removal_reason_secondary', 'removal_explanation', 'removed_by_admin_id', 'removed_at', 'previous_status_before_removal',
     ];
 
     protected $casts = [
@@ -27,6 +29,7 @@ class Ad extends Model
         'attributes' => 'array',
         'quality_flags' => 'array',
         'is_flagged' => 'boolean',
+        'removed_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -72,6 +75,26 @@ class Ad extends Model
     public function savedByCurrentUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'saved_ads')->withTimestamps();
+    }
+
+    public function moderationActions(): HasMany
+    {
+        return $this->hasMany(AdModerationAction::class)->orderBy('created_at', 'desc');
+    }
+
+    public function appeals(): HasMany
+    {
+        return $this->hasMany(AdAppeal::class)->orderBy('created_at', 'desc');
+    }
+
+    public function removedByAdmin(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'removed_by_admin_id');
+    }
+
+    public function latestModerationAction()
+    {
+        return $this->hasOne(AdModerationAction::class)->latestOfMany();
     }
 
     public function getStateAttribute($value)

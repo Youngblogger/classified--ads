@@ -431,6 +431,30 @@ export const adsApi = {
     });
   },
 
+  getMyAd: async (id: string | number) => {
+    const res = await http.get(`/my-ads/${id}`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.message || res?.data?.error || 'Failed to load ad details', status: res?.status });
+    }
+    return sbResponse({ data: (res?.data as any)?.data || res?.data });
+  },
+
+  submitAppeal: async (id: string | number, payload: { reason: string; additional_explanation?: string }) => {
+    const res = await http.post(`/my-ads/${id}/appeals`, payload);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.message || res?.data?.error || 'Failed to submit review request', status: res?.status });
+    }
+    return sbResponse({ data: (res?.data as any)?.data || res?.data, message: (res?.data as any)?.message });
+  },
+
+  getMyAdAppeals: async (id: string | number) => {
+    const res = await http.get(`/my-ads/${id}/appeals`);
+    if (res?.status < 200 || res?.status >= 300) {
+      return sbError({ message: res?.data?.message || res?.data?.error || 'Failed to load appeals', status: res?.status });
+    }
+    return sbResponse({ data: (res?.data as any)?.data || [] });
+  },
+
   pause: async (id: number) => {
     const res = await http.post(`/ads/${id}/pause`);
     if (res?.status < 200 || res?.status >= 300) {
@@ -1551,6 +1575,36 @@ export const adminApi = {
     try {
       const res: any = await adminFetch(`/${STEALTH_PREFIX}/ads/${id}`, { method: 'DELETE' });
       return sbResponse({ data: res?.data || { message: 'Deleted' } });
+    } catch (e: any) { return sbError(e); }
+  },
+  removeAd: async (id: number, payload: { primary_reason: string; secondary_reason?: string | null; explanation?: string | null }) => {
+    try {
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/ads/${id}/remove`, payload);
+      return sbResponse(res?.data || res || { message: 'Removed' });
+    } catch (e: any) { return sbError(e); }
+  },
+  getModerationReasons: async () => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/ads/moderation-reasons`);
+      return sbResponse(res?.data || res);
+    } catch (e: any) { return sbError(e); }
+  },
+  getAdAppeals: async (params?: any) => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/ad-appeals`, { params });
+      return sbResponse(res?.data || res);
+    } catch (e: any) { return sbError(e); }
+  },
+  getAdAppeal: async (id: number) => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/ad-appeals/${id}`);
+      return sbResponse(res?.data || res);
+    } catch (e: any) { return sbError(e); }
+  },
+  reviewAdAppeal: async (id: number, payload: { status: string; admin_response?: string; restore_ad?: boolean }) => {
+    try {
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/ad-appeals/${id}/review`, payload);
+      return sbResponse(res?.data || res);
     } catch (e: any) { return sbError(e); }
   },
   bulkDeleteAds: async (ids: number[]) => {

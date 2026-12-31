@@ -15,7 +15,7 @@
             <p style="margin:0;font-size:15px;line-height:1.6;color:#374151;white-space:pre-line;">{{ $notificationMessage }}</p>
             @if(!empty($actionUrl))
                 <p style="margin:24px 0 0;">
-                    <a href="{{ $actionUrl }}" style="display:inline-block;background:#00b53f;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;">View on {{ $appName }}</a>
+                    <a href="{{ $actionUrl }}" style="display:inline-block;background:#00b53f;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;">{{ $actionLabel }}</a>
                 </p>
             @endif
         </div>

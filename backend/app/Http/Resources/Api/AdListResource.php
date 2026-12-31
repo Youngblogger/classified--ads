@@ -70,6 +70,12 @@ class AdListResource extends JsonResource
                 'is_verified' => (bool) $user->email_verified_at,
             ] : null,
             'status' => $this->status,
+            'rejection_reason' => $this->rejection_reason,
+            'removal_reason_primary' => $this->removal_reason_primary,
+            'removal_reason_primary_label' => \App\Support\AdModerationReasons::labelFor($this->removal_reason_primary),
+            'removal_reason_secondary' => $this->removal_reason_secondary,
+            'removal_explanation' => $this->removal_explanation,
+            'removed_at' => $this->removed_at?->toIso8601String(),
             'freshness_score' => max(0, 100 - (now()->diffInHours($this->created_at) / 24)),
         ];
     }

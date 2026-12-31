@@ -175,6 +175,15 @@ $userId = $request->user()?->id;
                 return response()->json(['error' => 'Ad not found'], 404);
             }
 
+            $user = $request->user();
+            $isOwner = $user && (int) $user->id === (int) $ad->user_id;
+            $isAdmin = $user && in_array($user->role ?? 'user', ['admin', 'moderator'], true);
+
+            // Non-public statuses are only visible privately to owner/admin.
+            if (!$isOwner && !$isAdmin && $ad->status !== 'active') {
+                return response()->json(['error' => 'Ad not found'], 404);
+            }
+
             return response()->json([
                 'data' => new AdDetailResource($ad),
             ]);
@@ -863,5 +872,137 @@ $userId = $request->user()?->id;
         } catch (\Exception $e) {
             return ['should_auto_approve' => false, 'duration_minutes' => 0];
         }
+    }
+
+    public function myAdShow(Request $request, $id)
+    {
+        $user = $request->user();
+        $ad = Ad::with(['images', 'category', 'subcategory', 'location', 'user', 'moderationActions.admin', 'appeals.reviewer'])
+            ->where('id', $id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (!$ad) {
+            return response()->json(['message' => 'Advertisement not found.'], 404);
+        }
+
+        $latestAppeal = $ad->appeals->first();
+
+        return response()->json([
+            'data' => [
+                'id' => $ad->id,
+                'title' => $ad->title,
+                'slug' => $ad->slug,
+                'status' => $ad->status,
+                'price' => $ad->price,
+                'currency' => $ad->currency,
+                'description' => $ad->description,
+                'created_at' => $ad->created_at,
+                'updated_at' => $ad->updated_at,
+                'expires_at' => $ad->expires_at,
+                'rejection_reason' => $ad->rejection_reason,
+                'removal_reason_primary' => $ad->removal_reason_primary,
+                'removal_reason_primary_label' => \App\Support\AdModerationReasons::labelFor($ad->removal_reason_primary),
+                'removal_reason_secondary' => $ad->removal_reason_secondary,
+                'removal_reason_secondary_label' => \App\Support\AdModerationReasons::labelFor($ad->removal_reason_secondary),
+                'removal_explanation' => $ad->removal_explanation,
+                'removed_at' => $ad->removed_at,
+                'category' => $ad->category ? ['id' => $ad->category->id, 'name' => $ad->category->name, 'slug' => $ad->category->slug] : null,
+                'images' => $ad->images->map(fn($img) => [
+                    'id' => $img->id,
+                    'url' => $img->url,
+                    'thumbnail_url' => $img->thumbnail_url,
+                    'is_primary' => $img->is_primary,
+                ])->values(),
+                'moderation_actions' => $ad->moderationActions->take(10)->map(fn($a) => [
+                    'id' => $a->id,
+                    'action_type' => $a->action_type,
+                    'reason_primary' => $a->reason_primary,
+                    'reason_primary_label' => \App\Support\AdModerationReasons::labelFor($a->reason_primary),
+                    'reason_secondary' => $a->reason_secondary,
+                    'reason_secondary_label' => \App\Support\AdModerationReasons::labelFor($a->reason_secondary),
+                    'explanation' => $a->explanation,
+                    'previous_status' => $a->previous_status,
+                    'new_status' => $a->new_status,
+                    'created_at' => $a->created_at,
+                ])->values(),
+                'latest_appeal' => $latestAppeal ? [
+                    'id' => $latestAppeal->id,
+                    'status' => $latestAppeal->status,
+                    'reason' => $latestAppeal->reason,
+                    'additional_explanation' => $latestAppeal->additional_explanation,
+                    'admin_response' => $latestAppeal->admin_response,
+                    'created_at' => $latestAppeal->created_at,
+                    'reviewed_at' => $latestAppeal->reviewed_at,
+                ] : null,
+                'can_appeal' => $ad->status === 'removed' && (!$latestAppeal || !in_array($latestAppeal->status, ['pending_review', 'under_review'])),
+            ],
+        ]);
+    }
+
+    public function submitAppeal(Request $request, $id)
+    {
+        $user = $request->user();
+        $ad = Ad::where('id', $id)->where('user_id', $user->id)->firstOrFail();
+
+        if ($ad->status !== 'removed') {
+            return response()->json(['message' => 'Only advertisements removed by an administrator can be appealed.'], 422);
+        }
+
+        $validated = $request->validate([
+            'reason' => 'required|string|max:2000',
+            'additional_explanation' => 'nullable|string|max:4000',
+        ]);
+
+        $appeal = DB::transaction(function () use ($ad, $user, $validated) {
+            $existingPending = \App\Models\AdAppeal::where('ad_id', $ad->id)
+                ->where('user_id', $user->id)
+                ->whereIn('status', ['pending_review', 'under_review'])
+                ->lockForUpdate()
+                ->exists();
+            if ($existingPending) {
+                abort(response()->json(['message' => 'You already have a pending review request for this advertisement.'], 422));
+            }
+
+            $latestRemovalAction = \App\Models\AdModerationAction::where('ad_id', $ad->id)
+                ->where('action_type', 'removed')
+                ->latest()
+                ->first();
+
+            return \App\Models\AdAppeal::create([
+                'ad_id' => $ad->id,
+                'user_id' => $user->id,
+                'moderation_action_id' => $latestRemovalAction?->id,
+                'status' => 'pending_review',
+                'reason' => trim($validated['reason']),
+                'additional_explanation' => trim((string)($validated['additional_explanation'] ?? '')) ?: null,
+            ]);
+        });
+
+        try {
+            $loadedAppeal = $appeal->load(['ad', 'user']);
+            \App\Services\NotificationService::adAppealSubmitted($loadedAppeal);
+            \App\Services\NotificationService::notifyAdminsOfAppealSubmitted($loadedAppeal);
+        } catch (\Throwable $e) {
+            Log::warning('Appeal submission notification failed', ['appeal_id' => $appeal->id, 'error' => $e->getMessage()]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Your review request has been submitted successfully.',
+            'data' => $appeal->fresh(),
+        ], 201);
+    }
+
+    public function myAdAppeals(Request $request, $id)
+    {
+        $user = $request->user();
+        $ad = Ad::where('id', $id)->where('user_id', $user->id)->firstOrFail();
+        $appeals = \App\Models\AdAppeal::where('ad_id', $ad->id)
+            ->where('user_id', $user->id)
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return response()->json(['data' => $appeals]);
     }
 }

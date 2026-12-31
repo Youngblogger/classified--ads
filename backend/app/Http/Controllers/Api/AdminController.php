@@ -46,6 +46,7 @@ class AdminController extends Controller
             'suspended_users' => User::where('status', 'suspended')->count(),
             'banned_users' => User::where('status', 'banned')->count(),
             'unresolved_reports' => DB::table('reports')->whereIn('status', ['pending', 'reviewed'])->count(),
+            'pending_appeals' => \App\Models\AdAppeal::whereIn('status', ['pending_review', 'under_review'])->count(),
         ];
 
         $recentAds = Ad::with(['user', 'category', 'location', 'images'])
@@ -166,6 +167,7 @@ class AdminController extends Controller
             'active' => (int) ($rawCounts['active'] ?? 0),
             'pending' => (int) ($rawCounts['pending'] ?? 0),
             'rejected' => (int) ($rawCounts['rejected'] ?? 0),
+            'removed' => (int) ($rawCounts['removed'] ?? 0),
             'sold' => (int) ($rawCounts['sold'] ?? 0),
             'inactive' => (int) collect($inactiveStatuses)->sum(fn ($status) => (int) ($rawCounts[$status] ?? 0)),
         ];
@@ -265,21 +267,58 @@ class AdminController extends Controller
     {
         $validated = $request->validate([
             'reason' => 'nullable|string|max:1000',
+            'primary_reason' => 'nullable|string|max:100',
+            'secondary_reason' => 'nullable|string|max:100',
+            'explanation' => 'nullable|string|max:2000',
         ]);
 
         $ad = Ad::findOrFail($id);
-        $rejectionReason = trim((string) ($validated['reason'] ?? '')) ?: 'Your ad does not meet our listing guidelines.';
+        $primary = $validated['primary_reason'] ?? null;
+        $secondary = $validated['secondary_reason'] ?? null;
+        $explanation = trim((string) ($validated['explanation'] ?? ''));
+
+        if ($primary && !\App\Support\AdModerationReasons::isValid($primary)) {
+            return response()->json(['success' => false, 'message' => 'Invalid primary rejection reason.'], 422);
+        }
+        if ($secondary && !\App\Support\AdModerationReasons::isValid($secondary)) {
+            return response()->json(['success' => false, 'message' => 'Invalid secondary rejection reason.'], 422);
+        }
+
+        $rejectionReason = trim((string) ($validated['reason'] ?? ''));
+        if ($rejectionReason === '' && $primary) {
+            $rejectionReason = \App\Support\AdModerationReasons::labelFor($primary) ?? $primary;
+            if ($explanation !== '') {
+                $rejectionReason .= '. ' . $explanation;
+            }
+        }
+        if ($rejectionReason === '') {
+            $rejectionReason = 'Your ad does not meet our listing guidelines.';
+        }
+
         $alreadyRejected = $ad->status === 'rejected' && $ad->rejection_reason === $rejectionReason;
+        $previousStatus = $ad->status;
+
         $ad->update([
             'status' => 'rejected',
             'rejection_reason' => $rejectionReason,
         ]);
-        
+
         if (!$alreadyRejected) {
+            \App\Models\AdModerationAction::create([
+                'ad_id' => $ad->id,
+                'admin_id' => $request->user()?->id,
+                'action_type' => 'rejected',
+                'reason_primary' => $primary,
+                'reason_secondary' => $secondary ?: null,
+                'explanation' => $explanation !== '' ? $explanation : ($validated['reason'] ?? null),
+                'previous_status' => $previousStatus,
+                'new_status' => 'rejected',
+                'metadata' => ['ad_title' => $ad->title],
+            ]);
             NotificationService::adRejected($ad, $rejectionReason);
         }
-        
-        return response()->json(['message' => 'Ad rejected', 'ad' => $ad]);
+
+        return response()->json(['message' => 'Ad rejected', 'ad' => $ad->fresh()]);
     }
 
     public function verifyAd($id)
@@ -345,16 +384,87 @@ class AdminController extends Controller
         return response()->json(['success' => true, 'message' => 'Ad suspended', 'status' => 'suspended']);
     }
 
-    public function removeAd($id)
+    public function removeAd(Request $request, $id)
     {
-        $ad = Ad::findOrFail($id);
-        $wasSuspended = $ad->status === 'suspended';
-        $ad->update(['status' => 'suspended']);
-        CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
-        if (!$wasSuspended) {
-            NotificationService::adDeleted($ad, 'Your ad was removed from listings by an administrator.');
+        $validated = $request->validate([
+            'primary_reason' => 'required|string|max:100',
+            'secondary_reason' => 'nullable|string|max:100',
+            'explanation' => 'nullable|string|max:2000',
+        ]);
+
+        $primary = $validated['primary_reason'];
+        $secondary = $validated['secondary_reason'] ?? null;
+        $explanation = trim((string) ($validated['explanation'] ?? ''));
+
+        if (!\App\Support\AdModerationReasons::isValid($primary)) {
+            return response()->json(['success' => false, 'message' => 'Invalid primary removal reason.'], 422);
         }
-        return response()->json(['success' => true, 'message' => 'Ad removed from listings', 'status' => 'suspended']);
+        if ($secondary && !\App\Support\AdModerationReasons::isValid($secondary)) {
+            return response()->json(['success' => false, 'message' => 'Invalid secondary removal reason.'], 422);
+        }
+        if ($secondary && $secondary === $primary) {
+            return response()->json(['success' => false, 'message' => 'Secondary reason must be different from primary reason.'], 422);
+        }
+
+        $ad = Ad::with(['user', 'category'])->findOrFail($id);
+
+        if ($ad->status === 'removed') {
+            return response()->json([
+                'success' => true,
+                'message' => 'Ad is already removed.',
+                'status' => 'removed',
+                'ad' => $ad,
+            ]);
+        }
+
+        $previousStatus = $ad->status;
+        $adminId = $request->user()?->id;
+
+        DB::transaction(function () use ($ad, $primary, $secondary, $explanation, $adminId, $previousStatus) {
+            $ad->update([
+                'status' => 'removed',
+                'removal_reason_primary' => $primary,
+                'removal_reason_secondary' => $secondary ?: null,
+                'removal_explanation' => $explanation !== '' ? $explanation : null,
+                'removed_by_admin_id' => $adminId,
+                'removed_at' => now(),
+                'previous_status_before_removal' => $previousStatus,
+            ]);
+
+            \App\Models\AdModerationAction::create([
+                'ad_id' => $ad->id,
+                'admin_id' => $adminId,
+                'action_type' => 'removed',
+                'reason_primary' => $primary,
+                'reason_secondary' => $secondary ?: null,
+                'explanation' => $explanation !== '' ? $explanation : null,
+                'previous_status' => $previousStatus,
+                'new_status' => 'removed',
+                'metadata' => [
+                    'ad_title' => $ad->title,
+                ],
+            ]);
+        });
+
+        CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+
+        // Notify after commit; notification/email failures must not block removal.
+        $freshAd = $ad->fresh(['user', 'category']);
+        try {
+            NotificationService::adRemoved($freshAd, $primary, $secondary, $explanation !== '' ? $explanation : null);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Ad removal notification failed', [
+                'ad_id' => $ad->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Ad removed from listings',
+            'status' => 'removed',
+            'ad' => $freshAd,
+        ]);
     }
 
     public function getAd($id)
@@ -1541,6 +1651,123 @@ class AdminController extends Controller
         ];
 
         return response()->json($stats);
+    }
+
+    public function moderationReasons()
+    {
+        return response()->json(['data' => \App\Support\AdModerationReasons::all()]);
+    }
+
+    public function appeals(Request $request)
+    {
+        $query = \App\Models\AdAppeal::with(['ad.images', 'ad.user', 'user', 'moderationAction', 'reviewer'])
+            ->orderBy('created_at', 'desc');
+
+        if ($request->status && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+        if ($request->search) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('ad', function ($adQ) use ($search) {
+                    $adQ->where('title', 'like', '%' . $search . '%');
+                })->orWhereHas('user', function ($uQ) use ($search) {
+                    $uQ->where('name', 'like', '%' . $search . '%')->orWhere('email', 'like', '%' . $search . '%');
+                });
+            });
+        }
+
+        $perPage = max(5, min((int) ($request->per_page ?: 20), 100));
+        $appeals = $query->paginate($perPage);
+
+        $counts = [
+            'all' => \App\Models\AdAppeal::count(),
+            'pending_review' => \App\Models\AdAppeal::where('status', 'pending_review')->count(),
+            'under_review' => \App\Models\AdAppeal::where('status', 'under_review')->count(),
+            'approved' => \App\Models\AdAppeal::where('status', 'approved')->count(),
+            'rejected' => \App\Models\AdAppeal::where('status', 'rejected')->count(),
+        ];
+
+        return response()->json(array_merge($appeals->toArray(), ['status_counts' => $counts]));
+    }
+
+    public function showAppeal($id)
+    {
+        $appeal = \App\Models\AdAppeal::with(['ad.images', 'ad.user', 'ad.category', 'ad.moderationActions.admin', 'user', 'moderationAction.admin', 'reviewer'])
+            ->findOrFail($id);
+        return response()->json(['data' => $appeal]);
+    }
+
+    public function reviewAppeal(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:under_review,approved,rejected',
+            'admin_response' => 'nullable|string|max:2000',
+            'restore_ad' => 'sometimes|boolean',
+        ]);
+
+        $appeal = \App\Models\AdAppeal::with(['ad.user', 'ad.category'])->findOrFail($id);
+        $admin = $request->user();
+        $adminResponse = trim((string) ($validated['admin_response'] ?? ''));
+
+        if ($appeal->status === 'approved' || $appeal->status === 'rejected') {
+            return response()->json(['success' => false, 'message' => 'This appeal has already been resolved.'], 422);
+        }
+
+        DB::transaction(function () use ($appeal, $validated, $admin, $adminResponse) {
+            $appeal->update([
+                'status' => $validated['status'],
+                'admin_response' => $adminResponse !== '' ? $adminResponse : null,
+                'reviewed_by_admin_id' => $admin->id,
+                'reviewed_at' => now(),
+            ]);
+
+            \App\Models\AdModerationAction::create([
+                'ad_id' => $appeal->ad_id,
+                'admin_id' => $admin->id,
+                'action_type' => 'appeal_' . $validated['status'],
+                'reason_primary' => $appeal->ad?->removal_reason_primary,
+                'explanation' => $adminResponse !== '' ? $adminResponse : null,
+                'previous_status' => $appeal->ad?->status,
+                'new_status' => $appeal->ad?->status,
+                'metadata' => [
+                    'appeal_id' => $appeal->id,
+                    'appeal_status' => $validated['status'],
+                ],
+            ]);
+
+            // Only restore when explicitly requested and admin approved.
+            if ($validated['status'] === 'approved' && !empty($validated['restore_ad']) && $appeal->ad) {
+                $ad = $appeal->ad;
+                $previous = $ad->previous_status_before_removal ?: 'pending';
+                // Restored ads go to pending for moderation safety unless previously active and admin chose restore.
+                $newStatus = 'pending';
+                $ad->update([
+                    'status' => $newStatus,
+                    'rejection_reason' => null,
+                ]);
+                \App\Models\AdModerationAction::create([
+                    'ad_id' => $ad->id,
+                    'admin_id' => $admin->id,
+                    'action_type' => 'restored_for_review',
+                    'reason_primary' => $ad->removal_reason_primary,
+                    'explanation' => 'Restored after appeal approval. Requires moderation review before going live.',
+                    'previous_status' => 'removed',
+                    'new_status' => $newStatus,
+                    'metadata' => ['appeal_id' => $appeal->id, 'previous_status_before_removal' => $previous],
+                ]);
+            }
+        });
+
+        $freshAppeal = $appeal->fresh(['ad.user', 'user', 'reviewer']);
+
+        try {
+            NotificationService::adAppealDecision($freshAppeal);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Appeal decision notification failed', ['appeal_id' => $appeal->id, 'error' => $e->getMessage()]);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Appeal updated.', 'data' => $freshAppeal]);
     }
 
 }

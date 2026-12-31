@@ -22,6 +22,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Gavel,
   Users,
   X,
   AlertCircle,
@@ -37,12 +38,13 @@ interface NavItem {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   exact?: boolean;
-  badgeKey?: 'pendingAds' | 'reports' | 'notifications';
+  badgeKey?: 'pendingAds' | 'reports' | 'notifications' | 'appeals';
 }
 
 const MAIN_NAV: NavItem[] = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard, exact: true },
   { name: 'Advertisements', href: '/admin/ads', icon: Megaphone, badgeKey: 'pendingAds' },
+  { name: 'Ad Appeals', href: '/admin/appeals', icon: Gavel, badgeKey: 'appeals' },
   { name: 'Users', href: '/admin/users', icon: Users },
   { name: 'Categories', href: '/admin/categories', icon: FolderTree },
   { name: 'Reports & Complaints', href: '/admin/reports', icon: Flag, badgeKey: 'reports' },
@@ -57,6 +59,7 @@ const MANAGEMENT_NAV: NavItem[] = [
 const PAGE_TITLES: Record<string, string> = {
   '/admin': 'Dashboard',
   '/admin/ads': 'Advertisements',
+  '/admin/appeals': 'Ad Appeals',
   '/admin/users': 'Users',
   '/admin/categories': 'Categories',
   '/admin/reports': 'Reports & Complaints',
@@ -124,7 +127,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const [authChecked, setAuthChecked] = useState(false);
   const [verifiedUser, setVerifiedUser] = useState<typeof storeUser>(null);
   const [initialTokenChecked, setInitialTokenChecked] = useState(false);
-  const [counts, setCounts] = useState({ pendingAds: 0, unresolvedReports: 0 });
+  const [counts, setCounts] = useState({ pendingAds: 0, unresolvedReports: 0, pendingAppeals: 0 });
   const [globalSearch, setGlobalSearch] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
@@ -377,6 +380,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         setCounts({
           pendingAds: Number(stats.pending_ads || 0),
           unresolvedReports: Number(stats.unresolved_reports || 0),
+          pendingAppeals: Number(stats.pending_appeals || 0),
         });
       }
     } catch {}
@@ -700,6 +704,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const getBadgeValue = (key?: NavItem['badgeKey']) => {
     if (key === 'pendingAds') return counts.pendingAds;
     if (key === 'reports') return counts.unresolvedReports;
+    if (key === 'appeals') return counts.pendingAppeals;
     if (key === 'notifications') return unreadCount;
     return 0;
   };

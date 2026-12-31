@@ -16,11 +16,14 @@ export const NOTIFICATION_ICONS: Record<string, any> = {
   ad_approved: ThumbsUp,
   ad_rejected: ThumbsDown,
   ad_deleted: AlertTriangle,
+  ad_removed: ShieldAlert,
   ad_published: CheckCircle,
   ad_pending: Clock,
   ad_paused: Clock,
   ad_reactivated: CheckCircle,
   ad_closed: CheckCircle,
+  ad_appeal_submitted: FileText,
+  ad_appeal_decision: CheckCircle,
   new_message: MessageSquare,
   new_ad_followed: Package,
   account_verified: Shield,
@@ -51,11 +54,14 @@ export const NOTIFICATION_COLORS: Record<string, string> = {
   ad_approved: 'bg-emerald-100 text-emerald-600',
   ad_rejected: 'bg-red-100 text-red-600',
   ad_deleted: 'bg-red-100 text-red-600',
+  ad_removed: 'bg-red-100 text-red-600',
   ad_published: 'bg-emerald-100 text-emerald-600',
   ad_pending: 'bg-amber-100 text-amber-600',
   ad_paused: 'bg-amber-100 text-amber-600',
   ad_reactivated: 'bg-emerald-100 text-emerald-600',
   ad_closed: 'bg-slate-100 text-slate-600',
+  ad_appeal_submitted: 'bg-amber-100 text-amber-600',
+  ad_appeal_decision: 'bg-blue-100 text-blue-600',
   new_message: 'bg-blue-100 text-blue-600',
   new_ad_followed: 'bg-violet-100 text-violet-600',
   account_verified: 'bg-emerald-100 text-emerald-600',
@@ -94,11 +100,14 @@ const TYPE_LABELS: Record<string, string> = {
   ad_approved: 'Ad Approved',
   ad_rejected: 'Ad Rejected',
   ad_deleted: 'Ad Removed',
+  ad_removed: 'Ad Removed',
   ad_published: 'Ad Published',
   ad_pending: 'Ad Pending Review',
   ad_paused: 'Ad Paused',
   ad_reactivated: 'Ad Reactivated',
   ad_closed: 'Ad Closed',
+  ad_appeal_submitted: 'Appeal Submitted',
+  ad_appeal_decision: 'Appeal Decision',
   new_message: 'New Message',
   new_ad_followed: 'New Listing',
   new_favorite: 'Ad Saved',
@@ -205,11 +214,35 @@ export interface NotificationAction {
  * and active ads), so an ad_id alone must not be linked there — owner
  * destinations (/dashboard/my-ads, /ad/edit/[id]) are used instead.
  */
+function normalizeActionHref(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const value = raw.trim();
+  // Allow relative paths
+  if (value.startsWith('/')) return value;
+  // Convert absolute URLs to relative when possible so Next Link works cleanly
+  try {
+    const url = new URL(value);
+    if (typeof window !== 'undefined' && url.origin !== window.location.origin) {
+      // Still allow same-app absolute links if they point to a known path
+      return url.pathname + url.search + url.hash;
+    }
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
+}
+
 export function getNotificationAction(
   notif: Pick<NotificationItem, 'type' | 'data'>,
   currentUserId?: number | string | null,
 ): NotificationAction | null {
   const d = (notif.data ?? {}) as Record<string, any>;
+  const explicitHref = normalizeActionHref(d.action_url);
+  const explicitLabel = typeof d.action_label === 'string' && d.action_label.trim() ? d.action_label.trim() : null;
+  if (explicitHref) {
+    return { label: explicitLabel || 'View Details', href: explicitHref };
+  }
+
   const slug = typeof d.ad_slug === 'string' && d.ad_slug ? d.ad_slug : null;
   const viewListing: NotificationAction | null = slug ? { label: 'View Listing', href: `/ad/${slug}` } : null;
 
@@ -233,6 +266,17 @@ export function getNotificationAction(
     case 'ad_paused':
     case 'ad_closed':
       return { label: 'View My Ads', href: '/dashboard/my-ads' };
+
+    case 'ad_removed':
+      return d.ad_id
+        ? { label: 'View Removal Details', href: `/dashboard/my-ads/${d.ad_id}?tab=removed` }
+        : { label: 'View My Ads', href: '/dashboard/my-ads?tab=removed' };
+
+    case 'ad_appeal_submitted':
+    case 'ad_appeal_decision':
+      return d.ad_id
+        ? { label: 'View Details', href: `/dashboard/my-ads/${d.ad_id}?tab=removed` }
+        : { label: 'View My Ads', href: '/dashboard/my-ads?tab=removed' };
 
     case 'ad_approved':
     case 'ad_published':

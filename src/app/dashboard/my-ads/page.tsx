@@ -29,14 +29,16 @@ import { useAuthStore } from '@/lib/store';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useCloseAd, useDeleteAd, usePauseAd, useReactivateAd, useRenewAd } from '@/hooks/mutations/useAdMutations';
 
-type StatusFilter = 'all' | 'active' | 'pending' | 'inactive' | 'sold';
+type StatusFilter = 'all' | 'active' | 'pending' | 'rejected' | 'removed' | 'sold' | 'inactive';
 
 const STATUS_TABS: { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
+  { value: 'all', label: 'All Ads' },
   { value: 'active', label: 'Active' },
   { value: 'pending', label: 'Pending' },
-  { value: 'inactive', label: 'Inactive' },
+  { value: 'rejected', label: 'Rejected' },
+  { value: 'removed', label: 'Removed' },
   { value: 'sold', label: 'Sold' },
+  { value: 'inactive', label: 'Inactive' },
 ];
 
 const statusConfig: Record<string, { label: string; dot: string; badge: string }> = {
@@ -46,6 +48,7 @@ const statusConfig: Record<string, { label: string; dot: string; badge: string }
   expired: { label: 'Expired', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700' },
   sold: { label: 'Sold', dot: 'bg-blue-500', badge: 'bg-blue-50 text-blue-700' },
   rejected: { label: 'Rejected', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700' },
+  removed: { label: 'Removed by Admin', dot: 'bg-red-600', badge: 'bg-red-50 text-red-800' },
   suspended: { label: 'Suspended', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700' },
 };
 
@@ -63,8 +66,10 @@ function matchesStatusFilter(ad: any, filter: StatusFilter): boolean {
   if (filter === 'all') return true;
   if (filter === 'active') return status === 'active';
   if (filter === 'pending') return status === 'pending';
+  if (filter === 'rejected') return status === 'rejected';
+  if (filter === 'removed') return status === 'removed';
   if (filter === 'sold') return status === 'sold';
-  return !['active', 'pending', 'sold'].includes(status);
+  return !['active', 'pending', 'sold', 'rejected', 'removed'].includes(status);
 }
 
 const formatPrice = (price: number | string): string => {
@@ -481,12 +486,15 @@ export default function MyAdsPage() {
               const isPaused = status === 'paused';
               const isSold = status === 'sold';
               const isExpired = status === 'expired';
+              const isRemoved = status === 'removed';
+              const isRejected = status === 'rejected';
               const canClose = isActive;
               const canRenew = isSold || isExpired;
-              const canDelete = !isActive;
+              const canDelete = !isActive && !isRemoved;
               const showMore = isActive || isPending || isPaused || isSold || isExpired || canDelete;
               const thumbnail = getAdThumbnail(ad);
-              const adHref = `/ad/${ad.slug || `ad-${ad.id}`}`;
+              const detailsHref = `/dashboard/my-ads/${ad.id}`;
+              const adHref = (isRemoved || isRejected) ? detailsHref : `/ad/${ad.slug || `ad-${ad.id}`}`;
               const location = getAdLocation(ad);
               const published = formatDate(ad.created_at);
               const menuOpen = openMenuId === ad.id;
