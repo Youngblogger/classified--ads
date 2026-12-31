@@ -17,7 +17,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
-import { getAdCardImage, getAdImageUrl } from '@/lib/utils';
+import { getAdCardImage, getAdImageUrl, getAdThumbnailUrl } from '@/lib/utils';
+import { SafeImage } from '@/components/ui/SafeImage';
 import {
   assertOk,
   formatDate,
@@ -246,7 +247,8 @@ export default function AdminDashboardPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {recentAds.map((ad) => {
-                    const image = getAdCardImage(ad)?.url || '';
+                    const primaryImg = ad?.images?.find((img: any) => img?.is_primary) || ad?.images?.[0] || ad?.image || ad?.image_url;
+                    const image = getAdThumbnailUrl(primaryImg, ad?.id) || getAdCardImage(ad)?.url || getAdImageUrl(primaryImg, ad?.id) || '';
                     const seller = ad.user?.name || 'Unknown seller';
                     return (
                       <tr key={ad.id} className="hover:bg-slate-50/60">
@@ -254,9 +256,20 @@ export default function AdminDashboardPage() {
                           <div className="flex items-center gap-2.5">
                             <div className="h-8 w-8 flex-shrink-0 overflow-hidden rounded-md bg-slate-100">
                               {image ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={image} alt="" className="h-full w-full object-cover" loading="lazy" />
-                              ) : null}
+                                <SafeImage
+                                  src={image}
+                                  alt={ad.title || 'Ad image'}
+                                  containerClassName="h-full w-full"
+                                  className="h-full w-full object-cover"
+                                  width={32}
+                                  height={32}
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-[10px] font-semibold text-slate-400">
+                                  {(ad.title || 'Ad').slice(0, 1).toUpperCase()}
+                                </div>
+                              )}
                             </div>
                             <div className="min-w-0">
                               <p className="max-w-[260px] truncate text-[13px] font-medium leading-4 text-slate-900" title={ad.title}>

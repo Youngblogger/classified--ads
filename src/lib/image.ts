@@ -197,53 +197,87 @@ function addWatermarkToCloudinaryUrl(url: string, _adId?: number): string {
   }
 }
 
-function resolveSingleUrl(img: unknown, adId?: number): string {
-  const key = cacheKey(img, adId);
+function normalizeImageUrl(url: string): string {
+  let u = (url || '').trim();
+  if (!u || u === 'null' || u === 'undefined') return '';
+  // Fix common malformed values
+  if (u.includes('/undefined') || u.includes('/null')) return '';
+  // Absolute URLs
+  if (u.startsWith('http://') || u.startsWith('https://')) return u;
+  // Protocol-relative
+  if (u.startsWith('//')) return 'https:' + u;
+  // Already a storage-relative path
+  if (u.startsWith('/storage/')) {
+    return BACKEND_ORIGIN ? `${BACKEND_ORIGIN}${u}` : u;
+  }
+  // storage/ without leading slash
+  if (u.startsWith('storage/')) {
+    const withSlash = '/' + u;
+    return BACKEND_ORIGIN ? `${BACKEND_ORIGIN}${withSlash}` : withSlash;
+  }
+  // Bare local paths stored as "ads/..." or "public/..."
+  if (u.startsWith('ads/') || u.startsWith('public/')) {
+    const normalized = u.startsWith('public/') ? u.slice('public/'.length) : u;
+    const withSlash = '/storage/' + normalized;
+    return BACKEND_ORIGIN ? `${BACKEND_ORIGIN}${withSlash}` : withSlash;
+  }
+  // Other root-relative paths (e.g. /placeholder-image.svg)
+  if (u.startsWith('/')) return u;
+  // Fallback: treat as storage-relative filename/path
+  if (!u.includes(' ') && !u.includes('\\')) {
+    const withSlash = '/storage/' + u.replace(/^\/+/, '');
+    return BACKEND_ORIGIN ? `${BACKEND_ORIGIN}${withSlash}` : withSlash;
+  }
+  return '';
+}
+
+function pickImageUrlFromObject(o: Record<string, unknown>, prefer: 'thumbnail' | 'medium' | 'full' = 'full'): string {
+  const thumb = [o.thumbnail_url, o.full_thumbnail_url, o.thumbnail, o.listing_url];
+  const medium = [o.medium_url, o.display_url];
+  const full = [o.url, o.full_url, o.original_url, o.src, o.image, o.path, o.file];
+  const ordered = prefer === 'thumbnail'
+    ? [...thumb, ...medium, ...full]
+    : prefer === 'medium'
+      ? [...medium, ...full, ...thumb]
+      : [...full, ...medium, ...thumb];
+  for (const v of ordered) {
+    if (typeof v === 'string') {
+      const n = normalizeImageUrl(v);
+      if (n) return n;
+    }
+  }
+  return '';
+}
+
+function resolveSingleUrl(img: unknown, adId?: number, prefer: 'thumbnail' | 'medium' | 'full' = 'full'): string {
+  const key = `${prefer}:${cacheKey(img, adId)}`;
   const cached = urlCache.get(key);
   if (cached !== undefined) return cached;
 
   let url = '';
 
   if (typeof img === 'string') {
-    url = img;
+    url = normalizeImageUrl(img);
   } else if (typeof img === 'object' && img !== null) {
-    const o = img as Record<string, unknown>;
-    url = (o.thumbnail_url as string) || (o.listing_url as string) || (o.thumbnail as string) ||
-          (o.full_thumbnail_url as string) || (o.display_url as string) || (o.url as string) ||
-          (o.full_url as string) || (o.src as string) || (o.original_url as string) ||
-          (o.image as string) || (o.path as string) || (o.file as string) || '';
+    url = pickImageUrlFromObject(img as Record<string, unknown>, prefer);
   }
 
-  if (!url || url === 'null' || url === 'undefined') {
+  if (!url) {
     urlCache.set(key, '');
     return '';
   }
 
   try {
-    if (url.startsWith('/storage/') && BACKEND_ORIGIN) {
-      url = BACKEND_ORIGIN + url;
+    if (isCloudinaryUrl(url)) {
+      const result = addWatermarkToCloudinaryUrl(url, adId);
+      urlCache.set(key, result);
+      return result;
     }
-
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      if (isCloudinaryUrl(url)) {
-        const result = addWatermarkToCloudinaryUrl(url, adId);
-        urlCache.set(key, result);
-        return result;
-      }
-      urlCache.set(key, url);
-      return url;
-    }
-
-    if (url.startsWith('/')) {
-      urlCache.set(key, url);
-      return url;
-    }
-
     urlCache.set(key, url);
     return url;
   } catch {
-    urlCache.set(key, url || FALLBACK_IMAGE);
-    return url || FALLBACK_IMAGE;
+    urlCache.set(key, url || '');
+    return url || '';
   }
 }
 
@@ -275,10 +309,10 @@ export function getAdThumbnailUrl(img: unknown, adId?: number): string {
   const cached = urlCache.get(key);
   if (cached !== undefined) return cached;
 
-  const url = resolveSingleUrl(img, adId);
-  if (!url || url === FALLBACK_IMAGE) {
-    urlCache.set(key, url);
-    return url;
+  const url = resolveSingleUrl(img, adId, 'thumbnail');
+  if (!url) {
+    urlCache.set(key, '');
+    return '';
   }
 
   if (isCloudinaryUrl(url)) {

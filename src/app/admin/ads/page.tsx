@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 import { getAdCardImage, getAdImageUrl } from '@/lib/utils';
+import { SafeImage } from '@/components/ui/SafeImage';
 import {
   assertOk,
   formatDate,
@@ -146,11 +147,11 @@ function AdThumb({ ad, size = 'md' }: { ad: AdRecord; size?: 'sm' | 'md' | 'lg' 
   const url = getAdCardImage(ad)?.url || '';
   const hasImage = Boolean(url);
   const dims = size === 'sm' ? 'h-10 w-10' : size === 'lg' ? 'h-16 w-16' : 'h-12 w-12';
+  const px = size === 'sm' ? 40 : size === 'lg' ? 64 : 48;
   return (
     <span className={`${dims} flex flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-slate-400`}>
       {hasImage && url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+        <SafeImage src={url} alt={ad.title || 'Ad image'} containerClassName="h-full w-full" className="h-full w-full object-cover" width={px} height={px} loading="lazy" />
       ) : (
         <ImageOff className="h-4 w-4" />
       )}
@@ -925,11 +926,12 @@ function AdvertisementsContent() {
               <div>
                 <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                   {detailImages.length > 0 ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <SafeImage
                       src={detailImages[Math.min(activeImage, detailImages.length - 1)]}
-                      alt={detail.title}
+                      alt={detail.title || 'Ad image'}
+                      containerClassName="h-full w-full"
                       className="h-full w-full object-contain"
+                      loading="lazy"
                     />
                   ) : (
                     <span className="flex flex-col items-center gap-2 text-slate-400">
@@ -949,8 +951,7 @@ function AdvertisementsContent() {
                           index === activeImage ? 'border-primary-500' : 'border-transparent'
                         }`}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={url} alt="" className="h-full w-full object-cover" />
+                        <SafeImage src={url} alt="" containerClassName="h-full w-full" className="h-full w-full object-cover" width={56} height={56} loading="lazy" />
                       </button>
                     ))}
                   </div>
