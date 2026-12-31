@@ -4,8 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { 
-  Home, Bookmark, Plus, MessageSquare, User,
-  Home as HomeFill, Bookmark as BookmarkFill, MessageSquare as MessageSquareFill, User as UserFill
+  Home, Bookmark, Plus, MessageSquare, Bell,
 } from 'lucide-react';
 import { useAuthStore, useUIStore } from '@/lib/store';
 import { useScrollDirection } from '@/hooks/useScrollDirection';
@@ -20,7 +19,7 @@ const tabs = [
     label: 'Home',
     href: '/',
     icon: Home,
-    activeIcon: HomeFill,
+    activeIcon: Home,
     requiresAuth: false,
   },
   {
@@ -28,7 +27,7 @@ const tabs = [
     label: 'Saved',
     href: '/dashboard/favorites',
     icon: Bookmark,
-    activeIcon: BookmarkFill,
+    activeIcon: Bookmark,
     requiresAuth: true,
   },
   {
@@ -45,15 +44,15 @@ const tabs = [
     label: 'Message',
     href: '/dashboard/messages',
     icon: MessageSquare,
-    activeIcon: MessageSquareFill,
+    activeIcon: MessageSquare,
     requiresAuth: true,
   },
   {
-    key: 'account',
-    label: 'Account',
-    href: '/dashboard/my-ads',
-    icon: User,
-    activeIcon: UserFill,
+    key: 'notifications',
+    label: 'Alerts',
+    href: '/notifications',
+    icon: Bell,
+    activeIcon: Bell,
     requiresAuth: true,
   },
 ];
@@ -94,7 +93,7 @@ export default function BottomNav({ onPostAdClick }: BottomNavProps) {
     if (tab.key === 'home') return pathname === '/';
     if (tab.key === 'saved') return pathname === '/dashboard/favorites';
     if (tab.key === 'chats') return pathname.startsWith('/dashboard/messages');
-    if (tab.key === 'account') return pathname === '/dashboard' || pathname === '/dashboard/my-ads' || pathname.startsWith('/dashboard/');
+    if (tab.key === 'notifications') return pathname === '/notifications' || pathname.startsWith('/notifications/');
     return false;
   };
 
@@ -133,13 +132,13 @@ export default function BottomNav({ onPostAdClick }: BottomNavProps) {
                 <button
                   key={tab.key}
                   onClick={(e) => handleTabPress(tab, e)}
-                  className="relative flex flex-col items-center justify-center"
+                  className="relative flex flex-col items-center justify-center py-1 min-w-[48px] active:scale-90 transition-transform duration-150"
                   aria-label={tab.label}
                 >
-                  <div className="flex items-center justify-center w-6 h-6 rounded border border-gray-900 active:scale-90 transition-transform duration-150">
+                  <div className="flex items-center justify-center w-6 h-6 rounded border border-gray-900">
                     <Icon size={12} className="text-gray-900" strokeWidth={3} />
                   </div>
-                  <span className="text-[9px] font-medium text-gray-900 mt-0.5">SELL</span>
+                  <span className="text-[9px] font-medium text-gray-900 mt-[1.5px]">SELL</span>
                 </button>
               );
             }
