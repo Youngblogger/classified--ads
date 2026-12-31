@@ -132,13 +132,12 @@ export default function BottomNav({ onPostAdClick }: BottomNavProps) {
                 <button
                   key={tab.key}
                   onClick={(e) => handleTabPress(tab, e)}
-                  className="relative flex flex-col items-center justify-center py-1 min-w-[48px] active:scale-90 transition-transform duration-150"
-                  aria-label={tab.label}
+                  className="relative flex items-center justify-center min-w-[56px] py-1 active:scale-95 transition-transform duration-150"
+                  aria-label="Sell"
                 >
-                  <div className="flex items-center justify-center w-6 h-6 rounded border border-gray-900">
-                    <Icon size={12} className="text-gray-900" strokeWidth={3} />
+                  <div className="flex items-center justify-center w-11 h-9 rounded-[6px] border-[3px] border-primary-500 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                    <Icon size={22} className="text-amber-500" strokeWidth={3} />
                   </div>
-                  <span className="text-[9px] font-medium text-gray-900 mt-[1.5px]">SELL</span>
                 </button>
               );
             }
