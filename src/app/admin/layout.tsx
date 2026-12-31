@@ -103,6 +103,8 @@ interface AdminAlert {
   type: string;
   is_read: boolean;
   created_at: string;
+  reference_type?: string | null;
+  reference_id?: number | string | null;
   data?: Record<string, any>;
 }
 
@@ -430,10 +432,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       setUnreadCount((c) => Math.max(0, c - 1));
       adminApi.markNotificationRead(notification.id).catch(() => {});
     }
-    const refType = String(notification.data?.reference_type || notification.type || '').toLowerCase();
-    const refId = notification.data?.reference_id;
+    const refType = String(notification.reference_type || notification.data?.reference_type || notification.type || '').toLowerCase();
+    const refId = notification.reference_id ?? notification.data?.reference_id;
     if (refType.includes('report')) {
       router.push(refId ? `/admin/reports?view=${refId}` : '/admin/reports');
+    } else if (refType.includes('appeal')) {
+      router.push(refId ? `/admin/appeals?appeal=${refId}` : '/admin/appeals');
     } else if (refType.includes('ad')) {
       if (notification.type === 'new_ad_pending' && !refId) {
         router.push('/admin/ads?status=pending');
