@@ -1592,7 +1592,7 @@ export const adminApi = {
   getAdAppeals: async (params?: any) => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/ad-appeals`, { params });
-      return sbResponse(res?.data || res);
+      return sbResponse(res);
     } catch (e: any) { return sbError(e); }
   },
   getAdAppeal: async (id: number) => {

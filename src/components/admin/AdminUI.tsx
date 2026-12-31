@@ -61,6 +61,7 @@ export function StatCard({
   tone = 'blue',
   hint,
   href,
+  loading = false,
 }: {
   label: string;
   value: string | number;
@@ -68,6 +69,7 @@ export function StatCard({
   tone?: Tone;
   hint?: ReactNode;
   href?: string;
+  loading?: boolean;
 }) {
   const styles = TONES[tone];
   const body = (
@@ -75,7 +77,9 @@ export function StatCard({
       <div className="flex items-start justify-between gap-1.5">
         <div className="min-w-0">
           <p className="text-xs font-medium leading-4 text-slate-600">{label}</p>
-          <p className="mt-0.5 text-[22px] font-bold leading-7 tracking-tight text-slate-900">{value}</p>
+          <p className="mt-0.5 text-[22px] font-bold leading-7 tracking-tight text-slate-900">
+            {loading ? <span className="inline-block h-6 w-10 animate-pulse rounded bg-slate-200 align-middle" /> : value}
+          </p>
         </div>
         <span className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg ${styles.icon}`}>
           <Icon className="h-3.5 w-3.5" />

@@ -1680,12 +1680,20 @@ class AdminController extends Controller
         $perPage = max(5, min((int) ($request->per_page ?: 20), 100));
         $appeals = $query->paginate($perPage);
 
+        $rawCounts = \App\Models\AdAppeal::query()
+            ->selectRaw("COUNT(*) as total")
+            ->selectRaw("SUM(CASE WHEN status = 'pending_review' THEN 1 ELSE 0 END) as pending_review")
+            ->selectRaw("SUM(CASE WHEN status = 'under_review' THEN 1 ELSE 0 END) as under_review")
+            ->selectRaw("SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved")
+            ->selectRaw("SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected")
+            ->first();
+
         $counts = [
-            'all' => \App\Models\AdAppeal::count(),
-            'pending_review' => \App\Models\AdAppeal::where('status', 'pending_review')->count(),
-            'under_review' => \App\Models\AdAppeal::where('status', 'under_review')->count(),
-            'approved' => \App\Models\AdAppeal::where('status', 'approved')->count(),
-            'rejected' => \App\Models\AdAppeal::where('status', 'rejected')->count(),
+            'all' => (int) ($rawCounts->total ?? 0),
+            'pending_review' => (int) ($rawCounts->pending_review ?? 0),
+            'under_review' => (int) ($rawCounts->under_review ?? 0),
+            'approved' => (int) ($rawCounts->approved ?? 0),
+            'rejected' => (int) ($rawCounts->rejected ?? 0),
         ];
 
         return response()->json(array_merge($appeals->toArray(), ['status_counts' => $counts]));

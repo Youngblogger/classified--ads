@@ -118,6 +118,7 @@ function AppealsSkeleton() {
 function AppealsContent() {
   const [appeals, setAppeals] = useState<AppealRecord[]>([]);
   const [counts, setCounts] = useState({ all: 0, pending_review: 0, under_review: 0, approved: 0, rejected: 0 });
+  const [statsLoaded, setStatsLoaded] = useState(false);
   const [status, setStatus] = useState<AppealStatus>('all');
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -149,7 +150,10 @@ function AppealsContent() {
         per_page: payload.per_page || 20,
         total: payload.total || items.length,
       });
-      if (payload.status_counts) setCounts((prev) => ({ ...prev, ...payload.status_counts }));
+      if (payload.status_counts) {
+        setCounts((prev) => ({ ...prev, ...payload.status_counts }));
+        setStatsLoaded(true);
+      }
     } catch (e) {
       setError(getErrorMessage(e, 'Failed to load appeals'));
       setAppeals([]);
@@ -248,7 +252,7 @@ function AppealsContent() {
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
         {summaryCards.map((card) => (
-          <StatCard key={card.label} label={card.label} value={card.value} icon={card.icon} tone={card.tone} />
+          <StatCard key={card.label} label={card.label} value={card.value} icon={card.icon} tone={card.tone} loading={!statsLoaded && loading} />
         ))}
       </div>
 

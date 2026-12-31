@@ -197,7 +197,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   }, [isVerified, resetInactivityTimer]);
 
   // Login form state - MUST be before any early returns
-  const [loginEmail, setLoginEmail] = useState('admin@ilist.ng');
+  const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginShowPassword, setLoginShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
@@ -578,7 +578,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
                   <div>
                     <label htmlFor="admin-login-email" className="mb-1.5 block text-sm font-semibold text-slate-700">
-                      Admin Email Address
+                      Admin Credential
                     </label>
                     <div className="relative">
                       <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -588,7 +588,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
                         className="w-full rounded-[2px] border border-slate-300 bg-white py-3 pl-11 pr-4 text-[15px] font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 transition focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/15"
-                        placeholder="Admin Email Address"
+                        placeholder="Admin Credential"
                         required
                         autoComplete="off"
                       />

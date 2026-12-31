@@ -188,4 +188,132 @@ class AdModerationAppealTest extends TestCase
         $res = $this->getJson('/api/ads/' . $this->ad->slug);
         $res->assertStatus(404);
     }
+
+    public function test_admin_appeals_endpoint_returns_real_status_counts_across_pages_and_updates_after_review(): void
+    {
+        $this->withoutMiddleware([
+            \App\Http\Middleware\SecureAdminAuth::class,
+            \App\Http\Middleware\AdminIpRestriction::class,
+            \App\Http\Middleware\AdminRateLimiter::class,
+        ]);
+
+        // Empty state
+        $empty = $this->actingAs($this->admin)->getJson('/api/secure-control-9ja/ad-appeals?per_page=2');
+        $empty->assertOk()
+            ->assertJsonPath('status_counts.all', 0)
+            ->assertJsonPath('status_counts.pending_review', 0)
+            ->assertJsonPath('status_counts.under_review', 0)
+            ->assertJsonPath('status_counts.approved', 0)
+            ->assertJsonPath('status_counts.rejected', 0);
+
+        $this->ad->update(['status' => 'removed', 'removal_reason_primary' => 'duplicate', 'removed_at' => now(), 'removed_by_admin_id' => $this->admin->id]);
+
+        $category = \App\Models\Category::first();
+        $location = \App\Models\Location::first();
+        $ad2 = Ad::create([
+            'user_id' => $this->seller->id,
+            'category_id' => $category->id,
+            'location_id' => $location->id,
+            'title' => 'Second Ad',
+            'slug' => 'second-ad-test',
+            'description' => 'Another removed ad',
+            'price' => 500,
+            'status' => 'removed',
+            'removal_reason_primary' => 'spam',
+            'removed_at' => now(),
+        ]);
+        $ad3 = Ad::create([
+            'user_id' => $this->seller->id,
+            'category_id' => $category->id,
+            'location_id' => $location->id,
+            'title' => 'Third Ad',
+            'slug' => 'third-ad-test',
+            'description' => 'Third removed ad',
+            'price' => 700,
+            'status' => 'removed',
+            'removal_reason_primary' => 'spam',
+            'removed_at' => now(),
+        ]);
+        $ad4 = Ad::create([
+            'user_id' => $this->seller->id,
+            'category_id' => $category->id,
+            'location_id' => $location->id,
+            'title' => 'Fourth Ad',
+            'slug' => 'fourth-ad-test',
+            'description' => 'Fourth removed ad',
+            'price' => 800,
+            'status' => 'removed',
+            'removal_reason_primary' => 'spam',
+            'removed_at' => now(),
+        ]);
+        $ad5 = Ad::create([
+            'user_id' => $this->seller->id,
+            'category_id' => $category->id,
+            'location_id' => $location->id,
+            'title' => 'Fifth Ad',
+            'slug' => 'fifth-ad-test',
+            'description' => 'Fifth removed ad',
+            'price' => 900,
+            'status' => 'removed',
+            'removal_reason_primary' => 'spam',
+            'removed_at' => now(),
+        ]);
+        $ad6 = Ad::create([
+            'user_id' => $this->seller->id,
+            'category_id' => $category->id,
+            'location_id' => $location->id,
+            'title' => 'Sixth Ad',
+            'slug' => 'sixth-ad-test',
+            'description' => 'Sixth removed ad',
+            'price' => 1000,
+            'status' => 'removed',
+            'removal_reason_primary' => 'spam',
+            'removed_at' => now(),
+        ]);
+
+        $a1 = AdAppeal::create(['ad_id' => $this->ad->id, 'user_id' => $this->seller->id, 'status' => 'pending_review', 'reason' => 'Appeal 1']);
+        $a2 = AdAppeal::create(['ad_id' => $ad2->id, 'user_id' => $this->seller->id, 'status' => 'under_review', 'reason' => 'Appeal 2']);
+        $a3 = AdAppeal::create(['ad_id' => $ad3->id, 'user_id' => $this->seller->id, 'status' => 'approved', 'reason' => 'Appeal 3', 'admin_response' => 'ok', 'reviewed_by_admin_id' => $this->admin->id, 'reviewed_at' => now()]);
+        $a4 = AdAppeal::create(['ad_id' => $ad4->id, 'user_id' => $this->seller->id, 'status' => 'rejected', 'reason' => 'Appeal 4 old', 'admin_response' => 'no', 'reviewed_by_admin_id' => $this->admin->id, 'reviewed_at' => now()]);
+        $a5 = AdAppeal::create(['ad_id' => $ad5->id, 'user_id' => $this->seller->id, 'status' => 'pending_review', 'reason' => 'Appeal 5']);
+        $a6 = AdAppeal::create(['ad_id' => $ad6->id, 'user_id' => $this->seller->id, 'status' => 'rejected', 'reason' => 'Appeal 6', 'admin_response' => 'no', 'reviewed_by_admin_id' => $this->admin->id, 'reviewed_at' => now()]);
+
+        // Page 1 only returns 5 items (controller min per_page=5), but counts must reflect all 6 records.
+        $page1 = $this->actingAs($this->admin)->getJson('/api/secure-control-9ja/ad-appeals?per_page=2&page=1');
+        $page1->assertOk()
+            ->assertJsonPath('status_counts.all', 6)
+            ->assertJsonPath('status_counts.pending_review', 2)
+            ->assertJsonPath('status_counts.under_review', 1)
+            ->assertJsonPath('status_counts.approved', 1)
+            ->assertJsonPath('status_counts.rejected', 2)
+            ->assertJsonPath('total', 6);
+        $this->assertCount(5, $page1->json('data')); // min per_page is 5
+
+        // Status transition updates counts.
+        $review = $this->actingAs($this->admin)->postJson('/api/secure-control-9ja/ad-appeals/' . $a1->id . '/review', [
+            'status' => 'approved',
+            'admin_response' => 'Approved now.',
+            'restore_ad' => false,
+        ]);
+        $review->assertOk()->assertJsonPath('success', true);
+
+        $after = $this->actingAs($this->admin)->getJson('/api/secure-control-9ja/ad-appeals?per_page=2&page=1');
+        $after->assertOk()
+            ->assertJsonPath('status_counts.all', 6)
+            ->assertJsonPath('status_counts.pending_review', 1)
+            ->assertJsonPath('status_counts.under_review', 1)
+            ->assertJsonPath('status_counts.approved', 2)
+            ->assertJsonPath('status_counts.rejected', 2);
+    }
+
+    public function test_ordinary_user_cannot_access_admin_appeal_statistics(): void
+    {
+        $this->withoutMiddleware([
+            \App\Http\Middleware\AdminIpRestriction::class,
+            \App\Http\Middleware\AdminRateLimiter::class,
+        ]);
+
+        $res = $this->withHeaders($this->headersFor($this->otherUser))->getJson('/api/secure-control-9ja/ad-appeals');
+        $res->assertStatus(403);
+    }
 }
