@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { http } from '@/lib/http-client';
 import {
   Search, MapPin, X, ChevronDown, Loader2, Clock, TrendingUp,
   ArrowRight, Package,
@@ -13,6 +12,7 @@ import { getAdImageUrl } from '@/lib/utils';
 import { getCategoryIcon } from '@/lib/categoryIcons';
 import { safeArray, safeSlice } from '@/lib/safe-data';
 import type { ApiCategory } from './headerUtils';
+import AllCategoriesMegaMenu from './AllCategoriesMegaMenu';
 
 const RECENT_SEARCHES_KEY = 'ilist_recent_searches';
 const MAX_RECENT_SEARCHES = 5;
@@ -126,47 +126,6 @@ export default function HeaderSearchBar({
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [isFocused, setIsFocused] = useState(false);
   const [isPlaceholderVisible, setIsPlaceholderVisible] = useState(true);
-  const [categoriesOpen, setCategoriesOpen] = useState(false);
-  const [navCategories, setNavCategories] = useState<any[]>([]);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const categoryCloseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  const openCategories = () => {
-    if (categoryCloseTimeoutRef.current) {
-      clearTimeout(categoryCloseTimeoutRef.current);
-      categoryCloseTimeoutRef.current = null;
-    }
-    setCategoriesOpen(true);
-  };
-
-  const scheduleCloseCategories = () => {
-    if (categoryCloseTimeoutRef.current) clearTimeout(categoryCloseTimeoutRef.current);
-    categoryCloseTimeoutRef.current = setTimeout(() => {
-      setCategoriesOpen(false);
-      categoryCloseTimeoutRef.current = null;
-    }, 180);
-  };
-  useEffect(() => {
-    if (!categoriesOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setCategoriesOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [categoriesOpen]);
-
-  useEffect(() => {
-    return () => {
-      if (categoryCloseTimeoutRef.current) clearTimeout(categoryCloseTimeoutRef.current);
-    };
-  }, []);
-  useEffect(() => {
-    http.get('/categories').then((res) => {
-      if (Array.isArray(res.data?.data)) setNavCategories(res.data.data.slice(0, 12));
-    }).catch(() => {});
-  }, []);
 
   useEffect(() => {
     setIsMounted(true);
@@ -217,29 +176,11 @@ export default function HeaderSearchBar({
       className="w-full bg-[#3db83a] border border-[#3db83a] rounded-[16px] shadow-[0_4px_16px_rgba(15,23,42,0.08)] p-px transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.10)]"
     >
         <div className="relative flex w-full items-center gap-0 bg-white rounded-[15px]" ref={searchRef}>
-          <div
-            className="hidden md:flex items-center relative"
-            ref={dropdownRef}
-            onMouseEnter={openCategories}
-            onMouseLeave={scheduleCloseCategories}
-          >
-            <button
-              type="button"
-              onClick={() => setCategoriesOpen((p) => !p)}
-              className="h-[50px] min-w-[70px] shrink-0 px-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-l-xl"
-              aria-expanded={categoriesOpen}
-              aria-haspopup="true"
-            >
-              All Categories <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${categoriesOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {categoriesOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-[316px] bg-white rounded-xl shadow-lg border border-slate-100 p-2 z-[9999]">
-                {navCategories.map((c: any) => (
-                  <a key={c.id} href={`/ads?category=${encodeURIComponent(c.slug)}`} className="block px-3 py-2 text-sm text-slate-700 hover:bg-primary-50">{c.name}</a>
-                ))}
-              </div>
-            )}
-          </div>
+          <AllCategoriesMegaMenu
+            categories={apiCategories}
+            mode="desktop"
+            label="All Categories"
+          />
           <div className="relative group flex-1 min-w-[300px] md:flex-1 md:min-w-0 md:ml-0 lg:flex-1 lg:w-auto lg:ml-0">
             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
             <Search className="w-5 h-5 text-slate-400 group-focus-within:text-primary-600 transition-colors" />

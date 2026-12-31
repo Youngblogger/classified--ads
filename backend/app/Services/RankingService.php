@@ -121,7 +121,7 @@ class RankingService
                 ->selectRaw('ad_id, COUNT(*) as count')
                 ->pluck('count', 'ad_id')
                 ->toArray();
-            $maxSaves = max(1, max($savedCounts));
+            $maxSaves = empty($savedCounts) ? 1 : max(1, max($savedCounts));
         }
 
         $ranked = [];

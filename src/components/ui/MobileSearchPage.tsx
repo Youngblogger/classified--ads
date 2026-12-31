@@ -2,12 +2,14 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, X, Clock, TrendingUp, ArrowRight, Loader2, ArrowLeft, MapPin, Sliders } from 'lucide-react';
+import { Search, X, Clock, TrendingUp, ArrowRight, Loader2, ArrowLeft, MapPin, Sliders, Grid3X3, ChevronRight, ChevronLeft } from 'lucide-react';
 import { useGlobalStore } from '@/lib/store';
 import { api } from '@/lib/api';
 import { parseQuery } from '@/lib/search-query';
 import { getAdImageUrl } from '@/lib/utils';
 import { SafeImage } from '@/components/ui/SafeImage';
+import { http } from '@/lib/http-client';
+import { getCategoryIcon } from '@/lib/categoryIcons';
 
 const RECENT_SEARCHES_KEY = 'ilist_recent_searches_mobile';
 const MAX_RECENT = 8;
@@ -32,6 +34,10 @@ export default function MobileSearchPage({ isOpen, onClose }: MobileSearchPagePr
   const [suggestions, setSuggestions] = useState<SuggestionItem[] | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const [browsePath, setBrowsePath] = useState<any[]>([]);
+  const [allCategories, setAllCategories] = useState<any[]>([]);
+  const [catQuery, setCatQuery] = useState('');
 
   const parsed = parseQuery(query);
 
@@ -48,8 +54,18 @@ export default function MobileSearchPage({ isOpen, onClose }: MobileSearchPagePr
       setQuery('');
       setSuggestions(null);
       setHighlightedIndex(-1);
+      setBrowseOpen(false);
+      setBrowsePath([]);
+      setCatQuery('');
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || allCategories.length > 0) return;
+    http.get('/categories').then((res) => {
+      if (Array.isArray(res?.data?.data)) setAllCategories(res.data.data);
+    }).catch(() => {});
+  }, [isOpen, allCategories.length]);
 
   const saveRecentSearch = useCallback((term: string) => {
     if (!term.trim()) return;
@@ -312,6 +328,109 @@ export default function MobileSearchPage({ isOpen, onClose }: MobileSearchPagePr
             </div>
           ) : (
             <>
+              <div className="mb-5 mt-3">
+                <button
+                  type="button"
+                  onClick={() => { setBrowseOpen((v) => !v); setBrowsePath([]); setCatQuery(''); }}
+                  className="w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl border border-gray-200 bg-white text-left active:bg-gray-50"
+                  aria-expanded={browseOpen}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-primary-50 flex items-center justify-center shrink-0">
+                      <Grid3X3 className="w-4 h-4 text-primary-600" />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold text-gray-900">All Categories</span>
+                      <span className="block text-[11px] text-gray-500">Browse by category</span>
+                    </span>
+                  </span>
+                  <ChevronRight className={`w-4 h-4 text-gray-400 transition-transform ${browseOpen ? 'rotate-90' : ''}`} />
+                </button>
+
+                {browseOpen && (
+                  <div className="mt-2 rounded-xl border border-gray-200 bg-white overflow-hidden">
+                    <div className="p-2 border-b border-gray-100">
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                        <input
+                          value={catQuery}
+                          onChange={(e) => setCatQuery(e.target.value)}
+                          placeholder="Search categories..."
+                          aria-label="Search categories"
+                          className="w-full h-9 pl-8 pr-8 rounded-lg border border-gray-200 bg-gray-50 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-400"
+                        />
+                        {catQuery && (
+                          <button type="button" aria-label="Clear category search" onClick={() => setCatQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-gray-400">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {catQuery.trim() ? (() => {
+                      const q = catQuery.trim().toLowerCase();
+                      const out: { name: string; slug: string; path: string }[] = [];
+                      const walk = (nodes: any[], parents: string[]) => {
+                        for (const n of nodes || []) {
+                          const p = [...parents, n.name];
+                          if (n.name?.toLowerCase().includes(q) || p.join(' ').toLowerCase().includes(q)) out.push({ name: n.name, slug: n.slug, path: p.join(' → ') });
+                          const kids = (n.active_children?.length ? n.active_children : n.children) || [];
+                          if (kids.length) walk(kids, p);
+                        }
+                      };
+                      walk(allCategories, []);
+                      const results = out.slice(0, 30);
+                      return (
+                        <div className="max-h-[45vh] overflow-y-auto py-1">
+                          {results.length === 0 ? <div className="px-3 py-6 text-sm text-gray-500 text-center">No categories found</div> : results.map((r) => (
+                            <button key={`${r.slug}-${r.path}`} type="button" onClick={() => { onClose(); router.push(`/ads?category=${encodeURIComponent(r.slug)}`); }} className="w-full text-left px-3 py-2.5 hover:bg-primary-50 active:bg-primary-50">
+                              <div className="text-sm font-medium text-gray-800 truncate">{r.name}</div>
+                              <div className="text-[11px] text-gray-500 truncate">{r.path}</div>
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })() : (() => {
+                      const current = browsePath.length === 0 ? null : browsePath[browsePath.length - 1];
+                      const items = browsePath.length === 0 ? allCategories : ((current?.active_children?.length ? current.active_children : current?.children) || []);
+                      return (
+                        <div>
+                          <div className="px-3 py-2 border-b border-gray-100 flex items-center gap-2 min-h-[40px]">
+                            {browsePath.length > 0 ? (
+                              <button type="button" onClick={() => setBrowsePath((p) => p.slice(0, -1))} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700">
+                                <ChevronLeft className="w-4 h-4" /> Back
+                              </button>
+                            ) : null}
+                            <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 truncate">
+                              {browsePath.length === 0 ? 'Main Categories' : current?.name}
+                            </span>
+                          </div>
+                          <div className="max-h-[45vh] overflow-y-auto py-1">
+                            {items.map((cat: any) => {
+                              const kids = (cat.active_children?.length ? cat.active_children : cat.children) || [];
+                              const Icon = getCategoryIcon(cat.icon);
+                              return (
+                                <div key={cat.id} className="flex items-stretch">
+                                  <button type="button" onClick={() => { onClose(); router.push(`/ads?category=${encodeURIComponent(cat.slug)}`); }} className="flex-1 flex items-center gap-2.5 px-3 py-2.5 text-sm text-gray-700 hover:bg-primary-50 text-left min-w-0">
+                                    {browsePath.length === 0 && <Icon className="w-4 h-4 text-primary-600 shrink-0" />}
+                                    <span className="truncate">{cat.name}</span>
+                                  </button>
+                                  {kids.length > 0 && (
+                                    <button type="button" aria-label={`Open ${cat.name}`} onClick={() => setBrowsePath((p) => [...p, cat])} className="px-3 border-l border-gray-100 text-gray-400 hover:text-primary-700 hover:bg-primary-50">
+                                      <ChevronRight className="w-4 h-4" />
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                            {items.length === 0 && <div className="px-3 py-6 text-sm text-gray-500 text-center">No subcategories</div>}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+
               {recentSearches.length > 0 && (
                 <div className="mb-5 mt-3">
                   <div className="flex items-center justify-between mb-2">
