@@ -17,6 +17,7 @@ import { useUIStore } from '@/lib/store';
 import { logWatermarkDiagnostic } from '@/lib/watermark-diagnostics';
 import { setWatermarkSettings } from '@/lib/image';
 import RealtimeBootstrapper from '@/components/providers/RealtimeBootstrapper';
+import CookieConsentProvider from '@/components/cookie-consent/CookieConsentProvider';
 
 
 interface ClientLayoutProps {
@@ -156,7 +157,9 @@ function ClientLayoutInner({ children }: { children: React.ReactNode }) {
   return (
     <QueryProvider>
       <SWRConfig value={{ dedupingInterval: 5000, errorRetryCount: 2 }}>
-        {content}
+        <CookieConsentProvider disabled={Boolean(isAdminPage)}>
+          {content}
+        </CookieConsentProvider>
       </SWRConfig>
     </QueryProvider>
   );

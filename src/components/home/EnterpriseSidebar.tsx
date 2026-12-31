@@ -504,7 +504,7 @@ export default function EnterpriseSidebar() {
           style={{ maxHeight: 'calc(100vh - 104px - 32px)' }}
         >
           <div className="px-3 py-2.5 border-b border-gray-50 flex items-center justify-between flex-shrink-0">
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">All Categories</h3>
+            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Popular Categories</h3>
             <button
               onClick={() => { setShowSearch(!showSearch); if (!showSearch) setTimeout(() => searchInputRef.current?.focus(), 100); }}
               className="p-1 rounded-md hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"

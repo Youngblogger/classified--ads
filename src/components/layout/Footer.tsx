@@ -8,6 +8,7 @@ import {
   Search
 } from 'lucide-react';
 import { http } from '@/lib/http-client';
+import CookieSettingsButton from '@/components/cookie-consent/CookieSettingsButton';
 
 const XIcon = ({ className }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -208,6 +209,8 @@ export default function Footer() {
               <Link href="/cookie-policy" className="text-slate-400 hover:text-white transition-colors">
                 Cookie Policy
               </Link>
+              <span className="text-slate-600">|</span>
+              <CookieSettingsButton className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors text-xs sm:text-sm" />
             </div>
 
             {/* Social Icons - Right */}

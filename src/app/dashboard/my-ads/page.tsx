@@ -393,10 +393,10 @@ export default function MyAdsPage() {
     <div className="mx-auto w-full max-w-5xl space-y-5">
       {/* Page heading */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold text-gray-900">My Ads</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Welcome back{firstName ? `, ${firstName}` : ''}. Manage your ads and post new ones.
+          <p className="mt-1 truncate text-[13px] text-gray-500 sm:text-sm" title={`Welcome back${firstName ? `, ${firstName}` : ''}. Manage your ads and post new ones.`}>
+            Welcome back{firstName ? `, ${firstName.length > 16 ? `${firstName.slice(0, 16)}…` : firstName}` : ''}. Manage your ads and post new ones.
           </p>
         </div>
         <Link

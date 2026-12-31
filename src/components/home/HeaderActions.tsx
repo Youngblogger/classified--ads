@@ -154,7 +154,12 @@ export default function HeaderActions({
             </div>
       
             {/* User Menu */}
-            <div className="relative" ref={profileRef}>
+            <div
+              className="relative"
+              ref={profileRef}
+              onMouseEnter={() => setProfileMenuOpen(true)}
+              onMouseLeave={() => setProfileMenuOpen(false)}
+            >
               <Tooltip content="My Account">
                 <button
                   onClick={() => setProfileMenuOpen(!profileMenuOpen)}
@@ -192,44 +197,46 @@ export default function HeaderActions({
               </Tooltip>
 
               {profileMenuOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-52 py-1.5 bg-white dark:bg-gray-800 rounded-[7px] shadow-xl shadow-black/5 border border-gray-100 dark:border-gray-700 z-[9999] overflow-hidden animate-fade-in"
-                  style={{ animation: 'fadeSlideIn 0.15s ease-out' }}
-                >
-                  <style>{`@keyframes fadeSlideIn { from { opacity: 0; transform: translateY(-6px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }`}</style>
-                  <Link
-                    href="/dashboard"
-                    onClick={() => setProfileMenuOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
+                <div className="absolute right-0 top-full z-[9999] pt-2">
+                  <div
+                    className="w-52 py-1.5 bg-white dark:bg-gray-800 rounded-[7px] shadow-xl shadow-black/5 border border-gray-100 dark:border-gray-700 overflow-hidden"
+                    style={{ animation: 'profileDropdownIn 0.18s ease-out' }}
                   >
-                    <LayoutDashboard className="w-4 h-4 text-gray-400 dark:text-gray-500" />
-                    Dashboard
-                  </Link>
-                  <Link
-                    href="/dashboard/my-ads"
-                    onClick={() => setProfileMenuOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
-                  >
-                    <Package className="w-4 h-4 text-gray-400 dark:text-gray-500" />
-                    My Ads
-                  </Link>
-                  <Link
-                    href="/dashboard/settings"
-                    onClick={() => setProfileMenuOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
-                  >
-                    <Settings className="w-4 h-4 text-gray-400 dark:text-gray-500" />
-                    Settings
-                  </Link>
-                  <div className="mx-3 my-1 border-t border-gray-100 dark:border-gray-700" />
-                  <button
-                    onClick={onLogout}
-                    disabled={isLoggingOut}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors w-full"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    {isLoggingOut ? 'Logging out...' : 'Logout'}
-                  </button>
+                    <style>{`@keyframes profileDropdownIn { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }`}</style>
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
+                    >
+                      <LayoutDashboard className="w-4 h-4 text-gray-400 dark:text-gray-500" />
+                      Dashboard
+                    </Link>
+                    <Link
+                      href="/dashboard/my-ads"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
+                    >
+                      <Package className="w-4 h-4 text-gray-400 dark:text-gray-500" />
+                      My Ads
+                    </Link>
+                    <Link
+                      href="/dashboard/settings"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
+                    >
+                      <Settings className="w-4 h-4 text-gray-400 dark:text-gray-500" />
+                      Settings
+                    </Link>
+                    <div className="mx-3 my-1 border-t border-gray-100 dark:border-gray-700" />
+                    <button
+                      onClick={onLogout}
+                      disabled={isLoggingOut}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors w-full"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      {isLoggingOut ? 'Logging out...' : 'Logout'}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

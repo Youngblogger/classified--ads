@@ -23,7 +23,7 @@ class CategoryController extends Controller
             'success' => true,
             'count' => $categories->count(),
             'data' => $categories,
-        ])->header('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+        ])->header('Cache-Control', 'public, max-age=60, s-maxage=300');
     }
 
     public function getAllCategories()
@@ -38,7 +38,7 @@ class CategoryController extends Controller
             'data' => $categories,
             'icons' => Icon::getAllIcons(),
             'iconCategories' => Icon::getIconCategories(),
-        ])->header('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+        ])->header('Cache-Control', 'public, max-age=60, s-maxage=300');
     }
 
     public function megaMenu()
@@ -66,7 +66,7 @@ class CategoryController extends Controller
         });
 
         return response()->json(['data' => $data])
-            ->header('Cache-Control', 'public, max-age=3600, s-maxage=3600');
+            ->header('Cache-Control', 'public, max-age=60, s-maxage=300');
     }
 
     public function show($slug)

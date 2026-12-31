@@ -129,6 +129,23 @@ export default function HeaderSearchBar({
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [navCategories, setNavCategories] = useState<any[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const categoryCloseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const openCategories = () => {
+    if (categoryCloseTimeoutRef.current) {
+      clearTimeout(categoryCloseTimeoutRef.current);
+      categoryCloseTimeoutRef.current = null;
+    }
+    setCategoriesOpen(true);
+  };
+
+  const scheduleCloseCategories = () => {
+    if (categoryCloseTimeoutRef.current) clearTimeout(categoryCloseTimeoutRef.current);
+    categoryCloseTimeoutRef.current = setTimeout(() => {
+      setCategoriesOpen(false);
+      categoryCloseTimeoutRef.current = null;
+    }, 180);
+  };
   useEffect(() => {
     if (!categoriesOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
@@ -139,6 +156,12 @@ export default function HeaderSearchBar({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [categoriesOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (categoryCloseTimeoutRef.current) clearTimeout(categoryCloseTimeoutRef.current);
+    };
+  }, []);
   useEffect(() => {
     http.get('/categories').then((res) => {
       if (Array.isArray(res.data?.data)) setNavCategories(res.data.data.slice(0, 12));
@@ -194,9 +217,20 @@ export default function HeaderSearchBar({
       className="w-full bg-[#3db83a] border border-[#3db83a] rounded-[16px] shadow-[0_4px_16px_rgba(15,23,42,0.08)] p-px transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.10)]"
     >
         <div className="relative flex w-full items-center gap-0 bg-white rounded-[15px]" ref={searchRef}>
-          <div className="hidden md:flex items-center relative" ref={dropdownRef}>
-            <button type="button" onClick={() => setCategoriesOpen((p) => !p)} className="h-[50px] min-w-[70px] shrink-0 px-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-l-xl">
-              All Categories <ChevronDown className="w-4 h-4" />
+          <div
+            className="hidden md:flex items-center relative"
+            ref={dropdownRef}
+            onMouseEnter={openCategories}
+            onMouseLeave={scheduleCloseCategories}
+          >
+            <button
+              type="button"
+              onClick={() => setCategoriesOpen((p) => !p)}
+              className="h-[50px] min-w-[70px] shrink-0 px-3 inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-l-xl"
+              aria-expanded={categoriesOpen}
+              aria-haspopup="true"
+            >
+              All Categories <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${categoriesOpen ? 'rotate-180' : ''}`} />
             </button>
             {categoriesOpen && (
               <div className="absolute left-0 top-full mt-1.5 w-[316px] bg-white rounded-xl shadow-lg border border-slate-100 p-2 z-[9999]">

@@ -542,8 +542,8 @@ export function useCategories() {
     fetchFromLaravel,
     {
       revalidateOnFocus: false,
-      dedupingInterval: 86400000,
-      revalidateIfStale: false,
+      dedupingInterval: 600000,
+      revalidateIfStale: true,
       errorRetryCount: 2,
       shouldRetryOnError: (error) => !isPermanentError(error),
     }

@@ -9,14 +9,12 @@ import {
   EyeOff,
   Loader2,
   Lock,
-  Shield,
   Trash2,
   User,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
-import TwoFactorAuth from '@/components/profile/TwoFactorAuth';
 
 const inputClass =
   'h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100';
@@ -309,28 +307,6 @@ export default function SettingsPage() {
 
       {/* Security */}
       <ChangePasswordCard />
-
-      <TwoFactorAuth />
-
-      <Link
-        href="/dashboard/security"
-        className="flex min-h-[56px] items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-5 py-3.5 transition-colors hover:bg-gray-50"
-      >
-        <span className="flex items-center gap-3">
-          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-gray-100">
-            <Shield className="h-4 w-4 text-gray-600" />
-          </span>
-          <span>
-            <span className="block text-sm font-medium text-gray-900">
-              Active sessions &amp; login activity
-            </span>
-            <span className="block text-xs text-gray-500">
-              Review devices and recent security activity
-            </span>
-          </span>
-        </span>
-        <ChevronRight className="h-4 w-4 flex-shrink-0 text-gray-400" />
-      </Link>
 
       <DeleteAccountCard />
     </div>

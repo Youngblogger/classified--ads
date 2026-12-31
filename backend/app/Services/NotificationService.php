@@ -51,7 +51,11 @@ class NotificationService
         }
 
         $notification = null;
-        if ($sendInApp) {
+        $settings = $user->notificationSettings();
+        $inAppEnabled = $sendInApp && ($settings['push_notifications'] ?? true);
+        $emailEnabled = $sendEmail && ($settings['email_notifications'] ?? true);
+
+        if ($inAppEnabled) {
             $notification = Notification::create([
                 'user_id' => $userId,
                 'type' => $type,
@@ -64,16 +68,14 @@ class NotificationService
             CacheService::clearUnreadCount($userId);
         }
 
-        $settings = $user->notificationSettings();
-
         // Types with dedicated email jobs (and callers that send a separate
         // marketing email) handle their own email delivery.
         $emailSent = false;
-        if ($sendEmail && $settings['email_notifications'] && !in_array($type, ['new_ad_followed', 'new_ad_followed_email'], true)) {
+        if ($emailEnabled && !in_array($type, ['new_ad_followed', 'new_ad_followed_email'], true)) {
             $emailSent = self::sendEmailNotification($user, (string) $title, (string) $message, is_array($data) ? $data : null);
         }
 
-        if ($notification && $settings['push_notifications']) {
+        if ($notification && ($settings['push_notifications'] ?? true)) {
             self::emitToSocket($userId, $notification);
         }
 

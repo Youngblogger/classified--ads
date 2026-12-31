@@ -89,7 +89,7 @@ class User extends Authenticatable
             'push_notifications' => true,
             'ad_activity' => true,
             'new_message' => true,
-            'new_view' => false,
+            'new_view' => true,
             'new_favorite' => true,
             'marketing_emails' => false,
         ];

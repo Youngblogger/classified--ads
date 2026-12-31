@@ -52,8 +52,8 @@ return [
     |--------------------------------------------------------------------------
     */
     'rate_limit' => [
-        'max_attempts' => (int) env('ADMIN_RATE_LIMIT_ATTEMPTS', 5),
-        'decay_minutes' => (int) env('ADMIN_RATE_LIMIT_DECAY', 15),
+        'max_attempts' => (int) env('ADMIN_RATE_LIMIT_ATTEMPTS', 50),
+        'decay_minutes' => (int) env('ADMIN_RATE_LIMIT_DECAY', 60),
     ],
 
     /*

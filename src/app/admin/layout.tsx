@@ -13,16 +13,19 @@ import {
   FolderTree,
   LayoutDashboard,
   Layers,
+  Lock,
+  LogIn,
   LogOut,
+  Mail,
   Megaphone,
   Menu,
   Search,
   Settings,
-  Shield,
   ShieldCheck,
   Users,
   X,
   AlertCircle,
+  CheckCircle2,
 } from 'lucide-react';
 import { useAdminAuthStore } from '@/lib/admin-store';
 import { api, adminApi, adminApiClient } from '@/lib/api';
@@ -196,6 +199,24 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const [loginShowPassword, setLoginShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+  const [loginRemember, setLoginRemember] = useState(false);
+  const [isHttps, setIsHttps] = useState(false);
+
+  useEffect(() => {
+    try {
+      const remembered = localStorage.getItem('admin-remember-email');
+      if (remembered) {
+        setLoginEmail(remembered);
+        setLoginRemember(true);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setIsHttps(window.location.protocol === 'https:');
+    }
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -218,6 +239,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         localStorage.setItem('admin_user', JSON.stringify(user));
 
         setCookie('admin_token', adminToken, 7);
+
+        try {
+          if (loginRemember && loginEmail) localStorage.setItem('admin-remember-email', loginEmail);
+          else localStorage.removeItem('admin-remember-email');
+        } catch {}
 
         adminLogin(user, adminToken);
         setIsVerified(true);
@@ -438,76 +464,228 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   // Show login form if not authenticated
   if (!isVerified) {
+    const featureHighlights = [
+      { label: 'Real-time Analytics' },
+      { label: 'User Management' },
+      { label: 'Content Moderation' },
+      { label: 'Powerful Controls' },
+    ];
+
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0f172a] px-4 py-10">
-        <div className="w-full max-w-md">
-          <div className="mb-8 text-center">
-            <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-500 shadow-lg shadow-primary-500/25">
-              <Shield className="h-8 w-8 text-white" />
+      <div className="min-h-screen bg-slate-100 lg:h-screen lg:overflow-hidden">
+        <div className="grid min-h-screen lg:h-screen lg:grid-cols-2">
+          {/* Left branding panel */}
+          <div className="relative hidden overflow-hidden bg-gradient-to-br from-[#0f3d2a] via-[#14553a] to-[#0b2f22] px-8 py-8 text-white lg:flex lg:h-screen lg:flex-col lg:justify-between xl:px-12 xl:py-10">
+            <div className="absolute inset-0">
+              <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-white/5 blur-3xl" />
+              <div className="absolute right-0 top-1/4 h-80 w-80 rounded-full bg-primary-400/10 blur-3xl" />
+              <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-emerald-300/10 blur-3xl" />
+              <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/10 to-transparent" />
             </div>
-            <h1 className="text-2xl font-bold text-white">iList Admin</h1>
-            <p className="mt-1.5 text-sm text-slate-400">Sign in to access the admin dashboard</p>
-          </div>
-          <form onSubmit={handleLogin} className="space-y-5 rounded-2xl bg-white p-7 shadow-2xl sm:p-8" autoComplete="off">
-            {loginError && (
-              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-rose-700" role="alert">
-                <AlertCircle className="h-5 w-5 flex-shrink-0" />
-                <p className="text-sm">{loginError}</p>
-              </div>
-            )}
-            <div>
-              <label htmlFor="admin-login-email" className="mb-1.5 block text-sm font-medium text-slate-700">
-                Email
-              </label>
-              <input
-                id="admin-login-email"
-                type="email"
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                placeholder="admin@ilist.ng"
-                required
-                autoComplete="off"
-              />
-            </div>
-            <div>
-              <label htmlFor="admin-login-password" className="mb-1.5 block text-sm font-medium text-slate-700">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="admin-login-password"
-                  type={loginShowPassword ? 'text' : 'password'}
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 pr-11 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                  placeholder="Enter your password"
-                  required
-                  autoComplete="new-password"
+
+            <div className="relative">
+              <div className="inline-flex items-center">
+                <NextImage
+                  src="/icons/iList-white.png"
+                  alt="iList logo"
+                  width={120}
+                  height={36}
+                  priority
+                  className="h-7 w-auto object-contain"
                 />
-                <button
-                  type="button"
-                  onClick={() => setLoginShowPassword(!loginShowPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  aria-label={loginShowPassword ? 'Hide password' : 'Show password'}
-                >
-                  {loginShowPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                </button>
+              </div>
+
+              <div className="mt-8 max-w-xl">
+                <h1 className="text-4xl font-bold tracking-tight text-white xl:text-5xl">
+                  Admin Dashboard
+                </h1>
+                <p className="mt-3 text-lg font-medium text-emerald-50/95 xl:text-xl">
+                  Manage your marketplace with ease.
+                </p>
+                <p className="mt-4 max-w-lg text-sm leading-6 text-emerald-50/75 xl:text-base xl:leading-7">
+                  Monitor activities, manage users, moderate advertisements and keep your marketplace safe and trusted.
+                </p>
+
+                <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                  {featureHighlights.map((feature) => (
+                    <div key={feature.label} className="flex items-center gap-3 rounded-[2px] border border-white/10 bg-white/5 px-4 py-2.5 backdrop-blur-sm">
+                      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[2px] bg-sky-400/15 text-sky-200 ring-1 ring-sky-300/20">
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      </div>
+                      <span className="text-sm font-medium text-white/90">{feature.label}</span>
+                    </div>
+                  ))}
+                </div>
+
               </div>
             </div>
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="w-full rounded-xl bg-primary-600 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
-            >
-              {loginLoading ? 'Signing in...' : 'Sign In'}
-            </button>
-            <div className="text-center">
-              <a href="/" className="text-sm text-slate-500 hover:text-slate-700">
-                ← Back to Homepage
-              </a>
+
+            <div className="relative mt-8 max-w-xl">
+              <p className="text-xs text-emerald-50/50">© {new Date().getFullYear()} iList. Authorized access only.</p>
             </div>
-          </form>
+          </div>
+
+          {/* Right login panel */}
+          <div className="flex min-h-screen items-center justify-center bg-[#F6F8FB] px-4 py-6 sm:px-6 lg:h-screen lg:overflow-hidden lg:px-10 lg:py-4">
+            <div className="w-full max-w-md">
+              {/* Mobile branding */}
+              <div className="mb-5 lg:hidden">
+                <div className="inline-flex items-center">
+                  <NextImage
+                    src="/icons/iList-logo.png"
+                    alt="iList logo"
+                    width={100}
+                    height={30}
+                    priority
+                    className="h-6 w-auto object-contain"
+                  />
+                </div>
+                <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">Admin Dashboard</h1>
+                <p className="mt-1.5 text-sm leading-6 text-slate-600">Manage your marketplace with ease.</p>
+              </div>
+
+              <div className="rounded-[2px] border border-slate-200 bg-white p-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)] sm:p-7">
+                <div className="mb-5">
+                  <div className="mb-4 flex justify-center">
+                    <NextImage
+                      src="/icons/iList-logo.png"
+                      alt="iList logo"
+                      width={100}
+                      height={30}
+                      priority
+                      className="h-7 w-auto object-contain"
+                    />
+                  </div>
+                  <h2 className="text-center text-2xl font-bold tracking-tight text-slate-900">Sign In to Admin Panel</h2>
+                  <p className="mt-1.5 text-center text-sm leading-6 text-slate-500">Enter your credentials to access the admin dashboard.</p>
+                </div>
+
+                <form onSubmit={handleLogin} className="space-y-4" autoComplete="off">
+                  {/* Decoy fields to reduce browser autofill/suggestions */}
+                  <input type="text" name="admin-email-prevent-autofill" autoComplete="username" tabIndex={-1} aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" readOnly />
+                  <input type="password" name="admin-password-prevent-autofill" autoComplete="current-password" tabIndex={-1} aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" readOnly />
+
+                  {loginError && (
+                    <div className="flex items-start gap-3 rounded-[2px] border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700" role="alert">
+                      <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0" />
+                      <p className="text-sm font-medium leading-5">{loginError}</p>
+                    </div>
+                  )}
+
+                  <div>
+                    <label htmlFor="admin-login-email" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                      Admin Email Address
+                    </label>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                      <input
+                        id="admin-login-email"
+                        type="email"
+                        value={loginEmail}
+                        onChange={(e) => setLoginEmail(e.target.value)}
+                        className="w-full rounded-[2px] border border-slate-300 bg-white py-3 pl-11 pr-4 text-[15px] font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 transition focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/15"
+                        placeholder="Admin Email Address"
+                        required
+                        autoComplete="off"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="admin-login-password" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                      <input
+                        id="admin-login-password"
+                        type={loginShowPassword ? 'text' : 'password'}
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        className="w-full rounded-[2px] border border-slate-300 bg-white py-3 pl-11 pr-11 text-[15px] font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 transition focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/15"
+                        placeholder="Enter your password"
+                        required
+                        autoComplete="off"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setLoginShowPassword(!loginShowPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-[2px] p-1 text-slate-400 transition hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                        aria-label={loginShowPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {loginShowPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={loginRemember}
+                        onChange={(e) => setLoginRemember(e.target.checked)}
+                        className="h-4 w-4 rounded-[2px] border-slate-300 text-primary-600 focus:ring-primary-500"
+                      />
+                      <span>Remember me</span>
+                    </label>
+                    <Link href="/auth/reset-password" className="text-sm font-medium text-primary-700 transition hover:text-primary-800 hover:underline">
+                      Forgot password?
+                    </Link>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loginLoading}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-[2px] bg-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+                  >
+                    {loginLoading ? (
+                      <>
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
+                        Signing in...
+                      </>
+                    ) : (
+                      <>
+                        <LogIn className="h-4 w-4" aria-hidden="true" />
+                        Sign In
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="mt-5 rounded-[2px] border border-slate-200 bg-slate-50 px-4 py-3">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[2px] bg-white text-primary-700 ring-1 ring-slate-200">
+                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">Authorized administrators only</p>
+                      <p className="mt-0.5 text-xs leading-5 text-slate-500">Keep your account secure.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex justify-center">
+                <div className="inline-flex max-w-full items-center gap-3 rounded-md border border-sky-100 bg-sky-50/80 px-4 py-2.5">
+                  <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-white text-sky-600 ring-1 ring-sky-100">
+                    <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold leading-5 text-slate-800">Secure Admin Access</p>
+                    <p className="text-xs leading-5 text-slate-500">
+                      {isHttps ? 'Encrypted connection · Your data is protected.' : 'Protected administrator sign-in.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 text-center">
+                <a href="/" className="text-sm font-medium text-slate-500 transition hover:text-slate-700">
+                  ← Back to Homepage
+                </a>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     );

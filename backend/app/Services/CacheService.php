@@ -89,6 +89,9 @@ class CacheService
 
     public static function clearCategories(): void
     {
+        Cache::forget('categories_index');
+        Cache::forget('categories_all');
+        Cache::forget('categories_mega_menu');
         Cache::forget(self::KEY_CATEGORIES);
     }
 

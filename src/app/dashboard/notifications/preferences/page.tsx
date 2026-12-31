@@ -23,7 +23,7 @@ const DEFAULT_PREFERENCES: NotificationPreferences = {
   push_notifications: true,
   ad_activity: true,
   new_message: true,
-  new_view: false,
+  new_view: true,
   new_favorite: true,
   marketing_emails: false,
 };
@@ -121,7 +121,7 @@ export default function NotificationPreferencesPage() {
     };
   }, []);
 
-  const persistPreferences = async (snapshot: NotificationPreferences) => {
+  const persistPreferences = async (snapshot: NotificationPreferences, previous: NotificationPreferences) => {
     if (isSavingRef.current) {
       pendingSaveRef.current = true;
       return;
@@ -136,26 +136,37 @@ export default function NotificationPreferencesPage() {
       if (res?.error || (res?.status && res.status >= 400)) {
         throw new Error(res?.error || 'Failed to save preferences');
       }
+      const savedPayload = res?.data?.data && typeof res.data.data === 'object'
+        ? res.data.data
+        : (res?.data?.data ?? res?.data ?? null);
+      if (savedPayload && typeof savedPayload === 'object') {
+        const merged = { ...DEFAULT_PREFERENCES, ...savedPayload };
+        preferencesRef.current = merged;
+        setPreferences(merged);
+      }
       setSaveStatus('saved');
       savedResetRef.current = setTimeout(() => setSaveStatus('idle'), 1800);
     } catch (error) {
       console.error('Failed to save preferences:', error);
+      preferencesRef.current = previous;
+      setPreferences(previous);
       setSaveStatus('error');
       toast.error('Failed to save preferences');
     } finally {
       isSavingRef.current = false;
       if (pendingSaveRef.current) {
         pendingSaveRef.current = false;
-        void persistPreferences(preferencesRef.current);
+        void persistPreferences(preferencesRef.current, previous);
       }
     }
   };
 
   const handleToggle = (key: BooleanPreferenceKey) => {
+    const previous = { ...preferencesRef.current };
     const next = { ...preferencesRef.current, [key]: !preferencesRef.current[key] };
     preferencesRef.current = next;
     setPreferences(next);
-    void persistPreferences(next);
+    void persistPreferences(next, previous);
   };
 
   if (loading) {
@@ -268,14 +279,14 @@ export default function NotificationPreferencesPage() {
                 <Bell className="w-5 h-5 text-purple-600" />
               </div>
               <div className="min-w-0">
-                <p className="font-medium text-gray-900">Push Notifications</p>
-                <p className="text-sm text-gray-500">Receive push notifications on your device</p>
+                <p className="font-medium text-gray-900">In-App Notifications</p>
+                <p className="text-sm text-gray-500">Receive in-app notifications on iList</p>
               </div>
             </div>
             <Toggle
               checked={preferences.push_notifications}
               onChange={() => handleToggle('push_notifications')}
-              label="Push Notifications"
+              label="In-App Notifications"
             />
           </div>
         </div>

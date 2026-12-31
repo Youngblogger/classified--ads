@@ -879,7 +879,7 @@ class AdminController extends Controller
             }
         });
 
-        Cache::forget('categories_mega_menu');
+        CacheService::clearCategories();
         return response()->json(['message' => 'Categories reordered']);
     }
 
@@ -900,6 +900,7 @@ class AdminController extends Controller
         ]);
 
         $category = Category::create($validated);
+        CacheService::clearCategories();
         return response()->json($category, 201);
     }
 
@@ -937,7 +938,7 @@ class AdminController extends Controller
         }
 
         $category->update($validated);
-        Cache::forget('categories_mega_menu');
+        CacheService::clearCategories();
         return response()->json($category);
     }
 
@@ -960,7 +961,7 @@ class AdminController extends Controller
         }
 
         $category->delete();
-        Cache::forget('categories_mega_menu');
+        CacheService::clearCategories();
         return response()->json(['message' => 'Category deleted']);
     }
 

@@ -15,10 +15,11 @@ export function getErrorMessage(error: unknown, fallback = 'Something went wrong
   return fallback;
 }
 
-export function formatMoney(amount: number | string | null | undefined, currency = 'NGN'): string {
+export function formatMoney(amount: number | string | null | undefined, _currency = 'NGN'): string {
   const numeric = typeof amount === 'string' ? parseFloat(amount) : Number(amount);
   if (!Number.isFinite(numeric)) return '—';
-  const code = currency && /^[A-Za-z]{3}$/.test(currency) ? currency.toUpperCase() : 'NGN';
+  // iList marketplace uses Nigerian Naira.
+  const code = 'NGN';
   try {
     return new Intl.NumberFormat('en-NG', {
       style: 'currency',
