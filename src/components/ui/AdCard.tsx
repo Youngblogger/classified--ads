@@ -10,7 +10,6 @@ import { subscribeWatermark } from '@/lib/image';
 import { SafeImage } from './SafeImage';
 import { formatAdLocation } from '@/lib/location';
 import VerifiedSellerBadge, { TopSellerBadge } from '@/components/verification/VerifiedSellerBadge';
-import { formatSellerName } from '@/lib/name-format';
 
 interface AdCardProps {
   ad: Ad;
@@ -64,9 +63,9 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
   return (
     <Link
       href={safeHref}
-      className="flex flex-col bg-white rounded-xl overflow-hidden border border-gray-200/70 hover:border-gray-300 hover:shadow-lg transition-all duration-200 group"
+      className="flex flex-col bg-white rounded-[5px] overflow-hidden border border-gray-200/70 hover:border-gray-300 hover:shadow-lg transition-all duration-200 group"
     >
-      <div className="relative w-full overflow-hidden bg-gray-100 rounded-t-xl leading-[0]">
+      <div className="relative w-full overflow-hidden bg-gray-100 rounded-t-[5px] leading-[0]">
         <SafeImage
           src={imageUrl || fallbackImage}
           alt={safeTitle}
@@ -107,16 +106,11 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
             {description}
           </p>
         )}
-        <div className="flex items-center justify-between gap-1 mt-1.5">
+        <div className="flex items-center gap-1 mt-1.5">
           {getLocationDisplay() && (
             <div className="flex items-center gap-1 text-[11px] text-gray-400 min-w-0">
               <MapPin className="w-2.5 h-2.5 flex-shrink-0" />
               <span className="truncate">{getLocationDisplay()}</span>
-            </div>
-          )}
-          {ad.user?.name && (
-            <div className="flex items-center gap-1 text-[11px] text-gray-500 min-w-0">
-              <span className="truncate">{formatSellerName(ad.user)}</span>
             </div>
           )}
         </div>
