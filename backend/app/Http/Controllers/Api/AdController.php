@@ -462,7 +462,7 @@ $userId = $request->user()?->id;
                 return response()->json(['error' => 'Ad not found'], 404);
             }
 
-            $baseQuery = Ad::with(['images', 'category', 'location.parent'])
+            $baseQuery = Ad::with(['images', 'category', 'location.parent', 'user'])
                 ->active()
                 ->where('id', '!=', $adId);
 
@@ -523,7 +523,7 @@ $userId = $request->user()?->id;
 
             return response()->json([
                 'data' => AdListResource::collection($merged->values()),
-            ])->header('Cache-Control', 'public, max-age=300, s-maxage=300');
+            ]);
         } catch (\Exception $e) {
             Log::error('Failed to fetch similar ads: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to load similar ads'], 500);

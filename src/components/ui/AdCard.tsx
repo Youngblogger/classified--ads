@@ -9,7 +9,7 @@ import { memo, useEffect, useState } from 'react';
 import { subscribeWatermark } from '@/lib/image';
 import { SafeImage } from './SafeImage';
 import { formatAdLocation } from '@/lib/location';
-import VerifiedSellerBadge, { TopSellerBadge } from '@/components/verification/VerifiedSellerBadge';
+import VerifiedSellerBadge, { TopSellerBadge, NewSellerBadge } from '@/components/verification/VerifiedSellerBadge';
 
 interface AdCardProps {
   ad: Ad;
@@ -60,6 +60,14 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
 
   const description = (ad as any).short_description || (ad.description ? ad.description.substring(0, 120) : '');
 
+  const sellerUser = (ad as any).user;
+  const isVerifiedSeller = typeof sellerUser?.is_verified_seller === 'boolean'
+    ? !!sellerUser.is_verified_seller
+    : !!sellerUser?.is_verified;
+  const isTopSeller = !!sellerUser?.is_top_seller;
+  const reviewsCount = sellerUser?.reviews_count ?? sellerUser?.review_count;
+  const isNewSeller = reviewsCount !== undefined && reviewsCount !== null && Number(reviewsCount) === 0;
+
   return (
     <Link
       href={safeHref}
@@ -76,14 +84,15 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
           width={imgWidth}
           height={imgHeight}
         />
-        {(ad as any).user?.is_top_seller && (
-          <div className="absolute top-1.5 left-1.5 z-10">
-            <TopSellerBadge size="sm" />
+        {(isTopSeller || isNewSeller) && (
+          <div className="absolute top-1.5 left-1.5 z-10 flex flex-col items-start gap-1 max-w-[calc(100%-3.5rem)]">
+            {isTopSeller && <TopSellerBadge size="sm" />}
+            {isNewSeller && <NewSellerBadge size="sm" />}
           </div>
         )}
-        {(ad as any).user?.is_verified && (
+        {isVerifiedSeller && (
           <div className="absolute top-1.5 right-1.5 z-10">
-            <VerifiedSellerBadge size="sm" className="!rounded-[2px]" />
+            <VerifiedSellerBadge size="sm" />
           </div>
         )}
       </div>

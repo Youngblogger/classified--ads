@@ -1,11 +1,9 @@
 'use client';
 
-import Link from 'next/link';
-import { MapPin, AlertCircle } from 'lucide-react';
-import { formatPrice, getAdMainImage } from '@/lib/utils';
+import { AlertCircle } from 'lucide-react';
 import { useSimilarAds } from '@/hooks/useAds';
 import MasonryGrid from '@/components/ui/MasonryGrid';
-import { SafeImage } from '@/components/ui/SafeImage';
+import AdCard from '@/components/ui/AdCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 
 interface RelatedAdsProps {
@@ -26,14 +24,14 @@ export default function RelatedAds({ currentAdId }: RelatedAdsProps) {
         <h3 className="text-base sm:text-lg font-bold text-dark mb-3 sm:mb-4">Similar Ads</h3>
         <div className="flex gap-2">
           <div className="flex-1 flex flex-col gap-2">
-            <div className="animate-pulse bg-white rounded-[7px] overflow-hidden border border-gray-100">
+            <div className="animate-pulse bg-white rounded-[5px] overflow-hidden border border-gray-100">
               <div className="w-full h-44 bg-gray-200"></div>
               <div className="p-2.5 space-y-2">
                 <div className="h-4 bg-gray-200 rounded w-1/2"></div>
                 <div className="h-3 bg-gray-200 rounded w-3/4"></div>
               </div>
             </div>
-            <div className="animate-pulse bg-white rounded-[7px] overflow-hidden border border-gray-100">
+            <div className="animate-pulse bg-white rounded-[5px] overflow-hidden border border-gray-100">
               <div className="w-full h-52 bg-gray-200"></div>
               <div className="p-2.5 space-y-2">
                 <div className="h-4 bg-gray-200 rounded w-1/2"></div>
@@ -42,14 +40,14 @@ export default function RelatedAds({ currentAdId }: RelatedAdsProps) {
             </div>
           </div>
           <div className="flex-1 flex-col gap-2 hidden sm:flex">
-            <div className="animate-pulse bg-white rounded-[7px] overflow-hidden border border-gray-100">
+            <div className="animate-pulse bg-white rounded-[5px] overflow-hidden border border-gray-100">
               <div className="w-full h-36 bg-gray-200"></div>
               <div className="p-2.5 space-y-2">
                 <div className="h-4 bg-gray-200 rounded w-1/2"></div>
                 <div className="h-3 bg-gray-200 rounded w-3/4"></div>
               </div>
             </div>
-            <div className="animate-pulse bg-white rounded-[7px] overflow-hidden border border-gray-100">
+            <div className="animate-pulse bg-white rounded-[5px] overflow-hidden border border-gray-100">
               <div className="w-full h-48 bg-gray-200"></div>
               <div className="p-2.5 space-y-2">
                 <div className="h-4 bg-gray-200 rounded w-1/2"></div>
@@ -58,7 +56,7 @@ export default function RelatedAds({ currentAdId }: RelatedAdsProps) {
             </div>
           </div>
           <div className="flex-1 flex-col gap-2 hidden lg:flex">
-            <div className="animate-pulse bg-white rounded-[7px] overflow-hidden border border-gray-100">
+            <div className="animate-pulse bg-white rounded-[5px] overflow-hidden border border-gray-100">
               <div className="w-full h-44 bg-gray-200"></div>
               <div className="p-2.5 space-y-2">
                 <div className="h-4 bg-gray-200 rounded w-1/2"></div>
@@ -91,48 +89,9 @@ export default function RelatedAds({ currentAdId }: RelatedAdsProps) {
         <EmptyState icon="search" title="No similar ads found" description="Check back later for related listings" className="py-8" />
       ) : (
         <MasonryGrid>
-          {ads.map((ad: any) => {
-            const imgUrl = getAdMainImage(ad);
-            const fallbackImage = 'https://placehold.co/400x300/e2e8f0/94a3b8?text=No+Image';
-
-            return (
-              <Link
-                key={ad.id}
-                href={`/ad/${(ad.slug && ad.slug !== 'undefined') ? ad.slug : `ad-${ad.id}`}`}
-                className="flex flex-col bg-white rounded-[7px] overflow-hidden border border-gray-100 hover:shadow-lg transition-all duration-200 group"
-              >
-                <div className="relative w-full overflow-hidden bg-gray-100 rounded-t-[7px] leading-[0] max-h-[340px]">
-                  <SafeImage
-                    src={imgUrl || fallbackImage}
-                    alt={ad.title}
-                    className="w-full block transition-all duration-300 group-hover:scale-[1.02]"
-                    containerClassName="w-full"
-                    objectFit="cover"
-                  />
-                </div>
-                <div className="flex-1 p-1.5">
-                  <div className="flex items-center justify-between flex-wrap gap-0.5 mb-0.5">
-                    <p className="text-sm font-bold text-primary-600 leading-tight">
-                      {formatPrice(ad.price, ad.currency)}
-                    </p>
-                    {ad.negotiable && (
-                      <span className="text-[10px] font-medium text-emerald-600 bg-emerald-50 border border-emerald-200/50 px-1.5 py-0.5 rounded-[4px] whitespace-nowrap">Negotiable</span>
-                    )}
-                  </div>
-                  <h4 className="font-medium text-gray-900 text-xs leading-snug truncate">
-                    {ad.title}
-                  </h4>
-                  {ad.short_description && (
-                    <p className="text-[11px] text-gray-500 mt-0.5 line-clamp-1">{ad.short_description}</p>
-                  )}
-                  <div className="flex items-center gap-1 mt-0.5 text-[11px] text-gray-400">
-                    <MapPin className="w-2.5 h-2.5 flex-shrink-0" />
-                    <span className="truncate">{ad.state && ad.lga ? `${ad.state}, ${ad.lga}` : ''}</span>
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
+          {ads.map((ad: any) => (
+            <AdCard key={ad.id} ad={ad} />
+          ))}
         </MasonryGrid>
       )}
     </div>

@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { MapPin, Sparkles, ChevronRight, ShoppingBag, ChevronLeft } from 'lucide-react';
 import { useRecommendations } from '@/hooks/useAds';
 import { getAdMainImage } from '@/lib/image';
-import { TopSellerBadge } from '@/components/verification/VerifiedSellerBadge';
+import VerifiedSellerBadge, { TopSellerBadge, NewSellerBadge } from '@/components/verification/VerifiedSellerBadge';
 
 const fallbackImage = '/fallback-category.svg';
 
@@ -20,6 +20,14 @@ function RecommendCard({ item }: { item: any }) {
   const rawImageUrl = getAdMainImage(item);
   const imageUrl = (!rawImageUrl || rawImageUrl.includes('undefined') || rawImageUrl.includes('null')) ? fallbackImage : rawImageUrl;
   const isFeatured = !!(item.is_featured || item.featured);
+
+  const sellerUser = item?.user || null;
+  const isVerifiedSeller = typeof sellerUser?.is_verified_seller === 'boolean'
+    ? !!sellerUser.is_verified_seller
+    : !!sellerUser?.is_verified;
+  const isTopSeller = !!sellerUser?.is_top_seller;
+  const reviewsCount = sellerUser?.reviews_count ?? sellerUser?.review_count;
+  const isNewSeller = reviewsCount !== undefined && reviewsCount !== null && Number(reviewsCount) === 0;
 
   const locationStr = item.state || (typeof item.location === 'object' ? item.location?.name : item.location) || '';
   const categoryStr = item.category_name || (typeof item.category === 'object' ? item.category?.name : item.category) || item.category_slug || '';
@@ -40,17 +48,19 @@ function RecommendCard({ item }: { item: any }) {
           onError={(e) => { (e.target as HTMLImageElement).src = fallbackImage; }}
         />
         <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 to-transparent" />
-        <div className="absolute top-2 left-2 flex flex-col gap-1">
+        <div className="absolute top-2 left-2 z-10 flex flex-col items-start gap-1 max-w-[calc(100%-3.5rem)]">
           {isFeatured && (
             <span className="inline-flex items-center gap-0.5 px-2 py-0.5 bg-gradient-to-r from-blue-500 to-blue-600 text-white text-[9px] font-bold rounded-full shadow-sm">
               <Sparkles className="w-2.5 h-2.5" />
               Featured
             </span>
           )}
+          {isTopSeller && <TopSellerBadge size="sm" />}
+          {isNewSeller && <NewSellerBadge size="sm" />}
         </div>
-        {item?.user?.is_top_seller && (
+        {isVerifiedSeller && (
           <div className="absolute top-2 right-2 z-10">
-            <TopSellerBadge size="sm" />
+            <VerifiedSellerBadge size="sm" />
           </div>
         )}
         <div className="absolute bottom-2 right-2">

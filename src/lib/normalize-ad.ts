@@ -34,6 +34,7 @@ export interface NormalizedAdUser {
   is_verified_seller: boolean;
   is_top_seller: boolean;
   rating_avg: number | null;
+  reviews_count: number | null;
   response_time: number | null;
   completed_transactions: number | null;
 }
@@ -424,6 +425,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       is_verified_seller: !!(u.is_verified_seller || u.is_verified || u.verified),
       is_top_seller: !!(u.is_top_seller),
       rating_avg: (u.rating_avg as number) ?? null,
+      reviews_count: (u.reviews_count as number) ?? (u.total_reviews as number) ?? null,
       response_time: (u.response_time || u.response_time_avg) as number ?? null,
       completed_transactions: (u.completed_transactions as number) ?? null,
     };
@@ -454,6 +456,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       is_verified_seller: !!p.is_verified,
       is_top_seller: !!(p.is_top_seller),
       rating_avg: (p.rating_avg as number) ?? null,
+      reviews_count: (p.reviews_count as number) ?? (p.total_reviews as number) ?? null,
       response_time: (p.response_time_avg as number) ?? null,
       completed_transactions: (p.completed_transactions as number) ?? null,
     };
@@ -488,6 +491,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       is_verified_seller: !!ad.is_verified,
       is_top_seller: !!(ad.is_top_seller),
       rating_avg: null,
+      reviews_count: null,
       response_time: null,
       completed_transactions: null,
     };
@@ -690,6 +694,7 @@ export function mapDbAdToUiAd(dbAd: Record<string, unknown>): NormalizedAd | nul
       is_verified_seller: !!(userObj.is_verified_seller || userObj.is_verified || userObj.verified),
       is_top_seller: !!(userObj.is_top_seller),
       rating_avg: (userObj.rating_avg as number) ?? null,
+      reviews_count: (userObj.reviews_count as number) ?? (userObj.total_reviews as number) ?? null,
       response_time: (userObj.response_time || userObj.response_time_avg) as number ?? null,
       completed_transactions: (userObj.completed_transactions as number) ?? null,
     } : undefined,

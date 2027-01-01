@@ -30,6 +30,7 @@ export interface User {
   trust_score?: number;
   rating_avg?: number;
   review_count?: number;
+  reviews_count?: number;
   completed_transactions?: number;
   response_rate?: number;
   email_verified_at?: string;

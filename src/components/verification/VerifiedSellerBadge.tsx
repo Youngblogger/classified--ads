@@ -59,3 +59,25 @@ export function TopSellerBadge({
     </span>
   );
 }
+
+export function NewSellerBadge({
+  size = 'md',
+  showLabel = true,
+  className = '',
+}: {
+  size?: BadgeSize;
+  showLabel?: boolean;
+  className?: string;
+}) {
+  const sizePad = size === 'sm' ? 'px-1.5 py-0.5 gap-0.5' : 'px-2 py-0.5 gap-1';
+
+  return (
+    <span
+      className={`inline-flex items-center ${sizePad} rounded-[3px] border border-slate-200 bg-slate-50 font-semibold tracking-[0.01em] text-slate-600 whitespace-nowrap ${textSizes[size]} ${className}`}
+      title="New seller with no reviews yet."
+      aria-label="New Seller"
+    >
+      {showLabel && <span>New Seller</span>}
+    </span>
+  );
+}
