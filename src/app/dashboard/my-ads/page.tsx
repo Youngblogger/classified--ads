@@ -49,7 +49,7 @@ const statusConfig: Record<string, { label: string; dot: string; badge: string }
   sold: { label: 'Sold', dot: 'bg-blue-500', badge: 'bg-blue-50 text-blue-700' },
   rejected: { label: 'Rejected', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700' },
   removed: { label: 'Removed by Admin', dot: 'bg-red-600', badge: 'bg-red-50 text-red-800' },
-  suspended: { label: 'Suspended', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700' },
+  suspended: { label: 'Suspended by Admin', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700' },
 };
 
 function getStatusMeta(status?: string) {

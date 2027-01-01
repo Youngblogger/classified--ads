@@ -12,7 +12,7 @@ import MasonryGrid from '@/components/ui/MasonryGrid';
 import LoadMoreButton from '@/components/ui/LoadMoreButton';
 
 import { useAuthStore } from '@/lib/store';
-import { useCategories, useDiscoveryFeed } from '@/hooks/useAds';
+import { useCategories, useFreshAdsFeed } from '@/hooks/useAds';
 import { useRealtimeHomepage } from '@/hooks/useRealtime';
 import AdCard from '@/components/ui/AdCard';
 import { safeArray } from '@/lib/safe-data';
@@ -65,7 +65,7 @@ export default function HomePage() {
     isLoadingMore,
     isError: adsError,
     loadMore,
-  } = useDiscoveryFeed({}, ITEMS_PER_PAGE);
+  } = useFreshAdsFeed({}, ITEMS_PER_PAGE);
 
   const [showBackToTop, setShowBackToTop] = useState(false);
 

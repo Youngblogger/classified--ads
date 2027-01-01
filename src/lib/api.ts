@@ -1535,6 +1535,18 @@ export const adminApi = {
       return sbResponse({ data: res?.data || res || { message: 'Deactivated' } });
     } catch (e: any) { return sbError(e); }
   },
+  suspendAd: async (id: number, reason?: string) => {
+    try {
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/ads/${id}/suspend`, reason ? { reason } : {});
+      return sbResponse({ data: res?.data || res || { message: 'Suspended' } });
+    } catch (e: any) { return sbError(e); }
+  },
+  activateAd: async (id: number) => {
+    try {
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/ads/${id}/activate`);
+      return sbResponse({ data: res?.data || res || { message: 'Activated' } });
+    } catch (e: any) { return sbError(e); }
+  },
   getPublicAds: async (params?: any) => {
     try {
       const res = await http.get('/ads', { params: params as any });

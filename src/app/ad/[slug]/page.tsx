@@ -698,7 +698,7 @@ export default function AdDetailPage() {
                       verified: ad.user?.verified || false,
                       created_at: ad.user?.created_at || (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
                       phone: ad.user?.phone || ad.sellerPhone,
-                      location: (() => { const u: any = ad.user || {}; const st = String(u.state || '').trim(); const city = String(u.city || '').trim(); if (st && city && st.toLowerCase() !== city.toLowerCase()) return `${st}, ${city}`; return st || city || String(u.location || '').trim(); })(),
+                      location: formatAdLocation(ad as any) || (() => { const u: any = ad.user || {}; const st = String(u.state || '').trim(); const city = String(u.city || '').trim(); if (st && city && st.toLowerCase() !== city.toLowerCase()) return `${st}, ${city}`; return st || city || String(u.location || '').trim(); })(),
                       is_verified: ad.user?.is_verified || false,
                       rating: ad.user?.rating_avg || undefined,
                       member_since: (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,

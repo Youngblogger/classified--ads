@@ -1,9 +1,10 @@
-'use client';
+﻿'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
+  Ban,
   CheckCircle2,
   Eye,
   Filter,
@@ -559,6 +560,50 @@ function AdvertisementsContent() {
         onClick: () => setConfirmState({ type: 'deactivate', ad }),
       },
       {
+        label: 'Suspend',
+        icon: Ban,
+        tone: 'danger',
+        hidden: ad.status === 'suspended' || ad.status === 'removed',
+        disabled: actionLoading === ad.id,
+        onClick: async () => {
+          const reason = window.prompt('Suspension reason (shown to seller):', 'Policy violation');
+          if (reason === null) return;
+          const trimmed = reason.trim();
+          if (!trimmed) { toast.error('Suspension reason is required.'); return; }
+          setActionLoading(ad.id);
+          try {
+            assertOk(await adminApi.suspendAd(ad.id, trimmed));
+            toast.success('Advertisement suspended');
+            await refreshAfterAction(ad.id);
+          } catch (err) {
+            toast.error(getErrorMessage(err, 'Could not suspend ad'));
+          } finally {
+            setActionLoading(null);
+          }
+        },
+      },
+      {
+        label: 'Reactivate',
+        icon: CheckCircle2,
+        tone: 'default',
+        hidden: ad.status !== 'suspended',
+        disabled: actionLoading === ad.id,
+        onClick: async () => {
+          if (!window.confirm(`Reactivate "${ad.title}"? This removes the admin suspension and restores the ad only when eligible.`)) return;
+          setActionLoading(ad.id);
+          try {
+            const res = await adminApi.activateAd(ad.id);
+            assertOk(res);
+            toast.success((res as any)?.data?.message || 'Advertisement reactivated');
+            await refreshAfterAction(ad.id);
+          } catch (err) {
+            toast.error(getErrorMessage(err, 'Could not reactivate ad'));
+          } finally {
+            setActionLoading(null);
+          }
+        },
+      },
+      {
         label: 'Remove',
         icon: ShieldX,
         tone: 'danger',
@@ -813,7 +858,7 @@ function AdvertisementsContent() {
                         </div>
                       </td>
                       <td className="max-w-[150px] truncate px-3 py-3.5 text-slate-600" title={ad.category?.name || ''}>
-                        {ad.category?.name || '—'}
+                        {ad.category?.name || 'â€”'}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3.5 font-medium text-slate-700">
                         {formatMoney(ad.price, ad.currency)}
@@ -982,16 +1027,16 @@ function AdvertisementsContent() {
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-slate-50 p-4 text-sm">
                   <div>
                     <dt className="text-xs text-slate-500">Category</dt>
-                    <dd className="mt-0.5 font-medium text-slate-800">{detail.category?.name || '—'}</dd>
+                    <dd className="mt-0.5 font-medium text-slate-800">{detail.category?.name || 'â€”'}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-slate-500">Subcategory</dt>
-                    <dd className="mt-0.5 font-medium text-slate-800">{detail.subcategory?.name || '—'}</dd>
+                    <dd className="mt-0.5 font-medium text-slate-800">{detail.subcategory?.name || 'â€”'}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-slate-500">Location</dt>
                     <dd className="mt-0.5 font-medium text-slate-800">
-                      {[detail.lga, detail.state].filter(Boolean).join(', ') || detail.location?.name || '—'}
+                      {[detail.lga, detail.state].filter(Boolean).join(', ') || detail.location?.name || 'â€”'}
                     </dd>
                   </div>
                   <div>
@@ -1018,7 +1063,7 @@ function AdvertisementsContent() {
                       href={`/admin/users?view=${detail.user.id}`}
                       className="mt-2 inline-flex text-xs font-medium text-primary-600 hover:text-primary-700"
                     >
-                      View seller profile →
+                      View seller profile â†’
                     </Link>
                   )}
                 </div>
@@ -1340,3 +1385,4 @@ export default function AdvertisementsPage() {
     </Suspense>
   );
 }
+

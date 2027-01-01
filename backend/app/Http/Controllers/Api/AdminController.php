@@ -372,16 +372,91 @@ class AdminController extends Controller
         return response()->json(['success' => true, 'message' => 'Ad deactivated', 'status' => 'paused']);
     }
 
-    public function suspendAd($id)
+    public function suspendAd(Request $request, $id)
     {
         $ad = Ad::findOrFail($id);
         $wasSuspended = $ad->status === 'suspended';
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:500',
+            'explanation' => 'nullable|string|max:2000',
+        ]);
+        $reason = trim((string) ($validated['reason'] ?? 'Suspended by administrator'));
+        $explanation = trim((string) ($validated['explanation'] ?? ''));
+
+        $previousStatus = $ad->status;
         $ad->update(['status' => 'suspended']);
         CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+
         if (!$wasSuspended) {
-            NotificationService::adDeleted($ad, 'Your ad has been suspended by an administrator.');
+            \App\Models\AdModerationAction::create([
+                'ad_id' => $ad->id,
+                'admin_id' => $request->user()?->id,
+                'action_type' => 'suspended',
+                'reason_primary' => $reason,
+                'reason_secondary' => null,
+                'explanation' => $explanation !== '' ? $explanation : null,
+                'previous_status' => $previousStatus,
+                'new_status' => 'suspended',
+                'metadata' => [
+                    'suspended_at' => now()->toIso8601String(),
+                    'suspended_by' => $request->user()?->id,
+                ],
+            ]);
+            NotificationService::adDeleted($ad, 'Your ad has been suspended by an administrator.' . ($reason ? ' Reason: ' . $reason : ''));
         }
         return response()->json(['success' => true, 'message' => 'Ad suspended', 'status' => 'suspended']);
+    }
+
+    public function activateAd(Request $request, $id)
+    {
+        $ad = Ad::findOrFail($id);
+        $previousStatus = $ad->status;
+
+        // Administrative suspension requires explicit restore that respects prior eligibility.
+        if ($previousStatus === 'suspended') {
+            $lastSuspension = \App\Models\AdModerationAction::where('ad_id', $ad->id)
+                ->where('action_type', 'suspended')
+                ->latest()
+                ->first();
+
+            $restoreStatus = $lastSuspension?->previous_status ?: 'active';
+
+            // Do not auto-publish ads that were independently ineligible.
+            if (in_array($restoreStatus, ['rejected', 'expired', 'pending', 'removed'], true)) {
+                $newStatus = $restoreStatus;
+            } else {
+                $newStatus = 'active';
+            }
+
+            $ad->update(['status' => $newStatus]);
+            CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+
+            \App\Models\AdModerationAction::create([
+                'ad_id' => $ad->id,
+                'admin_id' => $request->user()?->id,
+                'action_type' => 'suspension_restored',
+                'reason_primary' => 'Administrative suspension removed',
+                'reason_secondary' => null,
+                'explanation' => null,
+                'previous_status' => $previousStatus,
+                'new_status' => $newStatus,
+                'metadata' => [
+                    'restored_at' => now()->toIso8601String(),
+                    'restored_by' => $request->user()?->id,
+                    'restored_to' => $newStatus,
+                ],
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => $newStatus === 'active' ? 'Ad reactivated' : "Ad restored to {$newStatus} status",
+                'status' => $newStatus,
+            ]);
+        }
+
+        $ad->update(['status' => 'active']);
+        CacheService::invalidateAdCache($ad->id, $ad->category?->slug);
+        return response()->json(['success' => true, 'message' => 'Ad activated', 'status' => 'active']);
     }
 
     public function removeAd(Request $request, $id)

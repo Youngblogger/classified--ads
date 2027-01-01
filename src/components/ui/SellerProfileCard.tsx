@@ -307,11 +307,9 @@ export default function SellerProfileCard({
             </div>
           )}
           
-          {/* Joined Date with Location */}
+          {/* Joined Date */}
           {showJoinedDate && (
             <div className="text-xs text-gray-400 mt-1">
-              {seller.location && <span>{seller.location}</span>}
-              {seller.location && <span className="mx-1">·</span>}
               <span>Joined {joinedDate}</span>
             </div>
           )}

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 use App\Http\Controllers\Api\AdController;
 use App\Http\Controllers\Api\AdImageController;
@@ -43,7 +43,7 @@ Route::get('/health', function () {
     return response()->json(['status' => 'ok', 'timestamp' => now()->toIso8601String()]);
 });
 
-// Watermark settings (public GET â€” used by Next.js client-side load)
+// Watermark settings (public GET Ã¢â‚¬â€ used by Next.js client-side load)
 // These routes match what the frontend calls at fetch('/api/admin/watermark')
 // and work both when routed through Next.js (dev) or directly to Laravel (production).
 Route::get('/admin/watermark', [WatermarkController::class, 'index']);
@@ -104,6 +104,7 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     Route::post('/ads/{id}/reprocess', [AdminController::class, 'reprocessAd']);
     Route::post('/ads/{id}/deactivate', [AdminController::class, 'deactivateAd']);
     Route::post('/ads/{id}/suspend', [AdminController::class, 'suspendAd']);
+    Route::post('/ads/{id}/activate', [AdminController::class, 'activateAd']);
     Route::post('/ads/{id}/remove', [AdminController::class, 'removeAd']);
     Route::delete('/ads/{id}', [AdminController::class, 'deleteAd']);
     Route::post('/ads/bulk-delete', [AdminController::class, 'bulkDeleteAds']);
@@ -481,4 +482,5 @@ Route::get('/test', function () {
 Route::post('/test', function () {
     return response()->json(['success' => true, 'message' => 'POST works!']);
 });
+
 
