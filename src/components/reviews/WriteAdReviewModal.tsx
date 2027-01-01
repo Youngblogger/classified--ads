@@ -38,11 +38,11 @@ export default function WriteAdReviewModal({ adId, isOpen, onClose, onSuccess }:
         try {
           if (!user?.id) return;
 
-          const response = await fetch(`${API_URL}/reviews/my-reviews?user_id=${user.id}`, {
-            headers: {
-              'Accept': 'application/json',
-            }
-          });
+          const token = getAuthToken();
+          const headers: Record<string, string> = { 'Accept': 'application/json' };
+          if (token) headers['Authorization'] = `Bearer ${token}`;
+
+          const response = await fetch(`${API_URL}/reviews/my-reviews?user_id=${user.id}`, { headers });
           
           if (response.ok) {
             const data = await response.json();
@@ -92,12 +92,18 @@ export default function WriteAdReviewModal({ adId, isOpen, onClose, onSuccess }:
       const userName = displayName === 'Anonymous User' ? undefined : displayName;
 
       try {
+        const token = getAuthToken();
+        const headers: Record<string, string> = {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        };
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`;
+        }
+
         const response = await fetch(`${API_URL}/ads/${adId}/reviews`, {
           method: 'POST',
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
+          headers,
           body: JSON.stringify({
             user_id: user.id,
             user_name: userName,

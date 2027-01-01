@@ -38,6 +38,10 @@ class ReviewController extends Controller
 
             $targetUserId = isset($validated['user_id']) ? $validated['user_id'] : $ad->user_id;
 
+            if ((int) $userId === (int) $targetUserId) {
+                return response()->json(['error' => 'You cannot review yourself'], 403);
+            }
+
             $existing = Review::where('user_id', $userId)
                 ->where('ad_id', $validated['ad_id'] ?? null)
                 ->where('target_user_id', $targetUserId)
@@ -56,6 +60,8 @@ class ReviewController extends Controller
             ]);
 
             $review->load(['user', 'ad']);
+            \App\Services\SellerRatingService::clearCache((int) $targetUserId);
+            \App\Services\CacheService::forgetSellerAdDetailCaches((int) $targetUserId);
             NotificationService::reviewReceived($review);
 
             try {
@@ -80,57 +86,16 @@ class ReviewController extends Controller
             $validated = $request->validate([
                 'rating' => 'required|integer|min:1|max:5',
                 'comment' => 'nullable|string|max:1000',
-                'user_id' => 'required',
+                // Legacy field kept optional for backward compatibility; identity comes from auth.
+                'user_id' => 'nullable',
             ]);
 
-            // Convert user_id to numeric ID matching JS uuidToNumericId (DJB2 hash)
-            $userId = $validated['user_id'];
-            if (!is_numeric($userId)) {
-                $hash = 5381;
-                for ($i = 0; $i < strlen($userId); $i++) {
-                    $hash = (($hash << 5) + $hash) + ord($userId[$i]);
-                    $hash = unpack('l', pack('l', $hash))[1]; // force signed 32-bit
-                }
-                $userId = abs($hash) ?: 1;
-            } else {
-                $userId = (int) $userId;
+            $authUser = $request->user();
+            if (!$authUser) {
+                return response()->json(['error' => 'Unauthorized'], 401);
             }
-            Log::info('storeAdReview called', ['adId' => $adId, 'user_id_raw' => $validated['user_id'], 'type' => gettype($validated['user_id']), 'user_id_casted' => $userId, 'rating' => $validated['rating'] ?? null]);
 
-            $userName = ReviewerNameUtility::normalize($request->input('user_name'));
-            $user = User::find($userId);
-            if (!$user) {
-                // Fallback: look up by UUID string in name (user created in prior failed attempt)
-                $rawUuid = $validated['user_id'];
-                if (is_string($rawUuid) && !is_numeric($rawUuid)) {
-                    $user = User::where('name', $rawUuid)->first();
-                }
-            }
-            if (!$user) {
-                // Auto-create user from auth (not yet synced to Laravel users table)
-                try {
-                    $user = new User();
-                    $user->id = $userId;
-                    $user->name = $userName;
-                    $user->email = ($validated['user_id'] ?? 'user') . '@placeholder.local';
-                    $user->password = bcrypt(Str::random(32));
-                    $user->save();
-                    Log::info('Auto-created user for review', ['user_id' => $userId, 'name' => $userName]);
-                } catch (\Illuminate\Database\QueryException $e) {
-                    $user = User::find($userId) ?? User::where('email', ($validated['user_id'] ?? 'user') . '@placeholder.local')->first();
-                    if (!$user) {
-                        throw $e;
-                    }
-                }
-            }
-            $userId = (int) $user->id;
-            $normalizedExisting = ReviewerNameUtility::normalize($user->name);
-            $normalizedNew = ReviewerNameUtility::normalize($userName);
-            if ($normalizedExisting !== $normalizedNew && $normalizedNew !== 'Anonymous User') {
-                $user->name = $userName;
-                $user->save();
-                Log::info('Synced user name from review submission', ['user_id' => $userId, 'name' => $userName]);
-            }
+            $userId = (int) $authUser->id;
 
             // Try URL param first, then fall back to request body ad_id
             $adIdToUse = $adId;
@@ -199,7 +164,8 @@ class ReviewController extends Controller
     public function myReviews(Request $request)
     {
         try {
-            $userId = $request->input('user_id') ?? $request->user()?->id;
+            // Never trust client-supplied user_id for identity.
+            $userId = $request->user()?->id;
             if (!$userId) {
                 return response()->json(['data' => []]);
             }

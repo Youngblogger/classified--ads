@@ -358,11 +358,11 @@ Route::prefix('ads')->group(function () {
     Route::get('/{adId}/reviews', [ReviewController::class, 'adReviews']);
     Route::get('/{adId}/reviews/summary', [ReviewController::class, 'adReviewSummary']);
     Route::get('/{adId}/reviews/latest', [ReviewController::class, 'adLatestReviews']);
-    Route::post('/{adId}/reviews', [ReviewController::class, 'storeAdReview'])->middleware('throttle:5,1');
+    Route::post('/{adId}/reviews', [ReviewController::class, 'storeAdReview'])->middleware(['auth:sanctum', 'throttle:5,1']);
 });
 
-// Public user reviews
-Route::get('/reviews/my-reviews', [ReviewController::class, 'myReviews']);
+// Authenticated user reviews (identity from token only)
+Route::get('/reviews/my-reviews', [ReviewController::class, 'myReviews'])->middleware('auth:sanctum');
 
 // Protected ad routes - define before wildcard to avoid route conflicts
 Route::middleware('auth.api')->group(function () {

@@ -79,7 +79,7 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
         />
         {(ad as any).user?.is_verified && (
           <div className="absolute top-1.5 right-1.5 z-10">
-            <VerifiedSellerBadge size="sm" />
+            <VerifiedSellerBadge size="sm" className="!rounded-[2px]" />
           </div>
         )}
       </div>
@@ -111,9 +111,6 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
           )}
           {ad.user?.name && (
             <div className="flex items-center gap-1 text-[11px] text-gray-500 min-w-0">
-              {(ad as any).user?.is_verified && (
-                <VerifiedSellerBadge size="sm" />
-              )}
               <span className="truncate">{formatSellerName(ad.user)}</span>
             </div>
           )}
