@@ -126,16 +126,16 @@ export default function FollowButton({
 
   const sizeClasses =
     size === 'md'
-      ? 'min-h-[44px] px-5 py-2.5 text-sm'
-      : 'min-h-[34px] px-3.5 py-1.5 text-[13px]';
+      ? 'min-h-[42px] px-4 py-2 text-sm'
+      : 'min-h-[32px] px-3 py-1.5 text-[12px]';
 
   const widthClass = fullWidth ? 'w-full' : '';
 
   const stateClasses = showUnfollow
     ? 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100'
     : isFollowing
-      ? 'border-primary-500 bg-primary-500 text-white hover:border-primary-600 hover:bg-primary-600 shadow-sm'
-      : 'border-primary-500 bg-white text-primary-600 hover:bg-primary-50 shadow-sm';
+      ? 'border-primary-200 bg-primary-50 text-primary-700 hover:border-primary-300 hover:bg-primary-100'
+      : 'border-primary-600 bg-primary-600 text-white hover:bg-primary-700 hover:border-primary-700 shadow-sm';
 
   const label = loading
     ? isFollowing

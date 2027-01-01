@@ -122,8 +122,9 @@ class SellerReviewController extends Controller
         $existingQuery = Review::where('user_id', $userId)
             ->where('target_user_id', $sellerId);
 
-        if ($validated['ad_id']) {
-            $existingQuery->where('ad_id', $validated['ad_id']);
+        $adId = $validated['ad_id'] ?? null;
+        if ($adId) {
+            $existingQuery->where('ad_id', $adId);
         } else {
             $existingQuery->whereNull('ad_id');
         }

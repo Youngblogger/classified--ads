@@ -328,19 +328,19 @@ export default function SellerProfileCard({
               ) : null}
             </div>
 
-            {/* ROW 4 - Location */}
-            {showLocation && locationText && (
+            {/* ROW 4 - Membership date */}
+            {showJoinedDate && joinedDate && (
               <div className="mt-3 flex items-center gap-1.5 text-xs text-gray-500 min-w-0">
-                <LocationIcon />
-                <span className="truncate">{locationText}</span>
+                <CalendarIcon />
+                <span className="truncate">Joined {joinedDate}</span>
               </div>
             )}
 
-            {/* ROW 5 - Membership date */}
-            {showJoinedDate && joinedDate && (
-              <div className={`${showLocation && locationText ? 'mt-1.5' : 'mt-3'} flex items-center gap-1.5 text-xs text-gray-500 min-w-0`}>
-                <CalendarIcon />
-                <span className="truncate">Joined {joinedDate}</span>
+            {/* ROW 5 - Location */}
+            {showLocation && locationText && (
+              <div className={`${showJoinedDate && joinedDate ? 'mt-1.5' : 'mt-3'} flex items-center gap-1.5 text-xs text-gray-500 min-w-0`}>
+                <LocationIcon />
+                <span className="truncate">{locationText}</span>
               </div>
             )}
 

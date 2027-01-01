@@ -181,6 +181,8 @@ class ReviewController extends Controller
                 'comment' => strip_tags($validated['comment'] ?? ''),
             ]);
 
+            \App\Services\SellerRatingService::clearCache($targetUserId);
+            \App\Services\CacheService::forgetSellerAdDetailCaches((int) $targetUserId);
             NotificationService::reviewReceived($review);
 
             return response()->json(['message' => 'Review submitted successfully', 'review' => $review], 201);

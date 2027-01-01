@@ -773,7 +773,32 @@ export default function AdDetailPage() {
 
               {/* Latest Reviews */}
               <div className="bg-white rounded-2xl shadow-sm p-4">
-                <LatestReviews adId={Number(ad.id)} adSlug={ad.slug} sellerId={ad.user?.id && typeof ad.user.id === 'number' ? ad.user.id : (ad.user_id as number || undefined)} />
+                <LatestReviews
+                  adId={Number(ad.id)}
+                  adSlug={ad.slug}
+                  sellerId={ad.user?.id && typeof ad.user.id === 'number' ? ad.user.id : (ad.user_id as number || undefined)}
+                  onReviewSubmitted={async () => {
+                    try {
+                      const sid = (ad.user as any)?.id ?? ad.user_id;
+                      if (!sid) return;
+                      const { sellerReviewsApi } = await import('@/lib/api');
+                      const res = await sellerReviewsApi.getSellerProfile(Number(sid));
+                      const payload: any = (res as any)?.data?.data ?? (res as any)?.data ?? {};
+                      const avg = payload?.rating?.average_rating;
+                      const total = payload?.rating?.total_reviews;
+                      setAd((prev: any) => prev ? ({
+                        ...prev,
+                        user: {
+                          ...prev.user,
+                          rating_avg: typeof avg === 'number' ? avg : prev.user?.rating_avg,
+                          reviews_count: typeof total === 'number' ? total : prev.user?.reviews_count,
+                        }
+                      }) : prev);
+                    } catch {
+                      // Non-blocking: review list already refreshed.
+                    }
+                  }}
+                />
               </div>
 
               {/* Safety Tips */}

@@ -223,6 +223,12 @@ export default function SellerProfilePage() {
     }
   }, [sellerId, reviewSort, refreshKey, seller, fetchReviews]);
 
+  useEffect(() => {
+    if (refreshKey > 0) {
+      fetchSellerProfile();
+    }
+  }, [refreshKey, fetchSellerProfile]);
+
   const getAvatarUrl = (img: any): string => {
     if (!img) return '';
     let url = typeof img === 'string' ? img : img.url || img.avatar || img.google_avatar || img.facebook_avatar || '';

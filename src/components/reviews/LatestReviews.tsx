@@ -30,9 +30,10 @@ interface LatestReviewsProps {
   adSlug: string;
   sellerId?: number;
   refreshKey?: number;
+  onReviewSubmitted?: () => void;
 }
 
-export default function LatestReviews({ adId, adSlug, sellerId, refreshKey = 0 }: LatestReviewsProps) {
+export default function LatestReviews({ adId, adSlug, sellerId, refreshKey = 0, onReviewSubmitted }: LatestReviewsProps) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +80,7 @@ export default function LatestReviews({ adId, adSlug, sellerId, refreshKey = 0 }
 
   const handleReviewSubmitSuccess = () => {
     handleReport();
+    onReviewSubmitted?.();
   };
 
   if (loading) {
