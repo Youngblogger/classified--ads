@@ -143,14 +143,14 @@ export default function CookiePreferencesModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[130] flex items-end justify-center sm:items-center" aria-labelledby="cookie-preferences-title" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[130] flex items-stretch justify-center" aria-labelledby="cookie-preferences-title" role="dialog" aria-modal="true">
       <button
         type="button"
         className="absolute inset-0 bg-slate-900/45 backdrop-blur-[1px]"
         aria-label="Close cookie preferences"
         onClick={onClose}
       />
-      <div className="relative z-10 flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[2px] border border-slate-200 bg-white shadow-2xl sm:mx-4 sm:rounded-[2px]">
+      <div className="relative z-10 flex h-full max-h-full w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-white shadow-2xl sm:h-full sm:w-full sm:max-w-none sm:rounded-none">
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[2px] bg-primary-50 text-primary-500 ring-1 ring-primary-100">
@@ -173,7 +173,7 @@ export default function CookiePreferencesModal({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 py-4 sm:px-6">
+        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6">
           <div className="space-y-3">
             {CATEGORIES.map((category) => {
               const Icon = category.icon;

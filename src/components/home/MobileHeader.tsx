@@ -175,21 +175,21 @@ export default function MobileHeader({
               </button>
             )}
 
-            {hasHydrated && (
               <div className="relative" ref={profileRef}>
                 <button
                   onClick={() => {
-                    if (authState !== 'authenticated' && !isAuthenticated) {
+                  const authed = hasHydrated && (authState === 'authenticated' || isAuthenticated);
+                  if (!authed) {
                       toggleLoginModal();
                     } else {
                       setShowProfileMenu(!showProfileMenu);
                     }
                   }}
                   className="p-1.5 rounded-lg active:bg-white/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                  aria-label={authState === 'authenticated' || isAuthenticated ? 'Profile menu' : 'Log in'}
+                  aria-label={hasHydrated && (authState === 'authenticated' || isAuthenticated) ? 'Profile menu' : 'Log in'}
                 >
                   <div className="relative w-9 h-9 rounded-full overflow-hidden bg-white/20 flex items-center justify-center ring-2 ring-white/50 shadow-sm transition-transform duration-200 hover:scale-[1.04] active:scale-[0.98]">
-                    {(authState === 'authenticated' || isAuthenticated) ? (
+                    {hasHydrated && (authState === 'authenticated' || isAuthenticated) ? (
                       <>
                         {(() => {
                           const avatarUrl = getFullAvatarUrl(user);
@@ -216,7 +216,7 @@ export default function MobileHeader({
                   </div>
                 </button>
 
-                {(authState === 'authenticated' || isAuthenticated) && showProfileMenu && (
+                {hasHydrated && (authState === 'authenticated' || isAuthenticated) && showProfileMenu && (
                   <div
                     className="absolute right-0 top-full mt-1.5 w-48 py-1.5 bg-white dark:bg-gray-800 rounded-[7px] shadow-xl shadow-black/5 border border-gray-100 dark:border-gray-700 z-[9999] overflow-hidden"
                     style={{ animation: 'fadeSlideIn 0.15s ease-out' }}
@@ -242,7 +242,6 @@ export default function MobileHeader({
                   </div>
                 )}
               </div>
-            )}
           </div>
         </div>
 
