@@ -27,7 +27,14 @@ function RecommendCard({ item }: { item: any }) {
     : !!sellerUser?.is_verified;
   const isTopSeller = !!sellerUser?.is_top_seller;
   const reviewsCount = sellerUser?.reviews_count ?? sellerUser?.review_count;
-  const isNewSeller = reviewsCount !== undefined && reviewsCount !== null && Number(reviewsCount) === 0;
+  const createdAt = sellerUser?.created_at;
+  const isNewSeller = typeof sellerUser?.is_new_seller === 'boolean'
+    ? sellerUser.is_new_seller
+    : (
+        reviewsCount !== undefined && reviewsCount !== null && Number(reviewsCount) === 0 &&
+        typeof createdAt === 'string' && createdAt.length > 0 &&
+        (Date.now() - new Date(createdAt).getTime()) <= 30 * 24 * 60 * 60 * 1000
+      );
 
   const locationStr = item.state || (typeof item.location === 'object' ? item.location?.name : item.location) || '';
   const categoryStr = item.category_name || (typeof item.category === 'object' ? item.category?.name : item.category) || item.category_slug || '';

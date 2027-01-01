@@ -225,10 +225,18 @@ export default function SellerProfileCard({
     fetchFollowState();
   }, [fetchFollowState]);
 
-  const reviewsCount = Number((seller as any).reviews_count ?? 0);
+  const reviewsCountRaw = (seller as any).reviews_count;
+  const reviewsCount = Number(reviewsCountRaw ?? 0);
   const ratingValue = Number((seller as any).rating ?? 0);
-  const hasReviews = reviewsCount > 0 && ratingValue > 0;
-  const showNewSeller = (seller as any).reviews_count !== undefined && !hasReviews;
+  const hasReviews = reviewsCount > 0;
+  const createdAt = (seller as any).created_at;
+  const accountAgeDays = typeof createdAt === 'string' && createdAt
+    ? (Date.now() - new Date(createdAt).getTime()) / (24 * 60 * 60 * 1000)
+    : null;
+  const isNewSeller = typeof (seller as any).is_new_seller === 'boolean'
+    ? !!(seller as any).is_new_seller
+    : (reviewsCountRaw !== undefined && reviewsCountRaw !== null && Number(reviewsCountRaw) === 0 && accountAgeDays !== null && accountAgeDays <= 30);
+  const showNewSeller = isNewSeller;
   const displayName = formatSellerName(seller) || 'Unknown Seller';
   const locationText = formatSellerLocation(sellerAny);
   const followerLabel = `${formatFollowers(followersCount)} follower${Number(followersCount || 0) === 1 ? '' : 's'}`;
@@ -320,11 +328,13 @@ export default function SellerProfileCard({
                 </div>
               ) : showNewSeller ? (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs min-w-0">
-                  <span className="inline-flex items-center rounded-full bg-gray-50 border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                  <span className="inline-flex items-center rounded-[3px] bg-gray-50 border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600">
                     New seller
                   </span>
                   <span className="text-gray-400">No reviews yet</span>
                 </div>
+              ) : (reviewsCountRaw !== undefined && reviewsCountRaw !== null && Number(reviewsCountRaw) === 0) ? (
+                <div className="text-xs text-gray-400 min-w-0">No reviews yet</div>
               ) : null}
             </div>
 

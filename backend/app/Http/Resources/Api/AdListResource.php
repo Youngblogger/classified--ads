@@ -73,6 +73,9 @@ class AdListResource extends JsonResource
                 $rating = \App\Services\SellerRatingService::getSummary($user->id);
                 $reviewsCount = (int) ($rating['total_reviews'] ?? 0);
                 $avg = $reviewsCount > 0 ? (float) ($rating['average_rating'] ?? 0) : null;
+                $createdAt = $user->created_at;
+                $accountAgeDays = $createdAt ? (int) floor($createdAt->diffInDays(now())) : null;
+                $isNewSeller = $createdAt !== null && $accountAgeDays !== null && $accountAgeDays <= 30 && $reviewsCount === 0;
 
                 return [
                     'id' => $user->id,
@@ -84,6 +87,8 @@ class AdListResource extends JsonResource
                     'is_top_seller' => (bool) ($user->is_top_seller ?? false),
                     'rating_avg' => $avg,
                     'reviews_count' => $reviewsCount,
+                    'created_at' => $createdAt?->toIso8601String(),
+                    'is_new_seller' => $isNewSeller,
                 ];
             })() : null,
             'status' => $this->status,

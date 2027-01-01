@@ -7,7 +7,8 @@ import { useAuthStore } from '@/lib/store';
 import { getReviewDisplayName } from '@/lib/reviewerName';
 import toast from 'react-hot-toast';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
+// Use same-origin proxy to avoid CORS/env mismatch issues.
+const API_URL = '/api-backend';
 
 interface WriteAdReviewModalProps {
   adId: number;

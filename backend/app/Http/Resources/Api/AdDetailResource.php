@@ -58,27 +58,36 @@ class AdDetailResource extends JsonResource
                 'name' => $this->location->name,
                 'slug' => $this->location->slug,
             ]),
-            'user' => $this->whenLoaded('user', fn () => [
-                'id' => $this->user->id,
-                'name' => $this->user->name,
-                'review_display_name' => $this->user->review_display_name,
-                'avatar' => $this->user->full_avatar_url ?? $this->user->avatar_url,
-                'full_avatar_url' => $this->user->full_avatar_url,
-                'google_avatar' => $this->user->google_avatar,
-                'facebook_avatar' => $this->user->facebook_avatar,
-                'avatar_url' => $this->user->avatar_url,
-                'phone' => $this->user->phone,
-                'location' => $this->userLocationName(),
-                'state' => $this->user->state,
-                'city' => $this->user->city,
-                'is_verified' => (bool) $this->user->email_verified_at,
-                'is_verified_seller' => (bool) ($this->user->is_verified_seller ?? false),
-                'is_top_seller' => (bool) ($this->user->is_top_seller ?? false),
-                'seller_verified_at' => $this->user->seller_verified_at?->toIso8601String(),
-                'top_seller_since' => $this->user->top_seller_since?->toIso8601String(),
-                ...$this->userRatingSummary(),
-                'created_at' => $this->user->created_at?->toIso8601String(),
-            ]),
+            'user' => $this->whenLoaded('user', function () {
+                $rating = $this->userRatingSummary();
+                $reviewsCount = (int) ($rating['reviews_count'] ?? 0);
+                $createdAt = $this->user->created_at;
+                $accountAgeDays = $createdAt ? (int) floor($createdAt->diffInDays(now())) : null;
+                $isNewSeller = $createdAt !== null && $accountAgeDays !== null && $accountAgeDays <= 30 && $reviewsCount === 0;
+
+                return [
+                    'id' => $this->user->id,
+                    'name' => $this->user->name,
+                    'review_display_name' => $this->user->review_display_name,
+                    'avatar' => $this->user->full_avatar_url ?? $this->user->avatar_url,
+                    'full_avatar_url' => $this->user->full_avatar_url,
+                    'google_avatar' => $this->user->google_avatar,
+                    'facebook_avatar' => $this->user->facebook_avatar,
+                    'avatar_url' => $this->user->avatar_url,
+                    'phone' => $this->user->phone,
+                    'location' => $this->userLocationName(),
+                    'state' => $this->user->state,
+                    'city' => $this->user->city,
+                    'is_verified' => (bool) $this->user->email_verified_at,
+                    'is_verified_seller' => (bool) ($this->user->is_verified_seller ?? false),
+                    'is_top_seller' => (bool) ($this->user->is_top_seller ?? false),
+                    'seller_verified_at' => $this->user->seller_verified_at?->toIso8601String(),
+                    'top_seller_since' => $this->user->top_seller_since?->toIso8601String(),
+                    ...$rating,
+                    'created_at' => $createdAt?->toIso8601String(),
+                    'is_new_seller' => $isNewSeller,
+                ];
+            }),
             'is_saved' => $this->is_saved ?? false,
             'freshness_score' => max(0, 100 - (now()->diffInHours($this->created_at) / 24)),
         ];

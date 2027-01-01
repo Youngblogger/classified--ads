@@ -403,6 +403,11 @@ class SellerReviewController extends Controller
         $sellerArray['is_top_seller'] = (bool) ($seller->is_top_seller ?? false);
         $sellerArray['seller_verified_at'] = $seller->seller_verified_at?->toIso8601String();
         $sellerArray['top_seller_since'] = $seller->top_seller_since?->toIso8601String();
+        $reviewsCount = (int) ($ratingSummary['total_reviews'] ?? 0);
+        $sellerArray['reviews_count'] = $reviewsCount;
+        $sellerArray['rating_avg'] = $reviewsCount > 0 ? (float) ($ratingSummary['average_rating'] ?? 0) : null;
+        $accountAgeDays = $seller->created_at ? (int) floor($seller->created_at->diffInDays(now())) : null;
+        $sellerArray['is_new_seller'] = $seller->created_at !== null && $accountAgeDays !== null && $accountAgeDays <= 30 && $reviewsCount === 0;
 
         return response()->json([
             'seller' => $sellerArray,

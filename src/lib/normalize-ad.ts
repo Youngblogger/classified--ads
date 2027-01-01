@@ -33,6 +33,7 @@ export interface NormalizedAdUser {
   is_verified: boolean;
   is_verified_seller: boolean;
   is_top_seller: boolean;
+  is_new_seller?: boolean;
   rating_avg: number | null;
   reviews_count: number | null;
   response_time: number | null;
@@ -424,6 +425,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       is_verified: !!(u.is_verified || u.verified),
       is_verified_seller: !!(u.is_verified_seller || u.is_verified || u.verified),
       is_top_seller: !!(u.is_top_seller),
+      is_new_seller: typeof u.is_new_seller === 'boolean' ? (u.is_new_seller as boolean) : undefined,
       rating_avg: (u.rating_avg as number) ?? null,
       reviews_count: (u.reviews_count as number) ?? (u.total_reviews as number) ?? null,
       response_time: (u.response_time || u.response_time_avg) as number ?? null,
@@ -455,6 +457,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       is_verified: !!p.is_verified,
       is_verified_seller: !!p.is_verified,
       is_top_seller: !!(p.is_top_seller),
+      is_new_seller: typeof p.is_new_seller === 'boolean' ? (p.is_new_seller as boolean) : undefined,
       rating_avg: (p.rating_avg as number) ?? null,
       reviews_count: (p.reviews_count as number) ?? (p.total_reviews as number) ?? null,
       response_time: (p.response_time_avg as number) ?? null,
@@ -490,6 +493,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       is_verified: !!ad.is_verified,
       is_verified_seller: !!ad.is_verified,
       is_top_seller: !!(ad.is_top_seller),
+      is_new_seller: typeof ad.is_new_seller === 'boolean' ? (ad.is_new_seller as boolean) : undefined,
       rating_avg: null,
       reviews_count: null,
       response_time: null,
@@ -693,6 +697,7 @@ export function mapDbAdToUiAd(dbAd: Record<string, unknown>): NormalizedAd | nul
       is_verified: !!(userObj.is_verified || userObj.verified),
       is_verified_seller: !!(userObj.is_verified_seller || userObj.is_verified || userObj.verified),
       is_top_seller: !!(userObj.is_top_seller),
+      is_new_seller: typeof userObj.is_new_seller === 'boolean' ? (userObj.is_new_seller as boolean) : undefined,
       rating_avg: (userObj.rating_avg as number) ?? null,
       reviews_count: (userObj.reviews_count as number) ?? (userObj.total_reviews as number) ?? null,
       response_time: (userObj.response_time || userObj.response_time_avg) as number ?? null,
