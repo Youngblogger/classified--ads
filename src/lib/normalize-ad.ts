@@ -32,6 +32,7 @@ export interface NormalizedAdUser {
   verified: boolean;
   is_verified: boolean;
   is_verified_seller: boolean;
+  is_top_seller: boolean;
   rating_avg: number | null;
   response_time: number | null;
   completed_transactions: number | null;
@@ -421,6 +422,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       verified: !!(u.verified || u.is_verified || u.is_verified_seller),
       is_verified: !!(u.is_verified || u.verified),
       is_verified_seller: !!(u.is_verified_seller || u.is_verified || u.verified),
+      is_top_seller: !!(u.is_top_seller),
       rating_avg: (u.rating_avg as number) ?? null,
       response_time: (u.response_time || u.response_time_avg) as number ?? null,
       completed_transactions: (u.completed_transactions as number) ?? null,
@@ -450,6 +452,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       verified: !!p.is_verified,
       is_verified: !!p.is_verified,
       is_verified_seller: !!p.is_verified,
+      is_top_seller: !!(p.is_top_seller),
       rating_avg: (p.rating_avg as number) ?? null,
       response_time: (p.response_time_avg as number) ?? null,
       completed_transactions: (p.completed_transactions as number) ?? null,
@@ -483,6 +486,7 @@ function extractUser(ad: Record<string, unknown>): NormalizedAdUser | undefined 
       verified: !!ad.is_verified,
       is_verified: !!ad.is_verified,
       is_verified_seller: !!ad.is_verified,
+      is_top_seller: !!(ad.is_top_seller),
       rating_avg: null,
       response_time: null,
       completed_transactions: null,
@@ -684,6 +688,7 @@ export function mapDbAdToUiAd(dbAd: Record<string, unknown>): NormalizedAd | nul
       verified: !!(userObj.verified || userObj.is_verified),
       is_verified: !!(userObj.is_verified || userObj.verified),
       is_verified_seller: !!(userObj.is_verified_seller || userObj.is_verified || userObj.verified),
+      is_top_seller: !!(userObj.is_top_seller),
       rating_avg: (userObj.rating_avg as number) ?? null,
       response_time: (userObj.response_time || userObj.response_time_avg) as number ?? null,
       completed_transactions: (userObj.completed_transactions as number) ?? null,

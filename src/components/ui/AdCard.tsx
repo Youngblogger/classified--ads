@@ -9,7 +9,7 @@ import { memo, useEffect, useState } from 'react';
 import { subscribeWatermark } from '@/lib/image';
 import { SafeImage } from './SafeImage';
 import { formatAdLocation } from '@/lib/location';
-import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
+import VerifiedSellerBadge, { TopSellerBadge } from '@/components/verification/VerifiedSellerBadge';
 import { formatSellerName } from '@/lib/name-format';
 
 interface AdCardProps {
@@ -77,6 +77,11 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
           width={imgWidth}
           height={imgHeight}
         />
+        {(ad as any).user?.is_top_seller && (
+          <div className="absolute top-1.5 left-1.5 z-10">
+            <TopSellerBadge size="sm" />
+          </div>
+        )}
         {(ad as any).user?.is_verified && (
           <div className="absolute top-1.5 right-1.5 z-10">
             <VerifiedSellerBadge size="sm" className="!rounded-[2px]" />

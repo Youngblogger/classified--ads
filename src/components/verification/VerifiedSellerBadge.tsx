@@ -1,17 +1,17 @@
 ﻿'use client';
 
-import { Award, ShieldCheck } from 'lucide-react';
+import { Crown, ShieldCheck } from 'lucide-react';
 
 type BadgeSize = 'sm' | 'md' | 'lg';
 
 const iconSizes: Record<BadgeSize, string> = {
-  sm: 'h-3.5 w-3.5',
+  sm: 'h-3 w-3',
   md: 'h-4 w-4',
   lg: 'h-4.5 w-4.5',
 };
 
 const textSizes: Record<BadgeSize, string> = {
-  sm: 'text-[10px]',
+  sm: 'text-[9px] leading-none',
   md: 'text-[11px]',
   lg: 'text-xs',
 };
@@ -46,14 +46,16 @@ export function TopSellerBadge({
   showLabel?: boolean;
   className?: string;
 }) {
+  const sizePad = size === 'sm' ? 'px-1.5 py-0.5 gap-0.5' : 'px-2 py-0.5 gap-1';
+
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-semibold text-amber-800 whitespace-nowrap ${textSizes[size]} ${className}`}
-      title="Recognized for consistently good marketplace performance."
-      aria-label="Top Seller: Recognized for consistently good marketplace performance."
+      className={`inline-flex items-center ${sizePad} rounded-[2px] border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 font-bold tracking-[0.01em] text-amber-900 whitespace-nowrap shadow-[0_1px_2px_rgba(245,158,11,0.15)] ${textSizes[size]} ${className}`}
+      title="Officially approved Top Seller on iList."
+      aria-label="TOP SELLER: Officially approved Top Seller on iList."
     >
-      <Award className={`${iconSizes[size]} flex-shrink-0`} aria-hidden="true" />
-      {showLabel && <span>Top Seller</span>}
+      <Crown className={`${iconSizes[size]} flex-shrink-0 text-amber-600`} aria-hidden="true" />
+      {showLabel && <span className="uppercase">TOP SELLER</span>}
     </span>
   );
 }

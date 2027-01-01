@@ -331,12 +331,14 @@ Route::middleware('auth.api')->group(function () {
 });
 Route::post('/uploads/image', [App\Http\Controllers\Api\ImageUploadController::class, 'upload'])->middleware(['auth.api', 'throttle:20,1']);
 
-Route::get('/homepage', [App\Http\Controllers\Api\HomepageController::class, 'index'])->middleware(['throttle:homepage', 'cache-response:600']);
+// Homepage contains ad listings; no-store ensures Top Seller/status changes reflect immediately.
+Route::get('/homepage', [App\Http\Controllers\Api\HomepageController::class, 'index'])->middleware(['throttle:homepage', 'cache-response:0']);
 Route::get('/homepage/clear-cache', [App\Http\Controllers\Api\HomepageController::class, 'clearCache'])->middleware([\App\Http\Middleware\SecureAdminAuth::class, \App\Http\Middleware\AdminIpRestriction::class]);
 
-Route::prefix('ads')->middleware(['throttle:public-api', 'cache-response:300'])->group(function () {
+// Public ad/ranking feeds: no-store so Top Seller/badge/status changes reflect immediately.
+Route::prefix('ads')->middleware(['throttle:public-api', 'cache-response:0'])->group(function () {
     Route::get('/', [AdController::class, 'index']);
-    Route::get('/ranking', [App\Http\Controllers\Api\RankingController::class, 'feed'])->middleware('cache-response:300');
+    Route::get('/ranking', [App\Http\Controllers\Api\RankingController::class, 'feed'])->middleware('cache-response:0');
     Route::get('/featured', [AdController::class, 'featured']);
     Route::get('/recent', [AdController::class, 'recent']);
     Route::get('/similar', [AdController::class, 'similarAds']);

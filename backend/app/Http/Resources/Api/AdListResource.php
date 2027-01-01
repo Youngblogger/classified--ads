@@ -75,6 +75,7 @@ class AdListResource extends JsonResource
                 'review_display_name' => $user->review_display_name,
                 'avatar' => $user->full_avatar_url ?? $user->avatar_url,
                 'is_verified' => (bool) $user->email_verified_at,
+                'is_top_seller' => (bool) ($user->is_top_seller ?? false),
             ] : null,
             'status' => $this->status,
             'rejection_reason' => $this->rejection_reason,

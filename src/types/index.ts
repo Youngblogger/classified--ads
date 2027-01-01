@@ -36,6 +36,8 @@ export interface User {
   phone_verified_at?: string;
   role?: string;
   is_verified_seller?: boolean;
+  is_top_seller?: boolean;
+  top_seller_since?: string;
   seller_verified_at?: string;
   verification_progress?: {
     phone_verified: boolean;

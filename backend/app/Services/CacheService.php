@@ -161,6 +161,17 @@ class CacheService
         }
     }
 
+    /**
+     * Targeted invalidation when seller Top Seller status changes.
+     * Clears seller ad detail caches and homepage app cache. Public ad/ranking feeds
+     * are served with no-store headers so they do not require key-based purging.
+     */
+    public static function invalidateTopSellerStatusCaches(int $userId): void
+    {
+        self::forgetSellerAdDetailCaches($userId);
+        self::clearHomepage();
+    }
+
     public static function clearAdDetail(int $adId): void
     {
         Cache::forget(self::KEY_AD_DETAIL . ":{$adId}");

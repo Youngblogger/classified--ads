@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { MapPin, Sparkles, ChevronRight, ShoppingBag, ChevronLeft } from 'lucide-react';
 import { useRecommendations } from '@/hooks/useAds';
 import { getAdMainImage } from '@/lib/image';
+import { TopSellerBadge } from '@/components/verification/VerifiedSellerBadge';
 
 const fallbackImage = '/fallback-category.svg';
 
@@ -47,6 +48,11 @@ function RecommendCard({ item }: { item: any }) {
             </span>
           )}
         </div>
+        {item?.user?.is_top_seller && (
+          <div className="absolute top-2 right-2 z-10">
+            <TopSellerBadge size="sm" />
+          </div>
+        )}
         <div className="absolute bottom-2 right-2">
           <div className="px-2 py-0.5 bg-white/90 backdrop-blur-sm rounded-[5px] text-[10px] font-bold text-primary-600 shadow-sm">
             {formatPrice(item.price)}

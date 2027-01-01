@@ -1854,15 +1854,20 @@ class AdminController extends Controller
         $metrics = $user->topSellerMetrics();
 
         if ($user->is_top_seller && !$metrics['eligible']) {
-            $user->update(['is_top_seller' => false, 'top_seller_since' => null]);
-            \App\Models\SellerBadgeAction::create([
-                'user_id' => $user->id,
-                'badge_type' => 'top_seller',
-                'action' => 'disqualified',
-                'admin_id' => $request->user()?->id,
-                'reason' => 'No longer meets Top Seller criteria',
-                'metadata' => $metrics,
-            ]);
+            DB::transaction(function () use ($user, $request, $metrics) {
+                $user->update(['is_top_seller' => false, 'top_seller_since' => null]);
+                \App\Models\SellerBadgeAction::create([
+                    'user_id' => $user->id,
+                    'badge_type' => 'top_seller',
+                    'action' => 'disqualified',
+                    'admin_id' => $request->user()?->id,
+                    'reason' => 'No longer meets Top Seller criteria',
+                    'metadata' => $metrics,
+                ]);
+            });
+
+            // Invalidate after successful commit so feeds/details never serve stale Top Seller status.
+            \App\Services\CacheService::invalidateTopSellerStatusCaches((int) $user->id);
             $metrics = $user->fresh()->topSellerMetrics();
         }
 
@@ -1882,28 +1887,34 @@ class AdminController extends Controller
             ], 422);
         }
 
+        $changed = false;
         if (!$user->is_top_seller) {
-            $user->update([
-                'is_top_seller' => true,
-                'top_seller_since' => now(),
-            ]);
+            DB::transaction(function () use ($user, $admin, $request, $metrics) {
+                $user->update([
+                    'is_top_seller' => true,
+                    'top_seller_since' => now(),
+                ]);
 
-            \App\Models\SellerBadgeAction::create([
-                'user_id' => $user->id,
-                'badge_type' => 'top_seller',
-                'action' => 'qualified',
-                'admin_id' => $admin->id,
-                'reason' => $request->input('reason'),
-                'metadata' => $metrics,
-            ]);
+                \App\Models\SellerBadgeAction::create([
+                    'user_id' => $user->id,
+                    'badge_type' => 'top_seller',
+                    'action' => 'qualified',
+                    'admin_id' => $admin->id,
+                    'reason' => $request->input('reason'),
+                    'metadata' => $metrics,
+                ]);
 
-            AuditService::log(
-                'top_seller_granted',
-                "Admin #{$admin->id} granted Top Seller badge to user #{$user->id}",
-                $admin->id,
-                ['reference_type' => 'user', 'reference_id' => $user->id, 'metrics' => $metrics]
-            );
-            \App\Services\CacheService::forgetSellerAdDetailCaches((int) $user->id);
+                AuditService::log(
+                    'top_seller_granted',
+                    "Admin #{$admin->id} granted Top Seller badge to user #{$user->id}",
+                    $admin->id,
+                    ['reference_type' => 'user', 'reference_id' => $user->id, 'metrics' => $metrics]
+                );
+            });
+
+            // Invalidate after successful commit so feeds/details never serve stale Top Seller status.
+            \App\Services\CacheService::invalidateTopSellerStatusCaches((int) $user->id);
+            $changed = true;
         }
 
         return response()->json(['message' => 'Top Seller badge granted', 'is_top_seller' => true, 'metrics' => $user->fresh()->topSellerMetrics()]);
@@ -1917,27 +1928,32 @@ class AdminController extends Controller
 
         if ($user->is_top_seller) {
             $metrics = $user->topSellerMetrics();
-            $user->update([
-                'is_top_seller' => false,
-                'top_seller_since' => null,
-            ]);
 
-            \App\Models\SellerBadgeAction::create([
-                'user_id' => $user->id,
-                'badge_type' => 'top_seller',
-                'action' => 'revoked',
-                'admin_id' => $admin->id,
-                'reason' => $request->reason ?: 'Revoked by administrator',
-                'metadata' => $metrics,
-            ]);
+            DB::transaction(function () use ($user, $admin, $request, $metrics) {
+                $user->update([
+                    'is_top_seller' => false,
+                    'top_seller_since' => null,
+                ]);
 
-            AuditService::log(
-                'top_seller_revoked',
-                "Admin #{$admin->id} revoked Top Seller badge for user #{$user->id}",
-                $admin->id,
-                ['reference_type' => 'user', 'reference_id' => $user->id, 'reason' => $request->reason]
-            );
-            \App\Services\CacheService::forgetSellerAdDetailCaches((int) $user->id);
+                \App\Models\SellerBadgeAction::create([
+                    'user_id' => $user->id,
+                    'badge_type' => 'top_seller',
+                    'action' => 'revoked',
+                    'admin_id' => $admin->id,
+                    'reason' => $request->reason ?: 'Revoked by administrator',
+                    'metadata' => $metrics,
+                ]);
+
+                AuditService::log(
+                    'top_seller_revoked',
+                    "Admin #{$admin->id} revoked Top Seller badge for user #{$user->id}",
+                    $admin->id,
+                    ['reference_type' => 'user', 'reference_id' => $user->id, 'reason' => $request->reason]
+                );
+            });
+
+            // Invalidate after successful commit so feeds/details never serve stale Top Seller status.
+            \App\Services\CacheService::invalidateTopSellerStatusCaches((int) $user->id);
         }
 
         return response()->json(['message' => 'Top Seller badge revoked', 'is_top_seller' => false]);

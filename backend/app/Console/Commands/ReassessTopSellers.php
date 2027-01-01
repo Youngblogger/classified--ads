@@ -96,7 +96,8 @@ class ReassessTopSellers extends Command
 
                         if ($didRevoke) {
                             $revoked++;
-                            \App\Services\CacheService::forgetSellerAdDetailCaches((int) $user->id);
+                            // Invalidate after successful commit so feeds/details never serve stale Top Seller status.
+                            \App\Services\CacheService::invalidateTopSellerStatusCaches((int) $user->id);
                             $this->info("Revoked Top Seller badge for user #{$user->id}");
                         } else {
                             $skipped++;

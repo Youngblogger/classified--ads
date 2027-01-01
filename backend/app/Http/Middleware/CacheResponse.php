@@ -16,7 +16,15 @@ class CacheResponse
         if ($response->isSuccessful()) {
             $isAuthenticated = $request->user() !== null;
 
-            if ($isAuthenticated) {
+            // ttl <= 0 means "do not cache" (used for feeds that must reflect admin/status changes immediately).
+            if ($ttlSeconds <= 0) {
+                $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+                $response->headers->set('Pragma', 'no-cache');
+                $response->headers->set('Expires', '0');
+                $response->headers->remove('CDN-Cache-Control');
+                $response->headers->remove('Surrogate-Control');
+                $response->headers->set('Vary', 'Accept-Encoding, Accept-Language');
+            } elseif ($isAuthenticated) {
                 $response->headers->set('Cache-Control', 'private, no-cache, must-revalidate');
             } else {
                 $staleWhileRevalidate = $ttlSeconds * 2;
@@ -33,7 +41,7 @@ class CacheResponse
                 $response->headers->set('Surrogate-Control', "max-age={$ttlSeconds}");
             }
 
-            $response->headers->set('X-Cache-TTL', (string) $ttlSeconds);
+            $response->headers->set('X-Cache-TTL', (string) max(0, $ttlSeconds));
         }
 
         return $response;
