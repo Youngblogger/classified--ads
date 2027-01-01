@@ -235,7 +235,7 @@ export default function Footer() {
 
           {/* Copyright - Bottom - Always Visible */}
           <div className="flex items-center justify-center text-center text-gray-400 text-xs sm:text-sm pb-2">
-            <span>© 2026 iList. All rights reserved.</span>
+            <span>© {CURRENT_YEAR} iList. All rights reserved.</span>
           </div>
         </div>
       </div>

@@ -3,11 +3,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { CheckCircle, UserPlus, Loader2, UserMinus } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { BACKEND_URL } from '@/lib/config';
 import { followApi } from '@/lib/api';
-import toast from 'react-hot-toast';
+import FollowButton from '@/components/ui/FollowButton';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
 import { formatSellerName, getUserInitials } from '@/lib/name-format';
 
@@ -159,12 +158,10 @@ export default function SellerProfileCard({
   showLocation = true,
   className = ''
 }: SellerProfileCardProps) {
-  const { user, isAuthenticated } = useAuthStore();
+  const { user } = useAuthStore();
   const [isFollowing, setIsFollowing] = useState(seller.is_following || false);
   const [followersCount, setFollowersCount] = useState(seller.followers_count || 0);
-  const [isLoading, setIsLoading] = useState(false);
   const [imgError, setImgError] = useState(false);
-  const followRequestSeq = useRef(0);
   
   const sellerAny = seller as any;
   const sellerId = seller.id != null && seller.id !== '' ? String(seller.id) : null;
@@ -183,10 +180,8 @@ export default function SellerProfileCard({
 
   const fetchFollowState = useCallback(async () => {
     if (!sellerId || isOwnProfile) return;
-    const seqAtStart = followRequestSeq.current;
     try {
       const res = await followApi.getUserStats(sellerId);
-      if (seqAtStart !== followRequestSeq.current) return;
       const data = (res as any)?.data as any;
       if (data) {
         if (typeof data.followers_count === 'number') setFollowersCount(data.followers_count);
@@ -200,76 +195,6 @@ export default function SellerProfileCard({
   useEffect(() => {
     fetchFollowState();
   }, [fetchFollowState]);
-
-  const handleFollow = async () => {
-    if (isLoading) return;
-    if (!isAuthenticated) {
-      toast.error('Please login to follow sellers');
-      return;
-    }
-    if (!sellerId) {
-      toast.error('Invalid seller');
-      return;
-    }
-    if (isOwnProfile) {
-      toast.error("You can't follow yourself");
-      return;
-    }
-
-    const previousState = isFollowing;
-    const previousCount = followersCount;
-    const nextState = !isFollowing;
-    const seq = ++followRequestSeq.current;
-
-    // Instant UI feedback (no waiting spinner)
-    setIsFollowing(nextState);
-    setFollowersCount((c) => (nextState ? c + 1 : Math.max(0, c - 1)));
-    setIsLoading(true);
-
-    try {
-      const res = await followApi.toggleFollow(sellerId);
-      const resultData = (res as any)?.data as any;
-      const status = resultData?.status;
-
-      if (status === 'followed' || status === 'unfollowed') {
-        const followed = status === 'followed';
-        setIsFollowing(followed);
-        if (typeof resultData?.followers_count === 'number') {
-          setFollowersCount(resultData.followers_count);
-        }
-
-        // Sync authoritative count/state in background (source of truth)
-        void (async () => {
-          try {
-            const statsRes = await followApi.getUserStats(sellerId);
-            if (seq !== followRequestSeq.current) return; // ignore stale response
-            const stats = (statsRes as any)?.data as any;
-            if (stats && typeof stats.followers_count === 'number') {
-              setFollowersCount(stats.followers_count);
-            }
-            if (typeof stats?.is_following === 'boolean') {
-              setIsFollowing(stats.is_following);
-            }
-          } catch {
-            // keep optimistic/response state if stats refresh fails
-          }
-        })();
-
-        toast.success(followed ? `Following ${formatSellerName(seller)}` : `Unfollowed ${formatSellerName(seller)}`);
-      } else {
-        setIsFollowing(previousState);
-        setFollowersCount(previousCount);
-        const errMsg = (res as any)?.error?.message || resultData?.message || 'Failed to update follow status';
-        toast.error(errMsg);
-      }
-    } catch {
-      setIsFollowing(previousState);
-      setFollowersCount(previousCount);
-      toast.error('Failed to update follow status');
-    } finally {
-      if (seq === followRequestSeq.current) setIsLoading(false);
-    }
-  };
 
   return (
     <div
@@ -354,30 +279,17 @@ export default function SellerProfileCard({
             
             {/* Follow Button - inline with name */}
             {showFollowButton && sellerId && !isOwnProfile && (
-              <button
-                onClick={handleFollow}
-                className={`
-                  flex items-center gap-1 px-2.5 py-1 rounded-[7px] text-[11px] font-bold transition-all duration-200 shadow-sm hover:shadow-md flex-shrink-0 cursor-pointer
-                  ${isFollowing 
-                    ? 'bg-accent-600 text-white border border-accent-600 hover:bg-red-500 hover:border-red-500 group' 
-                    : 'bg-gray-100 text-gray-700 hover:bg-accent-600 hover:text-white border border-gray-300'
-                  }
-                `}
-              >
-                {isFollowing ? (
-                  <>
-                    <UserMinus className="w-2.5 h-2.5 group-hover:block hidden" />
-                    <CheckCircle className="w-2.5 h-2.5 block group-hover:hidden" />
-                    <span className="group-hover:hidden">Following</span>
-                    <span className="hidden group-hover:inline">Unfollow</span>
-                  </>
-                ) : (
-                  <>
-                    <UserPlus className="w-2.5 h-2.5" />
-                    <span>Follow</span>
-                  </>
-                )}
-              </button>
+              <FollowButton
+                userId={sellerId}
+                isFollowing={isFollowing}
+                followersCount={followersCount}
+                onChange={({ isFollowing: next, followersCount: nextCount }) => {
+                  setIsFollowing(next);
+                  setFollowersCount(nextCount);
+                }}
+                size="sm"
+                className="flex-shrink-0"
+              />
             )}
           </div>
           

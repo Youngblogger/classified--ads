@@ -20,6 +20,7 @@ import { getAdCardImage } from '@/lib/image';
 import { formatPrice } from '@/lib/utils';
 import { formatSellerName } from '@/lib/name-format';
 import toast from 'react-hot-toast';
+import FollowButton from '@/components/ui/FollowButton';
 import { useAuthStore } from '@/lib/store';
 import type { SellerProfile, SellerReview, Ad } from '@/types';
 
@@ -154,7 +155,6 @@ export default function SellerProfilePage() {
   const [isFollowing, setIsFollowing] = useState(false);
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
-  const [followLoading, setFollowLoading] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
   const { user } = useAuthStore();
 
@@ -222,50 +222,6 @@ export default function SellerProfilePage() {
       fetchReviews();
     }
   }, [sellerId, reviewSort, refreshKey, seller, fetchReviews]);
-
-  const handleFollow = async () => {
-    if (!isAuthenticated) {
-      toast.error('Please login to follow sellers');
-      return;
-    }
-    
-    if (String(user?.id) === String(sellerId)) {
-      toast.error("You can't follow yourself");
-      return;
-    }
-    
-    setFollowLoading(true);
-    const prevFollowing = isFollowing;
-    const prevCount = followersCount;
-    setIsFollowing(!isFollowing);
-    setFollowersCount(c => isFollowing ? Math.max(0, c - 1) : c + 1);
-    
-    try {
-      const response = await followApi.toggleFollow(sellerId);
-      const result = (response.data as any)?.status;
-      const payload = (response.data as any)?.data ?? {};
-      if (result === 'followed' || result === 'unfollowed') {
-        const followed = result === 'followed';
-        setIsFollowing(followed);
-        // The optimistic update already applied the delta; only overwrite with the
-        // authoritative server count when provided to avoid double-applying it.
-        if (typeof payload.followers_count === 'number') {
-          setFollowersCount(payload.followers_count);
-        }
-        toast.success(followed ? `You're now following ${formatSellerName(seller?.seller)}` : `Unfollowed ${formatSellerName(seller?.seller)}`);
-      } else {
-        setIsFollowing(prevFollowing);
-        setFollowersCount(prevCount);
-        toast.error('Failed to update follow status');
-      }
-    } catch {
-      setIsFollowing(prevFollowing);
-      setFollowersCount(prevCount);
-      toast.error('Failed to update follow status');
-    } finally {
-      setFollowLoading(false);
-    }
-  };
 
   const getAvatarUrl = (img: any): string => {
     if (!img) return '';
@@ -425,29 +381,17 @@ export default function SellerProfilePage() {
 
                 <div className="mt-6 space-y-3">
                   {user && String(user.id) !== String(sellerId) && (
-                    <button
-                      onClick={handleFollow}
-                      disabled={followLoading}
-                      className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-medium transition-all ${
-                        isFollowing
-                          ? 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300'
-                          : 'bg-primary-600 text-white hover:bg-primary-700'
-                      } ${followLoading ? 'opacity-70 cursor-wait' : ''}`}
-                    >
-                      {followLoading ? (
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                      ) : isFollowing ? (
-                        <>
-                          <UserMinus className="w-5 h-5" />
-                          <span>Following</span>
-                        </>
-                      ) : (
-                        <>
-                          <UserPlus className="w-5 h-5" />
-                          <span>Follow</span>
-                        </>
-                      )}
-                    </button>
+                    <FollowButton
+                      userId={sellerId}
+                      isFollowing={isFollowing}
+                      followersCount={followersCount}
+                      onChange={({ isFollowing: next, followersCount: nextCount }) => {
+                        setIsFollowing(next);
+                        setFollowersCount(nextCount);
+                      }}
+                      size="md"
+                      fullWidth
+                    />
                   )}
                   {!isOwnProfile && (
                     <button
