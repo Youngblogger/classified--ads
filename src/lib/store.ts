@@ -41,6 +41,12 @@ export const useAuthStore = create<AuthStore>()(
       
       logout: () => {
         if (typeof window !== 'undefined') {
+          try {
+            window.google?.accounts?.id?.disableAutoSelect?.();
+          } catch {
+            // ignore - Google GIS may not be loaded
+          }
+
           document.cookie = 'token=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;SameSite=Lax';
 
           localStorage.removeItem('user-auth-storage');
@@ -48,6 +54,8 @@ export const useAuthStore = create<AuthStore>()(
 
           sessionStorage.clear();
           sessionStorage.setItem('just_logged_out', 'true');
+          // Prevent One Tap from immediately re-authenticating after explicit logout.
+          sessionStorage.setItem('google_one_tap_suppressed', '1');
         }
         
         set({ user: null, token: null, isAuthenticated: false, isLoading: false, hasHydrated: true, _hasHydrated: true });

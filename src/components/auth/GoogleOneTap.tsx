@@ -1,6 +1,7 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/lib/store';
 import { http } from '@/lib/http-client';
 
@@ -37,6 +38,15 @@ declare global {
 
 const SCRIPT_ID = 'google-gsi-script';
 const SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
+const DESKTOP_PROMPT_DELAY_MS = 4000;
+const MOBILE_PROMPT_DELAY_MS = 5000;
+const SUPPRESS_KEY = 'google_one_tap_suppressed';
+const DISMISSED_KEY = 'google_one_tap_dismissed_session';
+
+function getPromptDelayMs() {
+  if (typeof window === 'undefined') return DESKTOP_PROMPT_DELAY_MS;
+  return window.matchMedia('(max-width: 767px)').matches ? MOBILE_PROMPT_DELAY_MS : DESKTOP_PROMPT_DELAY_MS;
+}
 
 function loadGsiScript(): Promise<boolean> {
   return new Promise((resolve) => {
@@ -63,6 +73,7 @@ function loadGsiScript(): Promise<boolean> {
 
 export default function GoogleOneTap() {
   const { isAuthenticated, login } = useAuthStore();
+  const pathname = usePathname();
   const initializedRef = useRef(false);
   const promptCalledRef = useRef(false);
 
@@ -71,7 +82,16 @@ export default function GoogleOneTap() {
     if (isAuthenticated) return;
     if (initializedRef.current) return;
 
+    // Do not show to users who explicitly logged out in this session, or after dismissal.
+    if (sessionStorage.getItem('just_logged_out') === 'true') return;
+    if (sessionStorage.getItem(SUPPRESS_KEY) === '1') return;
+    if (sessionStorage.getItem(DISMISSED_KEY) === '1') return;
+
+    // Avoid interfering with dedicated auth/admin screens.
+    if (pathname === '/login' || pathname === '/register' || pathname.startsWith('/admin')) return;
+
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
     const init = async () => {
       if (!GOOGLE_CLIENT_ID) {
@@ -89,8 +109,6 @@ export default function GoogleOneTap() {
 
       const handleCredential = async (response: { credential: string }) => {
         try {
-          // Same-origin proxy path (like every other http-client call) —
-          // avoids cross-origin requests from the popup callback.
           const res = await http.post('/auth/google', { credential: response.credential });
 
           if (res.status !== 200 || !res.data?.token || !res.data?.user) {
@@ -107,8 +125,9 @@ export default function GoogleOneTap() {
       gw.initialize({
         client_id: GOOGLE_CLIENT_ID,
         callback: handleCredential,
-        auto_select: false,
-        cancel_on_tap_outside: false,
+        // Enables Google automatic sign-in for returning authorized users (official GIS).
+        auto_select: true,
+        cancel_on_tap_outside: true,
         context: 'signin',
         // use_fedcm_for_prompt intentionally unset: current Chrome expects
         // the FedCM prompt path (the app's fedcm-patch softens widget mode).
@@ -117,26 +136,50 @@ export default function GoogleOneTap() {
       if (!promptCalledRef.current) {
         promptCalledRef.current = true;
         gw.prompt((notification) => {
-          // Surface why Google did/didn't show the popup (DevTools console).
+          const dismissed = notification.isDismissedMoment?.();
+          const skipped = notification.isSkippedMoment?.();
+          const notDisplayed = notification.isNotDisplayed?.();
+          const reason =
+            notification.getDismissedMomentReason?.() ||
+            notification.getSkippedMomentReason?.() ||
+            notification.getNotDisplayedReason?.() ||
+            '';
+
+          // Preserve suppression only when the user explicitly dismisses/closes the prompt.
+          // Do NOT suppress the whole browsing session when Google temporarily cannot display One Tap.
+          if (dismissed || skipped) {
+            try { sessionStorage.setItem(DISMISSED_KEY, '1'); } catch {}
+          }
+
           // eslint-disable-next-line no-console
           console.info('[GoogleOneTap] prompt moment:', {
-            isNotDisplayed: notification.isNotDisplayed?.(),
+            isNotDisplayed: notDisplayed,
             notDisplayedReason: notification.getNotDisplayedReason?.(),
-            isSkippedMoment: notification.isSkippedMoment?.(),
+            isSkippedMoment: skipped,
             skippedMomentReason: notification.getSkippedMomentReason?.(),
-            isDismissedMoment: notification.isDismissedMoment?.(),
+            isDismissedMoment: dismissed,
             dismissedMomentReason: notification.getDismissedMomentReason?.(),
+            reason,
           });
         });
       }
     };
 
-    init();
+    timer = setTimeout(() => {
+      void init();
+    }, getPromptDelayMs());
 
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
+      // Best-effort cleanup; does not sign the user out.
+      try {
+        window.google?.accounts?.id?.cancel?.();
+      } catch {
+        // ignore
+      }
     };
-  }, [isAuthenticated, login]);
+  }, [isAuthenticated, login, pathname]);
 
   return null;
 }
