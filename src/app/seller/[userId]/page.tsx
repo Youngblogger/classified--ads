@@ -324,13 +324,13 @@ export default function SellerProfilePage() {
                     {((seller.seller as any)?.is_verified_seller || (seller.seller as any)?.is_top_seller) && (
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         {(seller.seller as any)?.is_verified_seller && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700" title="Identity checked and approved by iList." aria-label="Verified Seller: Identity checked and approved by iList.">
+                          <span className="inline-flex items-center gap-1 rounded-[3px] border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700" title="Identity checked and approved by iList." aria-label="Verified Seller: Identity checked and approved by iList.">
                             <ShieldCheck className="h-3.5 w-3.5" />
                             Verified Seller
                           </span>
                         )}
                         {(seller.seller as any)?.is_top_seller && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800" title="Recognized for consistently good marketplace performance." aria-label="Top Seller: Recognized for consistently good marketplace performance.">
+                          <span className="inline-flex items-center gap-1 rounded-[3px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800" title="Recognized for consistently good marketplace performance." aria-label="Top Seller: Recognized for consistently good marketplace performance.">
                             <Award className="h-3.5 w-3.5" />
                             Top Seller
                           </span>

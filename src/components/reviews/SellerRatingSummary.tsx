@@ -86,7 +86,7 @@ export default function SellerRatingSummary({
           <h3 className="text-base font-bold text-dark">Seller Rating</h3>
         </div>
         {average_rating >= 4.5 && (
-          <span className="px-2 py-1 bg-green-100 text-green-700 text-xs font-medium rounded-full">
+          <span className="px-2 py-1 bg-green-100 text-green-700 text-xs font-medium rounded-[3px]">
             Top Seller
           </span>
         )}

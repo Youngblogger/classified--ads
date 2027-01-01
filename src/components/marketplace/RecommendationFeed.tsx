@@ -54,20 +54,17 @@ function RecommendCard({ item }: { item: any }) {
           </div>
         )}
         <div className="absolute bottom-2 right-2">
-          <div className="px-2 py-0.5 bg-white/90 backdrop-blur-sm rounded-[5px] text-[10px] font-bold text-primary-600 shadow-sm">
+          <div className="px-2 py-0.5 bg-white/95 backdrop-blur-sm rounded-[5px] text-[13px] sm:text-[15px] font-bold text-primary-600 shadow-sm whitespace-nowrap leading-tight">
             {formatPrice(item.price)}
           </div>
         </div>
       </div>
-      <div className="px-2.5 py-1.5">
-        <h3 className="text-[11px] font-bold text-gray-900 line-clamp-1 leading-snug">
+      <div className="px-2.5 py-2">
+        <h3 className="text-[12px] sm:text-[13px] font-medium text-gray-900 line-clamp-2 leading-[1.35] min-h-[2.7em]">
           {item.title || 'Ad listing'}
         </h3>
-        <div className="flex items-center gap-1 mt-0.5 text-[10px] text-gray-400">
-          <ShoppingBag className="w-2.5 h-2.5 flex-shrink-0" />
-          <span className="truncate">{categoryStr || 'General'}</span>
-          <span className="mx-1">·</span>
-          <MapPin className="w-2.5 h-2.5 flex-shrink-0" />
+        <div className="flex items-center gap-1 mt-1 text-[10px] sm:text-[11px] font-normal text-gray-500 min-w-0">
+          <MapPin className="w-2.5 h-2.5 flex-shrink-0 text-gray-400" />
           <span className="truncate">{locationStr || 'Nigeria'}</span>
         </div>
       </div>

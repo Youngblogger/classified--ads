@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useAdminAuthStore } from '@/lib/admin-store';
@@ -535,7 +535,7 @@ export default function VerificationsPage() {
                             <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${row.status === 'active' ? 'bg-green-100 text-green-700' : row.status === 'suspended' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}`}>{row.status || 'unknown'}</span>
                           </td>
                           <td className="px-4 py-3">
-                            {row.is_top_seller ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800"><Award className="h-3.5 w-3.5" />Top Seller</span> : <span className="text-xs text-slate-500">Not granted</span>}
+                            {row.is_top_seller ? <span className="inline-flex items-center gap-1 rounded-[3px] bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800"><Award className="h-3.5 w-3.5" />Top Seller</span> : <span className="text-xs text-slate-500">Not granted</span>}
                           </td>
                           <td className="px-4 py-3">
                             <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${eligible ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{eligible ? 'Eligible' : 'Not eligible'}</span>

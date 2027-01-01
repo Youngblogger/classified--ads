@@ -95,7 +95,7 @@ function getProfileImage(seller: SellerProfileCardProps['seller']): string | nul
 function VerifiedSellerPill({ compact = false }: { compact?: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 text-sky-700 ${compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-0.5 text-[11px]'} font-semibold whitespace-nowrap`}
+      className={`inline-flex items-center gap-1 rounded-[3px] border border-sky-200 bg-sky-50 text-sky-700 ${compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-0.5 text-[11px]'} font-semibold whitespace-nowrap`}
       title="Identity checked and approved by iList."
       aria-label="Verified Seller: Identity checked and approved by iList."
     >
@@ -111,7 +111,7 @@ function VerifiedSellerPill({ compact = false }: { compact?: boolean }) {
 function TopSellerPill({ compact = false }: { compact?: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 text-amber-800 ${compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-0.5 text-[11px]'} font-semibold whitespace-nowrap`}
+      className={`inline-flex items-center gap-1 rounded-[3px] border border-amber-200 bg-amber-50 text-amber-800 ${compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-0.5 text-[11px]'} font-semibold whitespace-nowrap`}
       title="Recognized for consistently good marketplace performance."
       aria-label="Top Seller: Recognized for consistently good marketplace performance."
     >
@@ -357,11 +357,11 @@ export default function SellerProfileCard({
       </div>
 
       {/* Separate bottom action card */}
-      <div className="border-t border-gray-100 bg-gray-50/70 px-4 py-3">
+      <div className="border-t border-gray-200 bg-gray-100 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2 min-w-0 text-sm text-gray-600">
+          <div className="inline-flex items-center gap-2 min-w-0 text-sm text-gray-700">
             <UsersIcon />
-            <span className="truncate font-medium text-gray-700">{followerLabel}</span>
+            <span className="truncate font-semibold text-gray-800">{followerLabel}</span>
           </div>
 
           {showFollowButton && sellerId && !isOwnProfile && (

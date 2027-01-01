@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { Crown, ShieldCheck } from 'lucide-react';
 
@@ -11,8 +11,8 @@ const iconSizes: Record<BadgeSize, string> = {
 };
 
 const textSizes: Record<BadgeSize, string> = {
-  sm: 'text-[9px] leading-none',
-  md: 'text-[11px]',
+  sm: 'text-[9px] sm:text-[10px] leading-none',
+  md: 'text-[10px] sm:text-[11px] leading-none',
   lg: 'text-xs',
 };
 
@@ -27,7 +27,7 @@ export default function VerifiedSellerBadge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 font-semibold text-sky-700 whitespace-nowrap ${textSizes[size]} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-[3px] border border-sky-200 bg-sky-50 px-2 py-0.5 font-semibold text-sky-700 whitespace-nowrap ${textSizes[size]} ${className}`}
       title="Identity checked and approved by iList."
       aria-label="Verified Seller: Identity checked and approved by iList."
     >
@@ -50,7 +50,7 @@ export function TopSellerBadge({
 
   return (
     <span
-      className={`inline-flex items-center ${sizePad} rounded-[2px] border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 font-bold tracking-[0.01em] text-amber-900 whitespace-nowrap shadow-[0_1px_2px_rgba(245,158,11,0.15)] ${textSizes[size]} ${className}`}
+      className={`inline-flex items-center ${sizePad} rounded-[3px] border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 font-bold tracking-[0.01em] text-amber-900 whitespace-nowrap shadow-[0_1px_2px_rgba(245,158,11,0.15)] ${textSizes[size]} ${className}`}
       title="Officially approved Top Seller on iList."
       aria-label="TOP SELLER: Officially approved Top Seller on iList."
     >

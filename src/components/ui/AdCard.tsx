@@ -88,8 +88,8 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
         )}
       </div>
       <div className="flex-1 p-2.5">
-        <div className="flex items-center justify-between flex-wrap gap-0.5 mb-1">
-          <p className="text-sm font-bold text-primary-600 leading-tight">
+        <div className="flex items-center justify-between flex-wrap gap-1 mb-1">
+          <p className="text-[16px] sm:text-[17px] font-bold text-primary-600 leading-tight whitespace-nowrap">
             {formatPrice(ad.price, ad.currency)}
           </p>
           {ad.negotiable && (
@@ -98,18 +98,18 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
             </span>
           )}
         </div>
-        <h3 className="font-medium text-gray-900 text-xs leading-snug line-clamp-2">
+        <h3 className="text-[13px] sm:text-[14px] font-medium text-gray-900 leading-[1.35] line-clamp-2 min-h-[2.7em]">
           {safeTitle}
         </h3>
         {description && (
-          <p className="text-[11px] text-gray-500 leading-relaxed line-clamp-2 mt-0.5">
+          <p className="text-[11px] sm:text-[12px] font-normal text-gray-500 leading-relaxed line-clamp-2 mt-0.5">
             {description}
           </p>
         )}
         <div className="flex items-center gap-1 mt-1.5">
           {getLocationDisplay() && (
-            <div className="flex items-center gap-1 text-[11px] text-gray-400 min-w-0">
-              <MapPin className="w-2.5 h-2.5 flex-shrink-0" />
+            <div className="flex items-center gap-1 text-[11px] sm:text-[12px] font-normal text-gray-400 min-w-0">
+              <MapPin className="w-3 h-3 flex-shrink-0" />
               <span className="truncate">{getLocationDisplay()}</span>
             </div>
           )}

@@ -499,11 +499,11 @@ export default function EnterpriseSidebar() {
       <aside
         ref={sidebarRef}
         onMouseLeave={handleCatLeave}
-        className="hidden lg:block w-[300px] flex-shrink-0 self-start z-40"
+        className="hidden lg:block w-[320px] flex-shrink-0 self-start z-40"
         style={{
           position: 'sticky',
           top: 'calc(82px + 0px)',
-          marginLeft: 'calc(-1rem - max(0px, (100vw - 1536px) / 2) + 20px)',
+          marginLeft: 'calc(-1rem - max(0px, (100vw - 1536px) / 2) + 30px)',
         }}
       >
         <div className="bg-white rounded-b-xl border border-gray-100/80 shadow-sm flex flex-col overflow-hidden"

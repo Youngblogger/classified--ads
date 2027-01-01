@@ -69,14 +69,23 @@ class AdListResource extends JsonResource
                 'name' => $location->name,
                 'slug' => $location->slug,
             ] : null,
-            'user' => $user ? [
-                'id' => $user->id,
-                'name' => $user->name,
-                'review_display_name' => $user->review_display_name,
-                'avatar' => $user->full_avatar_url ?? $user->avatar_url,
-                'is_verified' => (bool) $user->email_verified_at,
-                'is_top_seller' => (bool) ($user->is_top_seller ?? false),
-            ] : null,
+            'user' => $user ? (function () use ($user) {
+                $rating = \App\Services\SellerRatingService::getSummary($user->id);
+                $reviewsCount = (int) ($rating['total_reviews'] ?? 0);
+                $avg = $reviewsCount > 0 ? (float) ($rating['average_rating'] ?? 0) : null;
+
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'review_display_name' => $user->review_display_name,
+                    'avatar' => $user->full_avatar_url ?? $user->avatar_url,
+                    'is_verified' => (bool) $user->email_verified_at,
+                    'is_verified_seller' => (bool) ($user->is_verified_seller ?? $user->email_verified_at ?? false),
+                    'is_top_seller' => (bool) ($user->is_top_seller ?? false),
+                    'rating_avg' => $avg,
+                    'reviews_count' => $reviewsCount,
+                ];
+            })() : null,
             'status' => $this->status,
             'rejection_reason' => $this->rejection_reason,
             'removal_reason_primary' => $this->removal_reason_primary,
