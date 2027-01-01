@@ -1363,10 +1363,55 @@ export const adminVerificationApi = {
       return sbResponse({ data: res?.data || { message: 'Rejected' } });
     } catch (e: any) { return sbError(e); }
   },
+  revoke: async (id: number, reason?: string) => {
+    try {
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/verifications/${id}/revoke`, reason ? { reason } : {});
+      return sbResponse({ data: res?.data || { message: 'Revoked' } });
+    } catch (e: any) { return sbError(e); }
+  },
   getStats: async () => {
     try {
       const res: any = await adminGet(`/${STEALTH_PREFIX}/verifications/stats`);
       return sbResponse({ data: res?.data || { total: 0, pending: 0, approved: 0, rejected: 0 } });
+    } catch (e: any) { return sbError(e); }
+  },
+};
+
+export const adminSellerBadgeApi = {
+  getTopSellerStats: async () => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/seller-badges/top-seller/stats`);
+      return sbResponse(res);
+    } catch (e: any) { return sbError(e); }
+  },
+  getTopSellerCandidates: async (params?: any) => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/seller-badges/top-seller/candidates`, params);
+      return sbResponse(res);
+    } catch (e: any) { return sbError(e); }
+  },
+  evaluateTopSeller: async (id: number) => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/seller-badges/top-seller/${id}/evaluate`);
+      return sbResponse(res);
+    } catch (e: any) { return sbError(e); }
+  },
+  grantTopSeller: async (id: number, reason?: string) => {
+    try {
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/seller-badges/top-seller/${id}/grant`, reason ? { reason } : {});
+      return sbResponse(res);
+    } catch (e: any) { return sbError(e); }
+  },
+  revokeTopSeller: async (id: number, reason: string) => {
+    try {
+      const res: any = await adminPost(`/${STEALTH_PREFIX}/seller-badges/top-seller/${id}/revoke`, { reason });
+      return sbResponse(res);
+    } catch (e: any) { return sbError(e); }
+  },
+  getTopSellerHistory: async (id: number) => {
+    try {
+      const res: any = await adminGet(`/${STEALTH_PREFIX}/seller-badges/top-seller/${id}/history`);
+      return sbResponse(res);
     } catch (e: any) { return sbError(e); }
   },
 };

@@ -48,6 +48,8 @@ class User extends Authenticatable
         'email_verified_at',
         'is_verified_seller',
         'seller_verified_at',
+        'is_top_seller',
+        'top_seller_since',
         'banned_at',
         'suspended_at',
         'ban_reason',
@@ -78,7 +80,82 @@ class User extends Authenticatable
             'verified' => 'boolean',
             'is_verified_seller' => 'boolean',
             'seller_verified_at' => 'datetime',
+            'is_top_seller' => 'boolean',
+            'top_seller_since' => 'datetime',
             'notification_settings' => 'array',
+        ];
+    }
+
+    public function sellerBadgeActions()
+    {
+        return $this->hasMany(\App\Models\SellerBadgeAction::class);
+    }
+
+    public function scopeEligibleForTopSeller($query)
+    {
+        $minReviews = (int) config('services.top_seller.min_reviews', 10);
+        $minRating = (float) config('services.top_seller.min_average_rating', 4.5);
+        $minActiveAds = (int) config('services.top_seller.min_active_ads', 1);
+
+        return $query
+            ->where('status', '!=', 'banned')
+            ->where(function ($q) {
+                $q->where('status', '!=', 'suspended')
+                  ->whereNull('suspended_at')
+                  ->whereNull('banned_at');
+            })
+            ->whereRaw('(select count(*) from reviews where reviews.target_user_id = users.id) >= ?', [$minReviews])
+            ->whereRaw('(select avg(rating) from reviews where reviews.target_user_id = users.id) >= ?', [$minRating])
+            ->where(function ($q) use ($minActiveAds) {
+                $q->whereRaw('(select count(*) from ads where ads.user_id = users.id and ads.status = ?) >= ?', ['active', $minActiveAds])
+                  ->orWhereRaw('(select count(*) from ads where ads.user_id = users.id) >= ?', [$minActiveAds]);
+            });
+    }
+
+    public function topSellerMetrics(): array
+    {
+        $reviewsQuery = \App\Models\Review::where('target_user_id', $this->id);
+        $reviewsCount = (int) $reviewsQuery->count();
+        $averageRating = $reviewsCount > 0 ? round((float) $reviewsQuery->avg('rating'), 2) : 0.0;
+
+        $activeAdsCount = (int) $this->ads()->where('status', 'active')->count();
+        $totalAdsCount = (int) $this->ads()->count();
+        $isSuspended = ($this->status === 'suspended') || !empty($this->suspended_at) || !empty($this->banned_at);
+
+        // Only use reliably measurable metrics in this codebase.
+        // Response rate and completed transaction counts are not reliably tracked.
+        $thresholds = [
+            'min_reviews' => (int) config('services.top_seller.min_reviews', 10),
+            'min_average_rating' => (float) config('services.top_seller.min_average_rating', 4.5),
+            'min_active_ads' => (int) config('services.top_seller.min_active_ads', 1),
+        ];
+
+        $meets = [
+            'reviews' => $reviewsCount >= $thresholds['min_reviews'],
+            'rating' => $averageRating >= $thresholds['min_average_rating'],
+            'not_suspended' => !$isSuspended,
+            'active_account' => $this->status !== 'banned',
+            'has_marketplace_activity' => $activeAdsCount >= $thresholds['min_active_ads'] || $totalAdsCount >= $thresholds['min_active_ads'],
+        ];
+
+        $eligible = !in_array(false, $meets, true);
+
+        return [
+            'eligible' => $eligible,
+            'thresholds' => $thresholds,
+            'metrics' => [
+                'reviews_count' => $reviewsCount,
+                'average_rating' => $averageRating,
+                'active_ads_count' => $activeAdsCount,
+                'total_ads_count' => $totalAdsCount,
+                'is_suspended' => $isSuspended,
+                'account_status' => $this->status,
+            ],
+            'meets' => $meets,
+            'limitations' => [
+                'response_rate_not_tracked' => true,
+                'completed_transactions_not_tracked' => true,
+            ],
         ];
     }
 

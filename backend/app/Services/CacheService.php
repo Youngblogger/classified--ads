@@ -122,6 +122,45 @@ class CacheService
         Cache::put(self::KEY_AD_DETAIL . ":{$adId}", $data, self::TTL_AD_DETAIL);
     }
 
+    public static function forgetAdDetailById(int $adId): void
+    {
+        Cache::forget(self::KEY_AD_DETAIL . ":{$adId}");
+        Cache::forget('ad_detail_id_' . $adId);
+    }
+
+    public static function forgetAdDetailBySlug(string $slug): void
+    {
+        Cache::forget('ad_detail_slug_' . $slug);
+    }
+
+    /**
+     * Targeted invalidation for seller-related ad detail caches.
+     * Used when seller badge/verification/rating-visible profile data changes.
+     */
+    public static function forgetSellerAdDetailCaches(int $userId): void
+    {
+        try {
+            \App\Models\Ad::query()
+                ->where('user_id', $userId)
+                ->select(['id', 'slug'])
+                ->chunkById(200, function ($ads) {
+                    foreach ($ads as $ad) {
+                        if (!empty($ad->slug)) {
+                            self::forgetAdDetailBySlug((string) $ad->slug);
+                        }
+                        if (!empty($ad->id)) {
+                            self::forgetAdDetailById((int) $ad->id);
+                        }
+                    }
+                });
+        } catch (\Throwable $e) {
+            Log::warning('Failed to invalidate seller ad detail caches', [
+                'user_id' => $userId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
     public static function clearAdDetail(int $adId): void
     {
         Cache::forget(self::KEY_AD_DETAIL . ":{$adId}");

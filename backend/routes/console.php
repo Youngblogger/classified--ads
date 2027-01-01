@@ -94,6 +94,12 @@ Schedule::command('cache:clear --tags=metrics')->daily();
 Schedule::command('queue:prune-failed --hours=168')->daily();
 
 // Cleanup temporary uploads older than configured threshold (default 24h)
+// Reassess existing Top Seller badges (never auto-awards new badges).
+Schedule::command('top-seller:reassess')
+    ->dailyAt('02:30')
+    ->withoutOverlapping()
+    ->runInBackground();
+
 Schedule::command('uploads:cleanup-temp')->hourly()
     ->onSuccess(function () {
         Log::info('Temp upload cleanup completed successfully');

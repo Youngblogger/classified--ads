@@ -48,6 +48,7 @@ const MAIN_NAV: NavItem[] = [
   { name: 'Users', href: '/admin/users', icon: Users },
   { name: 'Categories', href: '/admin/categories', icon: FolderTree },
   { name: 'Reports & Complaints', href: '/admin/reports', icon: Flag, badgeKey: 'reports' },
+  { name: 'Seller Verification & Badges', href: '/admin/verifications', icon: ShieldCheck },
   { name: 'Notifications', href: '/admin/notifications', icon: Bell, badgeKey: 'notifications' },
 ];
 
@@ -72,7 +73,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/admin/subcategories': 'Subcategories',
   '/admin/category-fields': 'Category Fields',
   '/admin/reviews': 'Reviews Management',
-  '/admin/verifications': 'Verifications',
+  '/admin/verifications': 'Seller Verification & Badges',
   '/admin/banners': 'Banners & Ads',
   '/admin/watermark': 'Watermark Settings',
   '/admin/fonts': 'Custom Fonts',

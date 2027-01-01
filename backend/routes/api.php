@@ -224,6 +224,15 @@ Route::prefix('secure-control-9ja')->middleware([\App\Http\Middleware\SecureAdmi
     Route::post('/verifications/{id}/approve', [AdminController::class, 'approveVerification']);
     Route::post('/verifications/{id}/reject', [AdminController::class, 'rejectVerification']);
     Route::get('/verifications/stats', [AdminController::class, 'verificationStats']);
+    Route::post('/verifications/{id}/revoke', [AdminController::class, 'revokeVerification']);
+
+    // Seller badge management (Top Seller / trust badges)
+    Route::get('/seller-badges/top-seller/stats', [AdminController::class, 'topSellerStats']);
+    Route::get('/seller-badges/top-seller/candidates', [AdminController::class, 'topSellerCandidates']);
+    Route::get('/seller-badges/top-seller/{id}/evaluate', [AdminController::class, 'topSellerEvaluate']);
+    Route::post('/seller-badges/top-seller/{id}/grant', [AdminController::class, 'grantTopSeller']);
+    Route::post('/seller-badges/top-seller/{id}/revoke', [AdminController::class, 'revokeTopSeller']);
+    Route::get('/seller-badges/top-seller/{id}/history', [AdminController::class, 'topSellerHistory']);
 
 });
 

@@ -1674,6 +1674,7 @@ class AdminController extends Controller
         );
 
         AuditService::verificationApproved($verification->id, $admin->id, $verification->user_id, $verification->type);
+        \App\Services\CacheService::forgetSellerAdDetailCaches((int) $verification->user_id);
 
         return response()->json(['message' => 'Verification approved', 'verification' => $verification]);
     }
@@ -1705,6 +1706,7 @@ class AdminController extends Controller
         );
 
         AuditService::verificationRejected($verification->id, $admin->id, $verification->user_id, $verification->type, $request->reason);
+        \App\Services\CacheService::forgetSellerAdDetailCaches((int) $verification->user_id);
 
         return response()->json(['message' => 'Verification rejected', 'verification' => $verification]);
     }
@@ -1726,6 +1728,237 @@ class AdminController extends Controller
         ];
 
         return response()->json($stats);
+    }
+
+    public function revokeVerification(Request $request, $id)
+    {
+        $request->validate(['reason' => 'nullable|string|max:500']);
+        $verification = UserVerification::with('user')->findOrFail($id);
+        $admin = $request->user();
+
+        if ($verification->status !== 'approved') {
+            return response()->json(['message' => 'Only approved verifications can be revoked'], 400);
+        }
+
+        $verification->update([
+            'status' => 'revoked',
+            'rejection_reason' => $request->reason ?: 'Revoked by administrator',
+            'verified_by' => $admin->id,
+        ]);
+
+        $user = $verification->user;
+        if ($user) {
+            $user->refresh();
+            $isFull = (bool) (($user->verification_progress['is_full_verified_seller'] ?? false));
+            if (!$isFull || $verification->type === 'identity') {
+                $user->update([
+                    'is_verified_seller' => $isFull && $verification->type !== 'identity',
+                    'seller_verified_at' => ($isFull && $verification->type !== 'identity') ? $user->seller_verified_at : null,
+                ]);
+            }
+
+            \App\Models\SellerBadgeAction::create([
+                'user_id' => $user->id,
+                'badge_type' => 'verified_seller',
+                'action' => 'revoked',
+                'admin_id' => $admin->id,
+                'reason' => $request->reason ?: 'Revoked by administrator',
+                'metadata' => [
+                    'verification_id' => $verification->id,
+                    'verification_type' => $verification->type,
+                ],
+            ]);
+
+            NotificationService::send(
+                $user->id,
+                'verification_revoked',
+                'Verification Revoked',
+                'Your ' . $verification->type . ' verification was revoked by an administrator.' . ($request->reason ? ' Reason: ' . $request->reason : ''),
+                ['type' => $verification->type, 'reason' => $request->reason]
+            );
+        }
+
+        AuditService::log(
+            'verification_revoked',
+            "Admin #{$admin->id} revoked {$verification->type} verification #{$verification->id} for user #{$verification->user_id}",
+            $admin->id,
+            ['reference_type' => 'verification', 'reference_id' => $verification->id, 'user_id' => $verification->user_id, 'type' => $verification->type, 'reason' => $request->reason]
+        );
+        \App\Services\CacheService::forgetSellerAdDetailCaches((int) $verification->user_id);
+
+        return response()->json(['message' => 'Verification revoked', 'verification' => $verification->fresh()]);
+    }
+
+    public function topSellerStats(Request $request)
+    {
+        $base = User::query()->where('role', '!=', 'admin');
+
+        $eligibleBase = (clone $base)->eligibleForTopSeller();
+        $eligibleIds = (clone $eligibleBase)->select('users.id');
+
+        $totalTopSellers = (clone $base)->where('is_top_seller', true)->count();
+        $eligibleWithoutBadge = (clone $base)->where('is_top_seller', false)->whereIn('users.id', $eligibleIds)->count();
+        $noLongerQualifyButStillHaveBadge = (clone $base)->where('is_top_seller', true)->whereNotIn('users.id', $eligibleIds)->count();
+
+        return response()->json([
+            'total_top_sellers' => $totalTopSellers,
+            'eligible_without_badge' => $eligibleWithoutBadge,
+            'sellers_requiring_review' => $eligibleWithoutBadge,
+            'no_longer_qualify_but_still_have_badge' => $noLongerQualifyButStillHaveBadge,
+        ]);
+    }
+
+    public function topSellerCandidates(Request $request)
+    {
+        $perPage = min((int) $request->input('per_page', 20), 100);
+        $query = User::query()->where('role', '!=', 'admin');
+
+        if ($request->search) {
+            $s = $request->search;
+            $query->where(function ($q) use ($s) {
+                $q->where('name', 'like', "%{$s}%")
+                  ->orWhere('email', 'like', "%{$s}%")
+                  ->orWhere('phone', 'like', "%{$s}%");
+            });
+        }
+
+        if ($request->filter === 'qualified') {
+            $query->where('is_top_seller', true);
+        } elseif ($request->filter === 'eligible') {
+            $query->where('is_top_seller', false);
+        }
+
+        $users = $query->latest()->paginate($perPage);
+
+        $users->getCollection()->transform(function ($user) {
+            $metrics = $user->topSellerMetrics();
+            return [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'is_top_seller' => (bool) $user->is_top_seller,
+                'top_seller_since' => $user->top_seller_since,
+                'is_verified_seller' => (bool) $user->is_verified_seller,
+                'status' => $user->status,
+                'metrics' => $metrics,
+            ];
+        });
+
+        return response()->json($users);
+    }
+
+    public function topSellerEvaluate(Request $request, $id)
+    {
+        $user = User::findOrFail($id);
+        $metrics = $user->topSellerMetrics();
+
+        if ($user->is_top_seller && !$metrics['eligible']) {
+            $user->update(['is_top_seller' => false, 'top_seller_since' => null]);
+            \App\Models\SellerBadgeAction::create([
+                'user_id' => $user->id,
+                'badge_type' => 'top_seller',
+                'action' => 'disqualified',
+                'admin_id' => $request->user()?->id,
+                'reason' => 'No longer meets Top Seller criteria',
+                'metadata' => $metrics,
+            ]);
+            $metrics = $user->fresh()->topSellerMetrics();
+        }
+
+        return response()->json(['user_id' => $user->id, 'is_top_seller' => (bool) $user->fresh()->is_top_seller, 'metrics' => $metrics]);
+    }
+
+    public function grantTopSeller(Request $request, $id)
+    {
+        $user = User::findOrFail($id);
+        $admin = $request->user();
+        $metrics = $user->topSellerMetrics();
+
+        if (!$metrics['eligible']) {
+            return response()->json([
+                'message' => 'Seller does not meet Top Seller eligibility criteria.',
+                'metrics' => $metrics,
+            ], 422);
+        }
+
+        if (!$user->is_top_seller) {
+            $user->update([
+                'is_top_seller' => true,
+                'top_seller_since' => now(),
+            ]);
+
+            \App\Models\SellerBadgeAction::create([
+                'user_id' => $user->id,
+                'badge_type' => 'top_seller',
+                'action' => 'qualified',
+                'admin_id' => $admin->id,
+                'reason' => $request->input('reason'),
+                'metadata' => $metrics,
+            ]);
+
+            AuditService::log(
+                'top_seller_granted',
+                "Admin #{$admin->id} granted Top Seller badge to user #{$user->id}",
+                $admin->id,
+                ['reference_type' => 'user', 'reference_id' => $user->id, 'metrics' => $metrics]
+            );
+            \App\Services\CacheService::forgetSellerAdDetailCaches((int) $user->id);
+        }
+
+        return response()->json(['message' => 'Top Seller badge granted', 'is_top_seller' => true, 'metrics' => $user->fresh()->topSellerMetrics()]);
+    }
+
+    public function revokeTopSeller(Request $request, $id)
+    {
+        $request->validate(['reason' => 'nullable|string|max:500']);
+        $user = User::findOrFail($id);
+        $admin = $request->user();
+
+        if ($user->is_top_seller) {
+            $metrics = $user->topSellerMetrics();
+            $user->update([
+                'is_top_seller' => false,
+                'top_seller_since' => null,
+            ]);
+
+            \App\Models\SellerBadgeAction::create([
+                'user_id' => $user->id,
+                'badge_type' => 'top_seller',
+                'action' => 'revoked',
+                'admin_id' => $admin->id,
+                'reason' => $request->reason ?: 'Revoked by administrator',
+                'metadata' => $metrics,
+            ]);
+
+            AuditService::log(
+                'top_seller_revoked',
+                "Admin #{$admin->id} revoked Top Seller badge for user #{$user->id}",
+                $admin->id,
+                ['reference_type' => 'user', 'reference_id' => $user->id, 'reason' => $request->reason]
+            );
+            \App\Services\CacheService::forgetSellerAdDetailCaches((int) $user->id);
+        }
+
+        return response()->json(['message' => 'Top Seller badge revoked', 'is_top_seller' => false]);
+    }
+
+    public function topSellerHistory($id)
+    {
+        $user = User::findOrFail($id);
+        $history = \App\Models\SellerBadgeAction::where('user_id', $user->id)
+            ->where('badge_type', 'top_seller')
+            ->with('admin:id,name,email')
+            ->latest()
+            ->limit(100)
+            ->get();
+
+        return response()->json([
+            'user_id' => $user->id,
+            'is_top_seller' => (bool) $user->is_top_seller,
+            'metrics' => $user->topSellerMetrics(),
+            'history' => $history,
+        ]);
     }
 
     public function moderationReasons()

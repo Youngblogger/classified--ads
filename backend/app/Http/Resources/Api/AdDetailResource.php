@@ -72,10 +72,35 @@ class AdDetailResource extends JsonResource
                 'state' => $this->user->state,
                 'city' => $this->user->city,
                 'is_verified' => (bool) $this->user->email_verified_at,
+                'is_verified_seller' => (bool) ($this->user->is_verified_seller ?? false),
+                'is_top_seller' => (bool) ($this->user->is_top_seller ?? false),
+                'seller_verified_at' => $this->user->seller_verified_at?->toIso8601String(),
+                'top_seller_since' => $this->user->top_seller_since?->toIso8601String(),
+                ...$this->userRatingSummary(),
                 'created_at' => $this->user->created_at?->toIso8601String(),
             ]),
             'is_saved' => $this->is_saved ?? false,
             'freshness_score' => max(0, 100 - (now()->diffInHours($this->created_at) / 24)),
+        ];
+    }
+
+    private function userRatingSummary(): array
+    {
+        $user = $this->user;
+        if (!$user) {
+            return ['rating_avg' => null, 'reviews_count' => 0];
+        }
+
+        $row = \App\Models\Review::where('target_user_id', $user->id)
+            ->selectRaw('AVG(rating) as avg_rating, COUNT(*) as total_reviews')
+            ->first();
+
+        $count = (int) ($row->total_reviews ?? 0);
+        $avg = $row && $row->avg_rating !== null ? round((float) $row->avg_rating, 1) : null;
+
+        return [
+            'rating_avg' => $count > 0 ? $avg : null,
+            'reviews_count' => $count,
         ];
     }
 

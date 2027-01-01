@@ -155,6 +155,7 @@ class SellerReviewController extends Controller
         ]);
 
         SellerRatingService::clearCache($sellerId);
+        \App\Services\CacheService::forgetSellerAdDetailCaches((int) $sellerId);
         NotificationService::reviewReceived($review);
 
         return response()->json([
@@ -286,6 +287,7 @@ class SellerReviewController extends Controller
         ]);
 
         SellerRatingService::clearCache($review->target_user_id);
+        \App\Services\CacheService::forgetSellerAdDetailCaches((int) $review->target_user_id);
 
         return response()->json([
             'message' => 'Review updated successfully',
@@ -309,6 +311,7 @@ class SellerReviewController extends Controller
         $review->delete();
 
         SellerRatingService::clearCache($targetUserId);
+        \App\Services\CacheService::forgetSellerAdDetailCaches((int) $targetUserId);
 
         return response()->json(['message' => 'Review deleted successfully']);
     }
@@ -350,8 +353,9 @@ class SellerReviewController extends Controller
     {
         $seller = \App\Models\User::select([
             'id', 'name', 'review_display_name', 'avatar', 'google_avatar', 'facebook_avatar',
-            'verified', 'phone', 'location', 'location_id', 'state', 'city', 'bio', 'gender',
-            'website', 'twitter', 'instagram', 'created_at'
+            'verified', 'is_verified_seller', 'seller_verified_at', 'is_top_seller', 'top_seller_since',
+            'phone', 'location', 'location_id', 'state', 'city', 'bio', 'gender',
+            'website', 'twitter', 'instagram', 'created_at', 'status', 'suspended_at', 'banned_at'
         ])->find($sellerId);
 
         if (!$seller) {
@@ -393,6 +397,11 @@ class SellerReviewController extends Controller
         if ($seller->facebook_avatar) {
             $sellerArray['facebook_avatar'] = $seller->facebook_avatar;
         }
+
+        $sellerArray['is_verified_seller'] = (bool) ($seller->is_verified_seller ?? false);
+        $sellerArray['is_top_seller'] = (bool) ($seller->is_top_seller ?? false);
+        $sellerArray['seller_verified_at'] = $seller->seller_verified_at?->toIso8601String();
+        $sellerArray['top_seller_since'] = $seller->top_seller_since?->toIso8601String();
 
         return response()->json([
             'seller' => $sellerArray,

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { Star, MapPin, Calendar, CheckCircle, MessageCircle, ChevronLeft, Loader2, UserPlus, UserMinus, BadgeCheck, ShoppingBag, Tag, Clock } from 'lucide-react';
+import { Star, MapPin, Calendar, MessageCircle, ChevronLeft, Loader2, UserPlus, UserMinus, ShoppingBag, Tag, Clock, ShieldCheck, Award } from 'lucide-react';
 import Image from 'next/image';
 import ResponsiveHeader from '@/components/home/ResponsiveHeader';
 import Footer from '@/components/layout/Footer';
@@ -304,9 +304,9 @@ export default function SellerProfilePage() {
                         </div>
                       </div>
                     )}
-                    {(seller.seller?.is_verified_seller || seller.seller?.verified) && (
-                      <div className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#1d9bf0] shadow-lg" style={{ filter: 'drop-shadow(0 0 4px rgba(29,155,240,0.5))' }}>
-                        <CheckCircle className="h-[18px] w-[18px] text-white" strokeWidth={2.5} />
+                    {(seller.seller as any)?.is_verified_seller && (
+                      <div className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-sky-500 shadow-lg" title="Identity checked and approved by iList.">
+                        <ShieldCheck className="h-4 w-4 text-white" strokeWidth={2.2} />
                       </div>
                     )}
                   </div>
@@ -314,15 +314,22 @@ export default function SellerProfilePage() {
                   <div className="min-w-0 flex-1">
                     <h1 className="flex items-center gap-1.5 text-xl font-bold text-dark">
                       <span className="truncate">{formatSellerName(seller?.seller)}</span>
-                      {(seller.seller?.is_verified_seller || seller.seller?.verified) && (
-                        <BadgeCheck className="h-5 w-5 flex-shrink-0 text-[#1d9bf0]" strokeWidth={2.5} style={{ filter: 'drop-shadow(0 0 3px rgba(29,155,240,0.5))' }} />
-                      )}
                     </h1>
-                    {(seller.seller?.is_verified_seller || seller.seller?.verified) && (
-                      <span className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-[#1d9bf0]" style={{ filter: 'drop-shadow(0 0 2px rgba(29,155,240,0.3))' }}>
-                        <BadgeCheck className="h-4 w-4" strokeWidth={2.5} />
-                        Verified Seller
-                      </span>
+                    {((seller.seller as any)?.is_verified_seller || (seller.seller as any)?.is_top_seller) && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {(seller.seller as any)?.is_verified_seller && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700" title="Identity checked and approved by iList." aria-label="Verified Seller: Identity checked and approved by iList.">
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            Verified Seller
+                          </span>
+                        )}
+                        {(seller.seller as any)?.is_top_seller && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800" title="Recognized for consistently good marketplace performance." aria-label="Top Seller: Recognized for consistently good marketplace performance.">
+                            <Award className="h-3.5 w-3.5" />
+                            Top Seller
+                          </span>
+                        )}
+                      </div>
                     )}
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                       <span className="font-medium text-gray-700">
@@ -353,8 +360,14 @@ export default function SellerProfilePage() {
                   </div>
                   <div className="flex items-center gap-2 text-gray-600">
                     <Star className="w-4 h-4 text-amber-500" />
-                    <span>{seller.rating?.average_rating > 0 ? `${seller.rating.average_rating.toFixed(1)} / 5` : 'No ratings yet'}</span>
-                    <span className="text-gray-400">({seller.rating?.total_reviews || 0} reviews)</span>
+                    {(seller.rating?.total_reviews || 0) > 0 ? (
+                      <>
+                        <span>{Number(seller.rating.average_rating || 0).toFixed(1)} / 5</span>
+                        <span className="text-gray-400">({Number(seller.rating.total_reviews || 0).toLocaleString()} review{Number(seller.rating.total_reviews || 0) === 1 ? '' : 's'})</span>
+                      </>
+                    ) : (
+                      <span><span className="font-medium text-gray-700">New seller</span><span className="mx-1 text-gray-300">·</span>No reviews yet</span>
+                    )}
                   </div>
                   <div className="pt-2">
                     <FraudRiskIndicator

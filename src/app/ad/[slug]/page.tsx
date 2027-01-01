@@ -19,7 +19,6 @@ import { copyToClipboard } from '@/lib/share';
 import { useAuthStore } from '@/lib/store';
 import { requireAuth } from '@/lib/require-auth';
 import { Heart, Phone, ChevronRight, MessageCircle, Home, CheckCircle, Flag, ImageIcon, Ban, X } from 'lucide-react';
-import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
 import toast from 'react-hot-toast';
 import { formatPrice, getAdGalleryUrls, getAdImageUrl, FALLBACK_IMAGE } from '@/lib/utils';
 import { formatSellerName } from '@/lib/name-format';
@@ -647,11 +646,6 @@ export default function AdDetailPage() {
 
                 {/* Additional Info Card */}
                 <div className="py-2">
-                  {/* Verification Badges */}
-                  <div className="flex items-center gap-3 mb-4">
-                    {ad.user?.is_verified_seller && <VerifiedSellerBadge size="md" showLabel />}
-                  </div>
-
                   {/* Location, Views */}
                   <div className="flex flex-wrap items-center gap-y-2 gap-x-6 text-sm text-gray-600">
                     {formatAdLocation(ad as any) && (
@@ -698,9 +692,15 @@ export default function AdDetailPage() {
                       verified: ad.user?.verified || false,
                       created_at: ad.user?.created_at || (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
                       phone: ad.user?.phone || ad.sellerPhone,
-                      location: formatAdLocation(ad as any) || (() => { const u: any = ad.user || {}; const st = String(u.state || '').trim(); const city = String(u.city || '').trim(); if (st && city && st.toLowerCase() !== city.toLowerCase()) return `${st}, ${city}`; return st || city || String(u.location || '').trim(); })(),
+                      state: (ad.user as any)?.state || null,
+                      city: (ad.user as any)?.city || null,
+                      // Seller's registered/profile location (not the ad listing location).
+                      location: (() => { const u: any = ad.user || {}; const st = String(u.state || '').trim(); const city = String(u.city || '').trim(); if (st && city && st.toLowerCase() !== city.toLowerCase()) return `${st}, ${city}`; return st || city || String(u.location || '').trim(); })(),
                       is_verified: ad.user?.is_verified || false,
-                      rating: ad.user?.rating_avg || undefined,
+                      is_verified_seller: (ad.user as any)?.is_verified_seller || false,
+                      is_top_seller: (ad.user as any)?.is_top_seller || false,
+                      rating: (ad.user as any)?.rating_avg ?? undefined,
+                      reviews_count: (ad.user as any)?.reviews_count ?? 0,
                       member_since: (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
                     }}
                     showFollowButton={true}
