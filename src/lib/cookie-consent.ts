@@ -90,26 +90,39 @@ function deserializeRecord(raw: string): CookieConsentRecord | null {
 
 function readCookie(name: string): string | null {
   if (!isBrowser()) return null;
-  const prefix = `${name}=`;
-  const parts = document.cookie ? document.cookie.split('; ') : [];
-  for (const part of parts) {
-    if (part.startsWith(prefix)) {
-      return part.slice(prefix.length);
+  try {
+    const prefix = `${name}=`;
+    const parts = document.cookie ? document.cookie.split(';') : [];
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed.startsWith(prefix)) {
+        return trimmed.slice(prefix.length);
+      }
     }
+  } catch {
+    // Ignore cookie read failures (restricted browser contexts).
   }
   return null;
 }
 
 function writeCookie(name: string, value: string, maxAgeSeconds: number): void {
   if (!isBrowser()) return;
-  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${name}=${value}; Path=/; Max-Age=${maxAgeSeconds}; SameSite=Lax${secure}`;
+  try {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${name}=${value}; Path=/; Max-Age=${maxAgeSeconds}; SameSite=Lax${secure}`;
+  } catch {
+    // Ignore cookie write failures.
+  }
 }
 
 function deleteCookie(name: string): void {
   if (!isBrowser()) return;
-  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+  try {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+  } catch {
+    // Ignore cookie delete failures.
+  }
 }
 
 export function getStoredConsent(): CookieConsentRecord | null {
@@ -123,7 +136,16 @@ export function getStoredConsent(): CookieConsentRecord | null {
     const localValue = window.localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY);
     if (!localValue) return null;
     const localRecord = deserializeRecord(localValue);
-    return localRecord;
+    if (localRecord) {
+      // Restore cookie when localStorage has a valid record but cookie is missing/blocked.
+      try {
+        writeCookie(COOKIE_CONSENT_COOKIE_NAME, serializeRecord(localRecord), COOKIE_CONSENT_MAX_AGE_SECONDS);
+      } catch {
+        // Ignore cookie restore failures.
+      }
+      return localRecord;
+    }
+    return null;
   } catch {
     return null;
   }

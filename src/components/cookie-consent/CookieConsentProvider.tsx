@@ -66,20 +66,24 @@ export default function CookieConsentProvider({ children, disabled = false }: Co
 
   useEffect(() => {
     setMounted(true);
-    const stored = getStoredConsent();
-    if (hasValidConsent(stored)) {
-      setRecord(stored);
-      setPreferences(stored.preferences);
-      setStatus('decided');
-    } else {
+    try {
+      const stored = getStoredConsent();
+      if (hasValidConsent(stored)) {
+        setRecord(stored);
+        setPreferences(stored.preferences);
+        setStatus('decided');
+        return;
+      }
       // Clear invalid/expired/version-mismatched consent so we don't keep stale state.
       if (stored) {
         clearConsent();
       }
-      setRecord(null);
-      setPreferences(DEFAULT_CONSENT_PREFERENCES);
-      setStatus('pending');
+    } catch {
+      // If browser storage is unavailable/restricted, fail open to the consent prompt.
     }
+    setRecord(null);
+    setPreferences(DEFAULT_CONSENT_PREFERENCES);
+    setStatus('pending');
   }, []);
 
   useEffect(() => {
