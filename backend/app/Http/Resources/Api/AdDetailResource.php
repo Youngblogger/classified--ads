@@ -10,6 +10,8 @@ class AdDetailResource extends JsonResource
     public function toArray($request): array
     {
         $specs = $this->buildSpecifications();
+        $location = $this->relationLoaded('location') ? $this->location : null;
+        [$state, $lga] = $this->resolveAdLocation($location);
 
         return [
             'id' => $this->id,
@@ -21,8 +23,8 @@ class AdDetailResource extends JsonResource
             'currency' => $this->currency ?? 'NGN',
             'condition' => $this->condition,
             'status' => $this->status,
-            'state' => $this->state,
-            'lga' => $this->lga,
+            'state' => $state,
+            'lga' => $lga,
             'phone' => $this->phone,
             'whatsapp' => $this->whatsapp,
             'negotiable' => (bool) $this->negotiable,
@@ -197,5 +199,46 @@ class AdDetailResource extends JsonResource
     private function labelFromKey(string $key): string
     {
         return str_replace('_', ' ', $key);
+    }
+
+    /**
+     * Resolve display state/LGA from the ad's actual location relation/columns.
+     * Handles cases where location_id points to a state or an LGA node.
+     */
+    private function resolveAdLocation($location): array
+    {
+        $state = is_string($this->state) ? trim($this->state) : $this->state;
+        $lga = is_string($this->lga) ? trim($this->lga) : $this->lga;
+        $state = $state !== '' ? $state : null;
+        $lga = $lga !== '' ? $lga : null;
+
+        if ($location) {
+            if (!empty($location->parent_id)) {
+                $lga = $lga ?: ($location->name ?? null);
+                $parent = $location->relationLoaded('parent') ? $location->parent : null;
+                if ($parent && !empty($parent->name)) {
+                    $state = $parent->name;
+                } elseif (!$state) {
+                    $state = null;
+                }
+            } else {
+                $state = $state ?: ($location->name ?? null);
+            }
+        }
+
+        if ($state && $lga && mb_strtolower($state) === mb_strtolower($lga)) {
+            if ($location && !empty($location->parent_id)) {
+                $parent = $location->relationLoaded('parent') ? $location->parent : null;
+                if ($parent && !empty($parent->name) && mb_strtolower($parent->name) !== mb_strtolower($lga)) {
+                    $state = $parent->name;
+                } else {
+                    $lga = null;
+                }
+            } else {
+                $lga = null;
+            }
+        }
+
+        return [$state, $lga];
     }
 }

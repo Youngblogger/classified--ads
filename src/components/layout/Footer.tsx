@@ -44,10 +44,6 @@ export default function Footer() {
     { label: 'Report Abuse', href: '/report-abuse' },
   ];
 
-  const serviceLinks = [
-    { label: 'Post Ad', href: '/post-ad' },
-  ];
-
   const locationLinks = [
     { label: 'Lagos', href: '/ads?location=lagos' },
     { label: 'Abuja', href: '/ads?location=abuja' },
@@ -77,7 +73,7 @@ export default function Footer() {
     <footer className="bg-slate-900 text-white">
       {/* Main Footer Grid */}
       <div className="container-app py-16">
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Column 1: Company */}
           <div>
             <h3 className="text-base font-semibold mb-4 text-white">Company</h3>
@@ -129,24 +125,7 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Column 4: Services */}
-          <div>
-            <h3 className="text-base font-semibold mb-4 text-white">Services</h3>
-            <ul className="space-y-3">
-              {serviceLinks.map((link) => (
-                <li key={link.label}>
-                  <Link 
-                    href={link.href} 
-                    className="text-slate-400 hover:text-white transition-colors text-sm"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Column 5: Locations */}
+          {/* Column 4: Locations */}
           <div>
             <h3 className="text-base font-semibold mb-4 text-white">Locations</h3>
             <ul className="space-y-3">

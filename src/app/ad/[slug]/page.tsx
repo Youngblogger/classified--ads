@@ -10,6 +10,7 @@ import SellerProfileCard from '@/components/ui/SellerProfileCard';
 import RelatedAds from '@/components/ads/RelatedAds';
 import LatestReviews from '@/components/reviews/LatestReviews';
 import AdSpecifications from '@/components/ads/AdSpecifications';
+import { formatAdLocation } from '@/lib/location';
 import ReportAdModal from '@/components/ui/ReportAdModal';
 import { SafeImage } from '@/components/ui/SafeImage';
 import Tooltip from '@/components/ui/Tooltip';
@@ -653,10 +654,10 @@ export default function AdDetailPage() {
 
                   {/* Location, Views */}
                   <div className="flex flex-wrap items-center gap-y-2 gap-x-6 text-sm text-gray-600">
-                    {ad.location && (
+                    {formatAdLocation(ad as any) && (
                       <div>
                         <span className="text-gray-400">Location: </span>
-                        <span className="font-medium text-gray-900">{ad.location || 'N/A'}</span>
+                        <span className="font-medium text-gray-900">{formatAdLocation(ad as any)}</span>
                       </div>
                     )}
                     <div>
@@ -697,13 +698,13 @@ export default function AdDetailPage() {
                       verified: ad.user?.verified || false,
                       created_at: ad.user?.created_at || (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
                       phone: ad.user?.phone || ad.sellerPhone,
-                      location: ad.user?.location,
+                      location: (() => { const u: any = ad.user || {}; const st = String(u.state || '').trim(); const city = String(u.city || '').trim(); if (st && city && st.toLowerCase() !== city.toLowerCase()) return `${st}, ${city}`; return st || city || String(u.location || '').trim(); })(),
                       is_verified: ad.user?.is_verified || false,
                       rating: ad.user?.rating_avg || undefined,
                       member_since: (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
                     }}
                     showFollowButton={true}
-                    showLocation={false}
+                    showLocation={true}
                     showPhone={false}
                   />
                 );

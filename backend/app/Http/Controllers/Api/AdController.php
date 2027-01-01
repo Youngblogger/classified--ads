@@ -168,7 +168,7 @@ $userId = $request->user()?->id;
     public function showById(Request $request, $id)
     {
         try {
-            $ad = Ad::with(['images', 'category', 'location', 'user'])
+            $ad = Ad::with(['images', 'category', 'location.parent', 'user'])
                 ->find($id);
 
             if (!$ad) {
@@ -462,7 +462,7 @@ $userId = $request->user()?->id;
                 return response()->json(['error' => 'Ad not found'], 404);
             }
 
-            $baseQuery = Ad::with(['images', 'category', 'location'])
+            $baseQuery = Ad::with(['images', 'category', 'location.parent'])
                 ->active()
                 ->where('id', '!=', $adId);
 
@@ -540,7 +540,7 @@ $userId = $request->user()?->id;
             $limit = min((int) $request->input('limit', 20), 50);
             $page = max((int) $request->input('page', 1), 1);
 
-            $query = Ad::with(['images', 'category', 'location', 'user'])
+            $query = Ad::with(['images', 'category', 'location.parent', 'user'])
                 ->where('user_id', $user->id)
                 ->orderBy('created_at', 'desc');
 
@@ -877,7 +877,7 @@ $userId = $request->user()?->id;
     public function myAdShow(Request $request, $id)
     {
         $user = $request->user();
-        $ad = Ad::with(['images', 'category', 'subcategory', 'location', 'user', 'moderationActions.admin', 'appeals.reviewer'])
+        $ad = Ad::with(['images', 'category', 'subcategory', 'location.parent', 'user', 'moderationActions.admin', 'appeals.reviewer'])
             ->where('id', $id)
             ->where('user_id', $user->id)
             ->first();

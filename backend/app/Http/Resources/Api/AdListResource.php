@@ -13,6 +13,7 @@ class AdListResource extends JsonResource
         $category = $this->relationLoaded('category') ? $this->category : null;
         $location = $this->relationLoaded('location') ? $this->location : null;
         $user = $this->relationLoaded('user') ? $this->user : null;
+        [$state, $lga] = $this->resolveAdLocation($location);
 
         return [
             'id' => $this->id,
@@ -24,8 +25,8 @@ class AdListResource extends JsonResource
             'condition' => $this->condition,
             'negotiable' => (bool) $this->negotiable,
             'short_description' => $this->short_description ?: mb_substr(strip_tags($this->description ?? ''), 0, 120),
-            'state' => $this->state,
-            'lga' => $this->lga,
+            'state' => $state,
+            'lga' => $lga,
             'views' => $this->views,
             'created_at' => $this->created_at?->toIso8601String(),
             'is_verified' => (bool) $this->is_verified,
@@ -84,5 +85,50 @@ class AdListResource extends JsonResource
             'removed_at' => $this->removed_at?->toIso8601String(),
             'freshness_score' => max(0, 100 - (now()->diffInHours($this->created_at) / 24)),
         ];
+    }
+
+    /**
+     * Resolve display state/LGA from the ad's actual location relation/columns.
+     * Handles cases where location_id points to a state or an LGA node.
+     */
+    private function resolveAdLocation($location): array
+    {
+        $state = is_string($this->state) ? trim($this->state) : $this->state;
+        $lga = is_string($this->lga) ? trim($this->lga) : $this->lga;
+        $state = $state !== '' ? $state : null;
+        $lga = $lga !== '' ? $lga : null;
+
+        if ($location) {
+            if (!empty($location->parent_id)) {
+                // Location record is an LGA/city node.
+                $lga = $lga ?: ($location->name ?? null);
+                $parent = $location->relationLoaded('parent') ? $location->parent : null;
+                if ($parent && !empty($parent->name)) {
+                    $state = $parent->name;
+                } elseif (!$state) {
+                    $state = null;
+                }
+            } else {
+                // Location record is a state node.
+                $state = $state ?: ($location->name ?? null);
+            }
+        }
+
+        // Guard against bad data where state column accidentally contains the LGA name.
+        if ($state && $lga && mb_strtolower($state) === mb_strtolower($lga)) {
+            // If location gives us a parent state, prefer it; otherwise keep state only.
+            if ($location && !empty($location->parent_id)) {
+                $parent = $location->relationLoaded('parent') ? $location->parent : null;
+                if ($parent && !empty($parent->name) && mb_strtolower($parent->name) !== mb_strtolower($lga)) {
+                    $state = $parent->name;
+                } else {
+                    $lga = null;
+                }
+            } else {
+                $lga = null;
+            }
+        }
+
+        return [$state, $lga];
     }
 }

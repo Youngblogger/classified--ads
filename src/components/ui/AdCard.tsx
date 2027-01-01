@@ -8,6 +8,7 @@ import { getAdCardImage } from '@/lib/image';
 import { memo, useEffect, useState } from 'react';
 import { subscribeWatermark } from '@/lib/image';
 import { SafeImage } from './SafeImage';
+import { formatAdLocation } from '@/lib/location';
 import VerifiedSellerBadge from '@/components/verification/VerifiedSellerBadge';
 import { formatSellerName } from '@/lib/name-format';
 
@@ -56,11 +57,7 @@ function AdCardComponent({ ad, priority = false }: AdCardProps) {
   const safeSlug = ad.slug && ad.slug !== 'undefined' ? ad.slug : `ad-${safeId}`;
   const safeHref = `/ad/${encodeURIComponent(safeSlug)}`;
 
-  const getLocationDisplay = () => {
-    const stateName = ad.state || (typeof ad.location === 'object' ? ad.location?.name : ad.location) || '';
-    if (stateName && ad.lga) return `${stateName}, ${ad.lga}`;
-    return '';
-  };
+  const getLocationDisplay = () => formatAdLocation(ad as any);
 
   const description = (ad as any).short_description || (ad.description ? ad.description.substring(0, 120) : '');
 

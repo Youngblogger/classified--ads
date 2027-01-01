@@ -207,7 +207,7 @@ export default function EnterpriseSidebar() {
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const { data: apiData, isLoading } = useSWR<MegaMenuData>(
+  const { data: apiData, error: apiError, isLoading, mutate } = useSWR<MegaMenuData>(
     'categories_mega_menu',
     async () => {
       const res = await http.get('/categories/mega-menu');
@@ -236,17 +236,14 @@ export default function EnterpriseSidebar() {
 
   useEffect(() => { setRecentlyViewed(getRecentlyViewed()); }, []);
 
-  const [stableTree, setStableTree] = useState<Category[]>([]);
   const prevTreeRef = useRef<Category[]>([]);
   const tree = useMemo(() => {
     if (apiData?.tree && Array.isArray(apiData.tree) && apiData.tree.length > 0) {
       prevTreeRef.current = apiData.tree;
-      setStableTree(apiData.tree);
       return apiData.tree;
     }
-    if (prevTreeRef.current.length > 0) return prevTreeRef.current;
-    return stableTree;
-  }, [apiData, stableTree]);
+    return prevTreeRef.current;
+  }, [apiData]);
   const trending = apiData?.trending || [];
 
   const rootCats = useMemo(() => {
@@ -469,7 +466,16 @@ export default function EnterpriseSidebar() {
         </div>
         <div className="overflow-y-auto flex-1 pb-20">
           {isLoading && !tree.length ? <SidebarSkeleton /> : !mbCats.length ? (
-            <div className="px-4 py-8 text-center text-gray-400 text-sm">No categories</div>
+            <div className="px-4 py-8 text-center text-sm">
+              {apiError ? (
+                <>
+                  <p className="text-red-600">Failed to load categories.</p>
+                  <button onClick={() => mutate()} className="mt-2 text-primary-600 hover:text-primary-700 font-medium">Retry</button>
+                </>
+              ) : (
+                <p className="text-gray-400">No categories</p>
+              )}
+            </div>
           ) : (
             <div className="py-1">
               {mbCats.map(cat => {
@@ -561,7 +567,16 @@ export default function EnterpriseSidebar() {
             style={{ scrollbarWidth: 'thin', scrollbarColor: '#e5e7eb transparent' }}
           >
             {isLoading && !tree.length ? <SidebarSkeleton /> : !rootCats.length ? (
-              <div className="px-4 py-8 text-center text-gray-400 text-sm">No categories</div>
+              <div className="px-4 py-8 text-center text-sm">
+                {apiError ? (
+                  <>
+                    <p className="text-red-600">Failed to load categories.</p>
+                    <button onClick={() => mutate()} className="mt-2 text-primary-600 hover:text-primary-700 font-medium">Retry</button>
+                  </>
+                ) : (
+                  <p className="text-gray-400">No categories</p>
+                )}
+              </div>
             ) : (
               <div className="py-1">
                 {rootCats.map((cat, index) => {
