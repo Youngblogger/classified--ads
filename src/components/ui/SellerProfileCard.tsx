@@ -41,6 +41,8 @@ interface SellerProfileCardProps {
   showJoinedDate?: boolean;
   showPhone?: boolean;
   showLocation?: boolean;
+  showRateSellerButton?: boolean;
+  onRateSeller?: () => void;
 }
 
 function formatDate(dateString?: string): string {
@@ -127,7 +129,7 @@ function TopSellerPill({ compact = false }: { compact?: boolean }) {
 
 function StarIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" className="text-amber-400 fill-amber-400 flex-shrink-0" aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 24 24" className="text-rating-star fill-rating-star flex-shrink-0" aria-hidden="true">
       <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
     </svg>
   );
@@ -186,6 +188,8 @@ export default function SellerProfileCard({
   showJoinedDate = true,
   showPhone = true,
   showLocation = true,
+  showRateSellerButton = false,
+  onRateSeller,
   className = '',
 }: SellerProfileCardProps) {
   const { user } = useAuthStore();
@@ -291,21 +295,38 @@ export default function SellerProfileCard({
           )}
 
           <div className="flex-1 min-w-0">
-            {/* ROW 1 - Seller identity */}
-            <div className="min-w-0">
-              {sellerId ? (
-                <Link
-                  href={`/seller/${sellerId}`}
-                  className="block font-semibold text-gray-900 truncate hover:text-primary-600 transition-colors"
-                  style={{ fontSize: currentSizes.name, lineHeight: 1.25 }}
-                  title={displayName}
+            {/* ROW 1 - Seller identity + Rate Seller */}
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="min-w-0 flex-1">
+                {sellerId ? (
+                  <Link
+                    href={`/seller/${sellerId}`}
+                    className="block font-semibold text-gray-900 truncate hover:text-primary-600 transition-colors"
+                    style={{ fontSize: currentSizes.name, lineHeight: 1.25 }}
+                    title={displayName}
+                  >
+                    {displayName}
+                  </Link>
+                ) : (
+                  <span className="block font-semibold text-gray-900 truncate" style={{ fontSize: currentSizes.name, lineHeight: 1.25 }} title={displayName}>
+                    {displayName}
+                  </span>
+                )}
+              </div>
+
+              {showRateSellerButton && onRateSeller && !isOwnProfile && (
+                <button
+                  type="button"
+                  onClick={onRateSeller}
+                  className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-primary-500 bg-white px-2.5 py-1.5 text-[13px] font-medium text-primary-600 hover:bg-primary-50 hover:border-primary-600 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:ring-offset-1"
+                  aria-label={`Rate seller ${displayName}`}
+                  title="Rate Seller"
                 >
-                  {displayName}
-                </Link>
-              ) : (
-                <span className="block font-semibold text-gray-900 truncate" style={{ fontSize: currentSizes.name, lineHeight: 1.25 }} title={displayName}>
-                  {displayName}
-                </span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" className="text-primary-500 fill-primary-500 flex-shrink-0" aria-hidden="true">
+                    <path d="M12 2.8l2.95 5.98 6.6.96-4.78 4.66 1.13 6.58L12 17.87 6.1 20.98l1.13-6.58L2.45 9.74l6.6-.96L12 2.8z" />
+                  </svg>
+                  <span className="whitespace-nowrap">Rate Seller</span>
+                </button>
               )}
             </div>
 
@@ -328,7 +349,7 @@ export default function SellerProfileCard({
                 </div>
               ) : showNewSeller ? (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs min-w-0">
-                  <span className="inline-flex items-center rounded-[3px] bg-gray-50 border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                  <span className="inline-flex items-center rounded-[3px] bg-primary-50 border border-primary-200 px-2 py-0.5 text-[11px] font-medium text-primary-700">
                     New seller
                   </span>
                   <span className="text-gray-400">No reviews yet</span>

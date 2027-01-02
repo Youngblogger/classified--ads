@@ -209,7 +209,7 @@ export default function WriteAdReviewModal({ adId, isOpen, onClose, onSuccess }:
                   <Star
                     className={`w-10 h-10 ${
                       star <= (hoverRating || rating)
-                        ? 'fill-yellow-400 text-yellow-400'
+                        ? 'fill-rating-star text-rating-star'
                         : 'fill-gray-200 text-gray-200'
                     }`}
                   />

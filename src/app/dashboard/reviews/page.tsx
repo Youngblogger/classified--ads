@@ -183,7 +183,7 @@ export default function ReviewsPage() {
                   {[1, 2, 3, 4, 5].map((star) => (
                     <Star
                       key={star}
-                      className={`w-5 h-5 ${star <= review.rating ? 'text-amber-400 fill-amber-400' : 'text-gray-300'}`}
+                      className={`w-5 h-5 ${star <= review.rating ? 'text-rating-star fill-rating-star' : 'text-gray-300'}`}
                     />
                   ))}
                 </div>

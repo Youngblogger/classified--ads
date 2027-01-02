@@ -151,8 +151,8 @@ export default function SellerReviewCard({ review, onUpdate }: SellerReviewCardP
                   key={star}
                   className={`w-4 h-4 ${
                     star <= review.rating
-                      ? 'fill-yellow-400 text-yellow-400'
-                      : 'fill-gray-200 text-gray-200'
+                      ? 'fill-rating-star text-rating-star'
+                      : 'fill-rating-empty/40 text-rating-empty'
                   }`}
                 />
               ))}

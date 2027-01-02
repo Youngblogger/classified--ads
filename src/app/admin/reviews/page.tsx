@@ -235,7 +235,7 @@ export default function ReviewsManagementPage() {
           <Star
             key={star}
             className={`${sizeClass} ${
-              star <= rating ? 'fill-yellow-400 text-yellow-400' : 'fill-gray-200 text-gray-200'
+              star <= rating ? 'fill-rating-star text-rating-star' : 'fill-rating-empty/40 text-rating-empty'
             }`}
           />
         ))}

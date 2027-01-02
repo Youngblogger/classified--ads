@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import ResponsiveHeader from '@/components/home/ResponsiveHeader';
 import Footer from '@/components/layout/Footer';
 import SellerProfileCard from '@/components/ui/SellerProfileCard';
+import RateSellerModal from '@/components/reviews/RateSellerModal';
 import RelatedAds from '@/components/ads/RelatedAds';
 import LatestReviews from '@/components/reviews/LatestReviews';
 import AdSpecifications from '@/components/ads/AdSpecifications';
@@ -117,6 +118,7 @@ export default function AdDetailPage() {
   const [showPhone, setShowPhone] = useState(false);
   const [showSharePopup, setShowSharePopup] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
+  const [showRateSellerModal, setShowRateSellerModal] = useState(false);
   const [favoriteAnimating, setFavoriteAnimating] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
@@ -679,34 +681,72 @@ export default function AdDetailPage() {
                   ? formatSellerName(ad.user)
                   : ad?.sellerName || ad?.seller || (ad as any)?.owner_name || 'Unknown Seller';
                 if (!sellerId && !sellerName) return null;
+                const sellerForModal = {
+                  id: sellerId,
+                  name: sellerName,
+                  review_display_name: ad.user?.review_display_name || undefined,
+                  avatar: ad.user?.avatar || null,
+                  full_avatar_url: ad.user?.full_avatar_url || null,
+                  google_avatar: ad.user?.google_avatar || null,
+                  facebook_avatar: ad.user?.facebook_avatar || null,
+                  is_verified_seller: (ad.user as any)?.is_verified_seller || false,
+                  is_top_seller: (ad.user as any)?.is_top_seller || false,
+                };
                 return (
-                  <SellerProfileCard
-                    seller={{
-                      id: sellerId,
-                      name: sellerName,
-                      review_display_name: ad.user?.review_display_name || undefined,
-                      avatar: ad.user?.avatar || null,
-                      full_avatar_url: ad.user?.full_avatar_url || null,
-                      google_avatar: ad.user?.google_avatar || null,
-                      facebook_avatar: ad.user?.facebook_avatar || null,
-                      verified: ad.user?.verified || false,
-                      created_at: ad.user?.created_at || (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
-                      phone: ad.user?.phone || ad.sellerPhone,
-                      state: (ad.user as any)?.state || null,
-                      city: (ad.user as any)?.city || null,
-                      // Seller's registered/profile location (not the ad listing location).
-                      location: (() => { const u: any = ad.user || {}; const st = String(u.state || '').trim(); const city = String(u.city || '').trim(); if (st && city && st.toLowerCase() !== city.toLowerCase()) return `${st}, ${city}`; return st || city || String(u.location || '').trim(); })(),
-                      is_verified: ad.user?.is_verified || false,
-                      is_verified_seller: (ad.user as any)?.is_verified_seller || false,
-                      is_top_seller: (ad.user as any)?.is_top_seller || false,
-                      rating: (ad.user as any)?.rating_avg ?? undefined,
-                      reviews_count: (ad.user as any)?.reviews_count ?? 0,
-                      member_since: (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
-                    }}
-                    showFollowButton={true}
-                    showLocation={true}
-                    showPhone={false}
-                  />
+                  <>
+                    <SellerProfileCard
+                      seller={{
+                        id: sellerId,
+                        name: sellerName,
+                        review_display_name: ad.user?.review_display_name || undefined,
+                        avatar: ad.user?.avatar || null,
+                        full_avatar_url: ad.user?.full_avatar_url || null,
+                        google_avatar: ad.user?.google_avatar || null,
+                        facebook_avatar: ad.user?.facebook_avatar || null,
+                        verified: ad.user?.verified || false,
+                        created_at: ad.user?.created_at || (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
+                        phone: ad.user?.phone || ad.sellerPhone,
+                        state: (ad.user as any)?.state || null,
+                        city: (ad.user as any)?.city || null,
+                        // Seller's registered/profile location (not the ad listing location).
+                        location: (() => { const u: any = ad.user || {}; const st = String(u.state || '').trim(); const city = String(u.city || '').trim(); if (st && city && st.toLowerCase() !== city.toLowerCase()) return `${st}, ${city}`; return st || city || String(u.location || '').trim(); })(),
+                        is_verified: ad.user?.is_verified || false,
+                        is_verified_seller: (ad.user as any)?.is_verified_seller || false,
+                        is_top_seller: (ad.user as any)?.is_top_seller || false,
+                        rating: (ad.user as any)?.rating_avg ?? undefined,
+                        reviews_count: (ad.user as any)?.reviews_count ?? 0,
+                        member_since: (ad.user as any)?.member_since || (ad.user as any)?.joined_date || undefined,
+                      }}
+                      showFollowButton={true}
+                      showLocation={true}
+                      showPhone={false}
+                      showRateSellerButton={!!sellerId && (!user || String(user.id) !== String(sellerId))}
+                      onRateSeller={() => setShowRateSellerModal(true)}
+                    />
+                    {sellerId && (
+                      <RateSellerModal
+                        seller={sellerForModal}
+                        isOpen={showRateSellerModal}
+                        onClose={() => setShowRateSellerModal(false)}
+                        onSuccess={(summary) => {
+                          if (!summary) return;
+                          setAd((prev: any) => {
+                            if (!prev) return prev;
+                            const prevUser = prev.user || {};
+                            return {
+                              ...prev,
+                              user: {
+                                ...prevUser,
+                                rating_avg: summary.average_rating,
+                                rating: summary.average_rating,
+                                reviews_count: summary.total_reviews,
+                              },
+                            };
+                          });
+                        }}
+                      />
+                    )}
+                  </>
                 );
               })()}
 

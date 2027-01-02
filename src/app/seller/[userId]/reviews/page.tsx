@@ -81,7 +81,7 @@ function StarRating({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md
           width={s}
           height={s}
           viewBox="0 0 24 24"
-          className={star <= rating ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300 fill-gray-300'}
+          className={star <= rating ? 'text-rating-star fill-rating-star' : 'text-rating-empty fill-rating-empty/40'}
         >
           <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
         </svg>

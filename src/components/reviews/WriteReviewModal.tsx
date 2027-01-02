@@ -132,7 +132,7 @@ export default function WriteReviewModal({ sellerId, sellerName, isOpen, onClose
         </div>
 
         <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl">
-          <p className="text-sm text-amber-800">
+          <p className="text-sm text-ink-secondary">
             Reviewing: <span className="font-semibold">{sellerName}</span>
           </p>
         </div>
@@ -175,7 +175,7 @@ export default function WriteReviewModal({ sellerId, sellerName, isOpen, onClose
                     <Star
                       className={`w-10 h-10 ${
                         star <= (hoverRating || rating)
-                          ? 'fill-yellow-400 text-yellow-400'
+                          ? 'fill-rating-star text-rating-star'
                           : 'fill-gray-200 text-gray-200'
                       }`}
                     />

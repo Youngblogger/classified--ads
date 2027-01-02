@@ -11,7 +11,7 @@ interface LoadMoreButtonProps {
 const MIN_LOADER_VISIBLE_MS = 600;
 
 function DancingBalls() {
-  const colors = ['#3DB83A', '#00B53F', '#7ED957'];
+  const colors = ['#4CCB97', '#009860', '#A7E8CD'];
 
   return (
     <div className="flex h-10 items-center justify-center gap-1.5" role="status" aria-label="Loading more ads">

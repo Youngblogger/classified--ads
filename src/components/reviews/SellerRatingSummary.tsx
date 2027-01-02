@@ -70,7 +70,7 @@ export default function SellerRatingSummary({
     return (
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-1">
-          <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+          <Star className="w-4 h-4 fill-rating-star text-rating-star" />
           <span className="font-semibold text-dark">{average_rating.toFixed(1)}</span>
         </div>
         <span className="text-sm text-gray-500">({total_reviews} reviews)</span>
@@ -101,10 +101,10 @@ export default function SellerRatingSummary({
                 key={star}
                 className={`w-4 h-4 ${
                   star <= average_rating
-                    ? 'fill-yellow-400 text-yellow-400'
+                    ? 'fill-rating-star text-rating-star'
                     : star - 0.5 <= average_rating
-                    ? 'fill-yellow-400/50 text-yellow-400'
-                    : 'fill-gray-200 text-gray-200'
+                    ? 'fill-rating-star/50 text-rating-star'
+                    : 'fill-rating-empty/40 text-rating-empty'
                 }`}
               />
             ))}

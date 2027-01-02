@@ -291,8 +291,8 @@ export default function AdReviewsPage() {
                           key={star}
                           className={`w-5 h-5 ${
                             star <= summary.average_rating
-                              ? 'fill-yellow-400 text-yellow-400'
-                              : 'fill-gray-200 text-gray-200'
+                              ? 'fill-rating-star text-rating-star'
+                              : 'fill-rating-empty/40 text-rating-empty'
                           }`}
                         />
                       ))}
