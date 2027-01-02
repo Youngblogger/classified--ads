@@ -94,7 +94,7 @@
   body {
     @apply text-slate-800 font-sans;
     position: relative;
-    background-color: #F5F7FA;
+    background-color: #F8FAFC;
     margin: 0;
     padding: 0;
     width: 100%;
@@ -524,8 +524,8 @@
 
 :root {
   --foreground-rgb: 31, 41, 55;
-  --background-start-rgb: 245, 247, 250;
-  --background-end-rgb: 245, 247, 250;
+  --background-start-rgb: 248, 250, 252;
+  --background-end-rgb: 248, 250, 252;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -538,7 +538,7 @@
 
 body {
   color: rgb(var(--foreground-rgb));
-  background-color: #F5F7FA;
+  background-color: #F8FAFC;
   min-height: 100vh;
 }
 

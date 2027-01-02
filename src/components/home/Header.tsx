@@ -494,8 +494,8 @@ export default function Header({
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-[100] w-full pt-[12px]" style={{ backgroundColor: '#3db83a' }}>
-      <div className="shadow-header pb-0" style={{ backgroundColor: '#3db83a' }}>
+    <header className="fixed top-0 left-0 right-0 z-[100] w-full pt-[12px]" style={{ backgroundColor: '#087F5B' }}>
+      <div className="shadow-header pb-0" style={{ backgroundColor: '#087F5B' }}>
         <div className="container-app">
           {/* ROW 1 — Main Header */}
           <div className={cn('flex flex-wrap items-center justify-start gap-3 md:gap-[15px] md:justify-between', resolvedVariant === 'homepage' ? 'min-h-[60px] md:min-h-[74px] md:flex-wrap lg:flex-nowrap' : 'h-16')}>

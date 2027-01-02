@@ -22,7 +22,7 @@ interface RateSellerModalProps {
   };
   isOpen: boolean;
   onClose: () => void;
-  onSuccess?: (summary?: { average_rating: number; total_reviews: number }) => void;
+  onSuccess?: (summary?: { average_rating: number; total_reviews: number; my_rating?: number }) => void;
 }
 
 const RATING_LABELS: Record<number, string> = {
@@ -166,8 +166,9 @@ export default function RateSellerModal({ seller, isOpen, onClose, onSuccess }: 
         average_rating: Number(payload?.rating?.average_rating ?? 0),
         total_reviews: Number(payload?.rating?.total_reviews ?? 0),
       };
+      const result = { ...summary, my_rating: rating };
       setSuccess(summary);
-      onSuccess?.(summary);
+      onSuccess?.(result);
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.response?.data?.error || 'Failed to submit rating. Please try again.');
     } finally {
@@ -347,7 +348,7 @@ export default function RateSellerModal({ seller, isOpen, onClose, onSuccess }: 
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-500/30 min-w-[150px]"
               >
                 {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                {isSubmitting ? 'Submitting...' : 'Submit Rating'}
+                {isSubmitting ? 'Submitting...' : (existingReview ? 'Update Rating' : 'Submit Rating')}
               </button>
             </div>
           </>

@@ -118,7 +118,7 @@ export default function MobileHeader({
       <header
         className="fixed top-0 left-0 right-0 z-[100] transition-shadow duration-300"
         style={{
-          background: '#3db83a',
+          background: '#087F5B',
           boxShadow: hasShadow ? '0 4px 20px rgba(0, 0, 0, 0.15)' : '0 1px 3px rgba(0, 0, 0, 0.08)',
         }}
       >

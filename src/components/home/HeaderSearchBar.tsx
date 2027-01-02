@@ -173,7 +173,7 @@ export default function HeaderSearchBar({
 
   return (
     <div
-      className="w-full bg-[#3db83a] border border-[#3db83a] rounded-[16px] shadow-[0_4px_16px_rgba(15,23,42,0.08)] p-px transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.10)]"
+      className="w-full bg-[#087F5B] border border-[#087F5B] rounded-[16px] shadow-[0_4px_16px_rgba(15,23,42,0.08)] p-px transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(15,23,42,0.10)]"
     >
         <div className="relative flex w-full items-center gap-0 bg-white rounded-[15px]" ref={searchRef}>
           <AllCategoriesMegaMenu

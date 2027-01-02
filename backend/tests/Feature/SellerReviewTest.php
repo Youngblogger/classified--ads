@@ -136,4 +136,33 @@ class SellerReviewTest extends TestCase
         $this->asUser($other)->deleteJson("/api/seller-reviews/{$reviewId}")->assertStatus(404);
         $this->assertDatabaseHas('reviews', ['id' => $reviewId]);
     }
+
+    public function test_rating_only_update_preserves_existing_written_comment(): void
+    {
+        $this->makeChat();
+        $this->asUser($this->buyer)->postJson("/api/sellers/{$this->seller->id}/reviews", [
+            'rating' => 4,
+            'comment' => 'Original written review',
+        ])->assertCreated();
+
+        $reviewId = Review::where('user_id', $this->buyer->id)->where('target_user_id', $this->seller->id)->value('id');
+        $this->assertNotNull($reviewId);
+
+        $res = $this->asUser($this->buyer)->putJson("/api/seller-reviews/{$reviewId}", [
+            'rating' => 5,
+        ]);
+
+        $res->assertOk();
+        $this->assertDatabaseHas('reviews', [
+            'id' => $reviewId,
+            'user_id' => $this->buyer->id,
+            'target_user_id' => $this->seller->id,
+            'rating' => 5,
+            'comment' => 'Original written review',
+        ]);
+
+        $summary = SellerRatingService::getSummary($this->seller->id);
+        $this->assertSame(5.0, (float) $summary['average_rating']);
+        $this->assertSame(1, (int) $summary['total_reviews']);
+    }
 }

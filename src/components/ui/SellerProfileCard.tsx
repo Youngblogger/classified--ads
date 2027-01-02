@@ -42,6 +42,7 @@ interface SellerProfileCardProps {
   showPhone?: boolean;
   showLocation?: boolean;
   showRateSellerButton?: boolean;
+  isRatedByCurrentUser?: boolean;
   onRateSeller?: () => void;
 }
 
@@ -189,6 +190,7 @@ export default function SellerProfileCard({
   showPhone = true,
   showLocation = true,
   showRateSellerButton = false,
+  isRatedByCurrentUser = false,
   onRateSeller,
   className = '',
 }: SellerProfileCardProps) {
@@ -319,13 +321,13 @@ export default function SellerProfileCard({
                   type="button"
                   onClick={onRateSeller}
                   className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-primary-500 bg-white px-2.5 py-1.5 text-[13px] font-medium text-primary-600 hover:bg-primary-50 hover:border-primary-600 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:ring-offset-1"
-                  aria-label={`Rate seller ${displayName}`}
-                  title="Rate Seller"
+                  aria-label={`${isRatedByCurrentUser ? 'Update rating for' : 'Rate seller'} ${displayName}`}
+                  title={isRatedByCurrentUser ? 'Update Rating' : 'Rate Seller'}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" className="text-primary-500 fill-primary-500 flex-shrink-0" aria-hidden="true">
                     <path d="M12 2.8l2.95 5.98 6.6.96-4.78 4.66 1.13 6.58L12 17.87 6.1 20.98l1.13-6.58L2.45 9.74l6.6-.96L12 2.8z" />
                   </svg>
-                  <span className="whitespace-nowrap">Rate Seller</span>
+                  <span className="whitespace-nowrap">{isRatedByCurrentUser ? 'Update Rating' : 'Rate Seller'}</span>
                 </button>
               )}
             </div>

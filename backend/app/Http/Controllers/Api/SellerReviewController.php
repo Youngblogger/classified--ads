@@ -282,10 +282,16 @@ class SellerReviewController extends Controller
             return response()->json(['error' => 'Review not found or unauthorized'], 404);
         }
 
-        $review->update([
+        $update = [
             'rating' => $validated['rating'],
-            'comment' => $validated['comment'] ?? null,
-        ]);
+        ];
+
+        // Preserve existing written comment when a rating-only update is submitted.
+        if ($request->has('comment')) {
+            $update['comment'] = $validated['comment'] ?? null;
+        }
+
+        $review->update($update);
 
         SellerRatingService::clearCache($review->target_user_id);
         \App\Services\CacheService::forgetSellerAdDetailCaches((int) $review->target_user_id);

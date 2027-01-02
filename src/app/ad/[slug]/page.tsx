@@ -119,6 +119,7 @@ export default function AdDetailPage() {
   const [showSharePopup, setShowSharePopup] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [showRateSellerModal, setShowRateSellerModal] = useState(false);
+  const [mySellerRating, setMySellerRating] = useState<number | null>(null);
   const [favoriteAnimating, setFavoriteAnimating] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
@@ -127,6 +128,30 @@ export default function AdDetailPage() {
   const [showFullscreen, setShowFullscreen] = useState(false);
   const { user } = useAuthStore();
   const viewRecordedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const sellerId = (ad as any)?.user?.id ?? (ad as any)?.user_id ?? (ad as any)?.owner_id;
+    if (!user?.id || !sellerId) {
+      setMySellerRating(null);
+      return;
+    }
+    if (String(user.id) === String(sellerId)) {
+      setMySellerRating(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { sellerReviewsApi } = await import('@/lib/api');
+        const res = await sellerReviewsApi.getMyReview(Number(sellerId));
+        const existing = (res.data as any)?.data;
+        if (!cancelled) setMySellerRating(existing?.rating ? Number(existing.rating) : null);
+      } catch {
+        if (!cancelled) setMySellerRating(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [ad, user?.id]);
   
   const minSwipeDistance = 50;
 
@@ -721,6 +746,7 @@ export default function AdDetailPage() {
                       showLocation={true}
                       showPhone={false}
                       showRateSellerButton={!!sellerId && (!user || String(user.id) !== String(sellerId))}
+                      isRatedByCurrentUser={mySellerRating !== null}
                       onRateSeller={() => setShowRateSellerModal(true)}
                     />
                     {sellerId && (
@@ -730,6 +756,9 @@ export default function AdDetailPage() {
                         onClose={() => setShowRateSellerModal(false)}
                         onSuccess={(summary) => {
                           if (!summary) return;
+                          if (typeof summary.my_rating === 'number') {
+                            setMySellerRating(summary.my_rating);
+                          }
                           setAd((prev: any) => {
                             if (!prev) return prev;
                             const prevUser = prev.user || {};
