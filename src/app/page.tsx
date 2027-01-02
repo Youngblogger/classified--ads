@@ -1,8 +1,9 @@
-'use client';
+﻿'use client';
 
 import { useState, useCallback, useEffect } from 'react';
 import Link from 'next/link';
-import { Search, Plus, ArrowUp } from 'lucide-react';
+import Image from 'next/image';
+import { Search, Plus, ArrowUp, ArrowRight } from 'lucide-react';
 import ResponsiveHeader from '@/components/home/ResponsiveHeader';
 import RecommendationFeed from '@/components/marketplace/RecommendationFeed';
 import EnterpriseSidebar from '@/components/home/EnterpriseSidebar';
@@ -22,23 +23,36 @@ import { EmptyState } from '@/components/ui/EmptyState';
 const FALLBACK_IMG = '/fallback-category.svg';
 
 const CATEGORY_IMAGE_MAP: Record<string, string> = {
-  'mobile-phones': 'Mobile-phone',
-  'baby-kids': 'babyandKids',
-  'home-furniture': 'furniture',
-  'health-beauty': 'healthandbeuty',
-  'jobs': 'job',
-  'sports': 'sportandfitness',
-  'sports-fitness': 'sportandfitness',
+  'mobile-phones': 'mobile-phones',
+  'phones-tablets': 'mobile-phones',
+  'baby-kids': 'baby-kids',
+  'home-furniture': 'home-furniture',
+  'health-beauty': 'health-beauty',
+  'jobs': 'jobs',
+  'sports': 'sports',
+  'sports-fitness': 'sports',
+  'sports-outdoors': 'sports',
   'vehicles': 'vehicles',
   'pets': 'pets',
+  'animals-pets': 'pets',
   'property': 'property',
   'services': 'services',
-  'electronics': 'Electronics',
+  'electronics': 'electronics',
   'fashion': 'fashion',
-  'laptops': 'laptop',
-  'pet-food': 'Petfood',
-  'smartwatches': 'smartwatch',
-  'accessories': 'accessories',
+  'fashion-beauty': 'fashion',
+  'agriculture-food': 'agriculture-food',
+  'agriculture': 'agriculture-food',
+  'agriculture-farming': 'agriculture-food',
+  'commercial-equipment-tools': 'commercial-equipment-tools',
+  'commercial-equipment': 'commercial-equipment-tools',
+  'commercial-equipments': 'commercial-equipment-tools',
+  'education-learning': 'education-learning',
+  'hobbies-arts-entertainment': 'hobbies-arts-entertainment',
+  'food-beverages': 'food-beverages',
+  'food-drinks': 'food-beverages',
+  'other': 'other-categories',
+  'other-categories': 'other-categories',
+  'others': 'other-categories',
 };
 
 function getCategoryImageSrc(slug: string) {
@@ -48,6 +62,46 @@ function getCategoryImageSrc(slug: string) {
 
 function handleImgError(e: React.SyntheticEvent<HTMLImageElement>) {
   (e.target as HTMLImageElement).src = FALLBACK_IMG;
+}
+
+function getCategoryAdCount(cat: any): number {
+  const raw = cat?.ad_count ?? cat?.ads_count ?? cat?.listings_count ?? cat?.total_ads ?? 0;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function formatAdCount(count: number): string {
+  if (count >= 1000000) {
+    const v = count / 1000000;
+    return `${v >= 10 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, '')}M+ ads`;
+  }
+  if (count >= 1000) {
+    const v = count / 1000;
+    return `${v >= 10 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, '')}k+ ads`;
+  }
+  if (count === 1) return '1 ad';
+  return `${count} ads`;
+}
+
+function CategoryCardImage({ src, alt }: { src: string; alt: string }) {
+  const [imgSrc, setImgSrc] = useState(src);
+
+  useEffect(() => {
+    setImgSrc(src);
+  }, [src]);
+
+  return (
+    <Image
+      src={imgSrc}
+      alt={alt}
+      width={400}
+      height={300}
+      sizes="(max-width: 639px) 50vw, (max-width: 767px) 33vw, (max-width: 1023px) 25vw, 12.5vw"
+      className="h-full w-full rounded-[5px] object-cover transition-transform duration-200 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:transform-none"
+      loading="lazy"
+      onError={() => setImgSrc(FALLBACK_IMG)}
+    />
+  );
 }
 
 export default function HomePage() {
@@ -89,6 +143,15 @@ export default function HomePage() {
   }, [loadMore]);
 
   const feedAds = recentAds;
+  const topCategories = safeArray(supabaseCategories).filter((cat: any) => cat && !cat.parent_id).slice(0, 16);
+  const desktopRemainder = topCategories.length % 8;
+  const desktopOffset = desktopRemainder === 0 ? 0 : Math.floor((8 - desktopRemainder) / 2) + 1;
+  const desktopLastRowStart = desktopRemainder === 0 ? -1 : Math.floor(topCategories.length / 8) * 8;
+  const desktopOffsetClass =
+    desktopOffset === 2 ? 'xl:col-start-2' :
+    desktopOffset === 3 ? 'xl:col-start-3' :
+    desktopOffset === 4 ? 'xl:col-start-4' :
+    desktopOffset === 5 ? 'xl:col-start-5' : '';
 
   return (
     <div className="min-h-screen flex flex-col relative" style={{ backgroundColor: '#F5F7FA' }} suppressHydrationWarning>
@@ -136,7 +199,7 @@ export default function HomePage() {
             </div>
 
             {/* Desktop Category Grid */}
-            <div className="mb-6">
+            <div className="mb-8 mt-6">
               {catError ? (
                 <div className="text-center py-4 text-sm text-red-600">
                   Failed to load categories.{' '}
@@ -148,31 +211,51 @@ export default function HomePage() {
                   </button>
                 </div>
               ) : catLoading ? (
-                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
-                  {Array.from({ length: 12 }).map((_, i) => (
-                      <div key={i} className="block text-center bg-white rounded-lg p-1 border border-gray-100 animate-pulse">
-                      <div className="w-16 h-16 rounded-full bg-gray-200 mx-auto" />
-                      <div className="h-2.5 bg-gray-200 rounded w-16 mx-auto mt-1" />
+                <div className="grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-[5px]">
+                  {Array.from({ length: 16 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="flex flex-col bg-white rounded-2xl border border-[#E8EDF0] overflow-hidden animate-pulse"
+                    >
+                      <div className="aspect-[4/3] bg-[#F2F8F5]" />
+                      <div className="px-2.5 pt-2 pb-2 space-y-1.5">
+                        <div className="h-3.5 bg-gray-200 rounded w-4/5" />
+                        <div className="h-3.5 bg-gray-200 rounded w-2/3" />
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <div className="h-3 bg-gray-200 rounded w-12" />
+                          <div className="h-6 w-6 bg-gray-200 rounded-full" />
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">
-                  {safeArray(supabaseCategories).filter((cat: any) => cat && !cat.parent_id).slice(0, 12).map((cat: any) => (
+                <div className="grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-[5px]">
+                  {topCategories.map((cat: any, index: number) => (
                     <Link
                       key={cat.id}
                       href={`/category/${cat.slug}`}
-                      className="flex flex-col items-center gap-1 bg-white rounded-lg p-2 border border-gray-100 hover:border-gray-200 hover:shadow-sm hover:-translate-y-0.5 transition-all duration-200"
+                      className={`group flex flex-col bg-white rounded-2xl border border-[#E8EDF0] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden transition-all duration-200 ease-out hover:-translate-y-1 hover:border-[#087F5B] hover:shadow-[0_10px_24px_rgba(15,23,42,0.08)] motion-reduce:transition-none motion-reduce:hover:transform-none ${index === desktopLastRowStart ? desktopOffsetClass : ''}`}
                     >
-                      <img
-                        src={getCategoryImageSrc(cat.slug)}
-                        alt={cat.name}
-                        className="w-16 h-16 object-cover"
-                        loading="lazy"
-                        decoding="async"
-                        onError={handleImgError}
-                      />
-                      <span className="text-[11px] font-bold text-gray-700 text-center leading-snug line-clamp-2">{cat.name}</span>
+                      <div className="aspect-[4/3] overflow-hidden bg-transparent">
+                        <CategoryCardImage
+                          src={getCategoryImageSrc(cat.slug)}
+                          alt={`${cat.name} category`}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-px px-2.5 pt-2 pb-0">
+                        <span className="text-[12px] font-semibold leading-snug text-[#172033] line-clamp-1 xl:text-[13px]">
+                          {cat.name}
+                        </span>
+                        <div className="mt-px flex items-center justify-between gap-2">
+                          <span className="text-[10px] leading-none text-[#64748B]">
+                            {formatAdCount(getCategoryAdCount(cat))}
+                          </span>
+                          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E5F7EF] text-[#087F5B] transition-colors duration-200 group-hover:bg-[#087F5B] group-hover:text-white" aria-hidden="true">
+                            <ArrowRight className="h-3 w-3" />
+                          </span>
+                        </div>
+                      </div>
                     </Link>
                   ))}
                 </div>
@@ -211,7 +294,7 @@ export default function HomePage() {
             </div>
 
             {/* Mobile Category Grid */}
-            <div className="mb-2">
+            <div className="mb-4 px-1">
               {catError ? (
                 <div className="text-center py-2 text-sm text-red-600">
                   Failed to load categories.{' '}
@@ -223,31 +306,48 @@ export default function HomePage() {
                   </button>
                 </div>
               ) : catLoading ? (
-                <div className="grid grid-cols-4 gap-2">
-                  {Array.from({ length: 12 }).map((_, i) => (
-                    <div key={i} className="flex flex-col items-center gap-1 bg-white rounded-lg py-2 px-1.5 border border-gray-100 animate-pulse">
-                      <div className="w-14 h-14 bg-gray-200" />
-                      <div className="h-2 bg-gray-200 rounded w-12" />
+                <div className="grid grid-cols-2 min-[480px]:grid-cols-3 gap-[5px]">
+                  {Array.from({ length: 16 }).map((_, i) => (
+                    <div key={i} className="flex flex-col bg-white rounded-2xl border border-[#E8EDF0] overflow-hidden animate-pulse">
+                      <div className="aspect-[4/3] bg-[#F2F8F5]" />
+                      <div className="px-2.5 pt-2 pb-2 space-y-1.5">
+                        <div className="h-3.5 bg-gray-200 rounded w-4/5" />
+                        <div className="h-3.5 bg-gray-200 rounded w-2/3" />
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <div className="h-3 bg-gray-200 rounded w-12" />
+                          <div className="h-6 w-6 bg-gray-200 rounded-full" />
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="grid grid-cols-4 gap-2">
-                  {safeArray(supabaseCategories).filter((cat: any) => cat && !cat.parent_id).slice(0, 12).map((cat: any) => (
+                <div className="grid grid-cols-2 min-[480px]:grid-cols-3 gap-[5px]">
+                  {topCategories.map((cat: any) => (
                     <Link
                       key={cat.id}
                       href={`/category/${cat.slug}`}
-                      className="flex flex-col items-center gap-1 bg-white rounded-lg py-2 px-1.5 border border-gray-100 active:scale-95 transition-all duration-150"
+                      className="group flex flex-col bg-white rounded-2xl border border-[#E8EDF0] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden transition-all duration-200 ease-out active:scale-[0.99] hover:border-[#087F5B] hover:shadow-[0_10px_24px_rgba(15,23,42,0.08)] motion-reduce:transition-none motion-reduce:transform-none"
                     >
-                      <img
+                      <div className="aspect-[4/3] overflow-hidden bg-transparent">
+                        <CategoryCardImage
                           src={getCategoryImageSrc(cat.slug)}
-                          alt={cat.name}
-                          className="w-14 h-14 object-cover"
-                          loading="lazy"
-                          decoding="async"
-                          onError={handleImgError}
+                          alt={`${cat.name} category`}
                         />
-                      <span className="text-[10px] font-bold text-gray-700 text-center leading-snug line-clamp-2">{cat.name}</span>
+                      </div>
+                      <div className="flex flex-col gap-px px-2.5 pt-2 pb-0">
+                        <span className="text-[12px] font-semibold leading-snug text-[#172033] line-clamp-1">
+                          {cat.name}
+                        </span>
+                        <div className="mt-px flex items-center justify-between gap-2">
+                          <span className="text-[10px] leading-none text-[#64748B]">
+                            {formatAdCount(getCategoryAdCount(cat))}
+                          </span>
+                          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E5F7EF] text-[#087F5B] transition-colors duration-200 group-hover:bg-[#087F5B] group-hover:text-white" aria-hidden="true">
+                            <ArrowRight className="h-3 w-3" />
+                          </span>
+                        </div>
+                      </div>
                     </Link>
                   ))}
                 </div>
@@ -272,7 +372,7 @@ export default function HomePage() {
             ) : adsError ? (
               <div className="text-center py-12">
                 <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-3xl">⚠️</span>
+                  <span className="text-3xl">âš ï¸</span>
                 </div>
                 <h3 className="text-lg font-bold text-dark mb-2">Unable to load ads from server</h3>
                 <p className="text-gray-500 mb-4">Please try again later.</p>
@@ -330,3 +430,7 @@ export default function HomePage() {
     </div>
   );
 }
+
+
+
+

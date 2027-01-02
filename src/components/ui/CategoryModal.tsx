@@ -1,17 +1,19 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { CATEGORIES, type CategoryItem, type SubcategoryItem } from '@/config/categories';
-import { searchCategories } from '@/lib/category-utils';
-import { Search, ChevronLeft, ChevronRight, X, Clock, Car, Home, Smartphone, Monitor, Shirt, Sofa, Briefcase, Wrench, Dog, Heart, Baby, Trophy, Book, Coffee, Sprout } from 'lucide-react';
+import { http } from '@/lib/http-client';
+import { Search, ChevronLeft, ChevronRight, X, Clock, Car, Home, Smartphone, Monitor, Shirt, Sofa, Briefcase, Wrench, Dog, Heart, Baby, Trophy, Book, Coffee, Sprout, Palette, Tag } from 'lucide-react';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
-  Car, Home, Smartphone, Monitor, Shirt, Sofa, Briefcase, Wrench, Dog, Heart, Baby, Trophy, Book, Coffee, Sprout,
+  Car, Home, Smartphone, Monitor, Shirt, Sofa, Briefcase, Wrench, Dog, Heart, Baby, Trophy, Book, Coffee, Sprout, Palette, Tag,
 };
 
 const RECENT_KEY = 'ilist_recent_categories';
 
-function getRecentCategories(): Array<{ id: number; name: string; slug: string; parentSlug: string }> {
+type CategoryItem = { id: number; name: string; slug: string; icon?: string; children: SubcategoryItem[] };
+type SubcategoryItem = { id: number; name: string; slug: string };
+
+function getRecentCategories(): Array<{ id: number; name: string; slug: string; parentSlug: string; parentName?: string }> {
   try {
     const raw = localStorage.getItem(RECENT_KEY);
     if (raw) return JSON.parse(raw);
@@ -19,19 +21,12 @@ function getRecentCategories(): Array<{ id: number; name: string; slug: string; 
   return [];
 }
 
-function saveRecentCategory(cat: { id: number; name: string; slug: string; parentSlug: string }) {
+function saveRecentCategory(cat: { id: number; name: string; slug: string; parentSlug: string; parentName?: string }) {
   try {
-    const recent = getRecentCategories().filter(r => r.id !== cat.id).slice(0, 4);
+    const recent = getRecentCategories().filter(r => !(r.id === cat.id && r.slug === cat.slug)).slice(0, 4);
     recent.unshift(cat);
     localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
   } catch {}
-}
-
-interface CategoryOption {
-  id: number;
-  name: string;
-  slug: string;
-  icon?: string;
 }
 
 interface CategoryModalProps {
@@ -41,24 +36,68 @@ interface CategoryModalProps {
   currentCategoryId?: number | string | null;
 }
 
+function normalizeTree(data: any[]): CategoryItem[] {
+  return (Array.isArray(data) ? data : [])
+    .filter((c: any) => c && !c.parent_id)
+    .map((c: any) => {
+      const rawChildren = Array.isArray(c.active_children)
+        ? c.active_children
+        : Array.isArray(c.activeChildren)
+        ? c.activeChildren
+        : Array.isArray(c.children)
+        ? c.children
+        : [];
+      return {
+        id: Number(c.id),
+        name: String(c.name || ''),
+        slug: String(c.slug || ''),
+        icon: c.icon || 'Tag',
+        children: rawChildren
+          .filter((s: any) => s && s.is_active !== false)
+          .map((s: any) => ({ id: Number(s.id), name: String(s.name || ''), slug: String(s.slug || '') })),
+      };
+    });
+}
+
 export default function CategoryModal({ isOpen, onClose, onSelect, currentCategoryId }: CategoryModalProps) {
   const [step, setStep] = useState<'main' | 'sub'>('main');
   const [selectedParent, setSelectedParent] = useState<CategoryItem | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [focusedIndex, setFocusedIndex] = useState(0);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setStep('main');
-      setSelectedParent(null);
-      setSearchQuery('');
-      setFocusedIndex(0);
-      setTimeout(() => searchInputRef.current?.focus(), 100);
-    }
+    if (!isOpen) return;
+    setStep('main');
+    setSelectedParent(null);
+    setSearchQuery('');
+    setFocusedIndex(0);
+    setTimeout(() => searchInputRef.current?.focus(), 100);
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || categories.length > 0) return;
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    http.get('/categories')
+      .then((res: any) => {
+        if (!active) return;
+        const data = res?.data?.data || [];
+        setCategories(normalizeTree(data));
+      })
+      .catch(() => {
+        if (!active) return;
+        setLoadError('Failed to load categories. Please try again.');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [isOpen, categories.length]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -70,7 +109,6 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
         } else {
           onClose();
         }
-        return;
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -83,16 +121,26 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
     return () => { document.body.style.overflow = ''; };
   }, [isOpen]);
 
-  useEffect(() => {
-    setFocusedIndex(0);
-  }, [searchQuery, step, selectedParent]);
+  useEffect(() => { setFocusedIndex(0); }, [searchQuery, step, selectedParent]);
 
   const recentCategories = useMemo(() => getRecentCategories(), [isOpen]);
 
   const searchResults = useMemo(() => {
-    if (!searchQuery.trim()) return null;
-    return searchCategories(searchQuery);
-  }, [searchQuery]);
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return null;
+    const results: Array<{ parent: CategoryItem; sub: SubcategoryItem }> = [];
+    for (const parent of categories) {
+      for (const sub of parent.children) {
+        if (sub.name.toLowerCase().includes(q) || parent.name.toLowerCase().includes(q)) {
+          results.push({ parent, sub });
+        }
+      }
+      if (parent.name.toLowerCase().includes(q) && parent.children.length === 0) {
+        // no-op: parent without children not selectable as sub
+      }
+    }
+    return results.slice(0, 30);
+  }, [searchQuery, categories]);
 
   const handleSelectMain = (cat: CategoryItem) => {
     setSelectedParent(cat);
@@ -103,13 +151,13 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
 
   const handleSelectSub = (sub: SubcategoryItem) => {
     if (!selectedParent) return;
-    saveRecentCategory({ id: sub.id, name: sub.name, slug: sub.slug, parentSlug: selectedParent.slug });
+    saveRecentCategory({ id: sub.id, name: sub.name, slug: sub.slug, parentSlug: selectedParent.slug, parentName: selectedParent.name });
     onSelect(sub.id, sub.name, `${selectedParent.name} > ${sub.name}`, sub.slug, selectedParent.slug);
     onClose();
   };
 
   const handleSearchSelect = (parent: CategoryItem, sub: SubcategoryItem) => {
-    saveRecentCategory({ id: sub.id, name: sub.name, slug: sub.slug, parentSlug: parent.slug });
+    saveRecentCategory({ id: sub.id, name: sub.name, slug: sub.slug, parentSlug: parent.slug, parentName: parent.name });
     onSelect(sub.id, sub.name, `${parent.name} > ${sub.name}`, sub.slug, parent.slug);
     onClose();
   };
@@ -121,7 +169,7 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
   const items = searchResults
     ? searchResults.map(r => ({ ...r.sub, parent: r.parent }))
     : step === 'main'
-    ? CATEGORIES
+    ? categories
     : selectedParent?.children || [];
 
   const handleKeyNav = useCallback((e: React.KeyboardEvent) => {
@@ -134,18 +182,18 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
       setFocusedIndex(i => Math.max(i - 1, 0));
     } else if (e.key === 'Enter' && focusedIndex >= 0) {
       e.preventDefault();
-      const item = items[focusedIndex];
-      if (!item) return;
       if (searchResults) {
         const r = searchResults[focusedIndex];
         if (r) handleSearchSelect(r.parent, r.sub);
       } else if (step === 'main') {
-        handleSelectMain(item as CategoryItem);
+        const item = items[focusedIndex] as CategoryItem | undefined;
+        if (item) handleSelectMain(item);
       } else {
-        handleSelectSub(item as SubcategoryItem);
+        const item = items[focusedIndex] as SubcategoryItem | undefined;
+        if (item) handleSelectSub(item);
       }
     }
-  }, [items, focusedIndex, searchResults, step, selectedParent]);
+  }, [items, focusedIndex, searchResults, step, selectedParent, onSelect, onClose]);
 
   useEffect(() => {
     if (listRef.current && focusedIndex >= 0) {
@@ -156,7 +204,7 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
 
   if (!isOpen) return null;
 
-  const CatIcon = selectedParent ? ICON_MAP[selectedParent.icon] : null;
+  const CatIcon = selectedParent ? ICON_MAP[selectedParent.icon || 'Tag'] : null;
 
   return (
     <div
@@ -209,27 +257,46 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
         </div>
 
         <div ref={listRef} className="flex-1 overflow-y-auto px-2 pb-4 scrollbar-thin" role="listbox" tabIndex={-1}>
-          {searchQuery && searchResults && searchResults.length === 0 && (
+          {loading && (
+            <div className="p-6 text-center text-gray-500 text-sm">Loading categories...</div>
+          )}
+          {!loading && loadError && (
+            <div className="p-6 text-center text-sm">
+              <p className="text-red-600 mb-2">{loadError}</p>
+              <button onClick={() => { setCategories([]); setLoadError(null); }} className="text-primary-600 font-medium hover:text-primary-700">Retry</button>
+            </div>
+          )}
+          {!loading && !loadError && searchQuery && searchResults && searchResults.length === 0 && (
             <div className="p-6 text-center text-gray-500 text-sm">
               No categories found for &quot;{searchQuery}&quot;
             </div>
           )}
 
-          {!searchQuery && step === 'main' && recentCategories.length > 0 && (
+          {!loading && !loadError && !searchQuery && step === 'main' && recentCategories.length > 0 && (
             <div className="px-2 pt-1 pb-2">
               <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-2">
                 <Clock className="w-3 h-3" />
                 <span>Recent</span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {recentCategories.map(rc => {
-                  const cat = CATEGORIES.find(c => c.slug === rc.parentSlug);
-                  const Icon = cat ? ICON_MAP[cat.icon] : null;
+                {recentCategories.map((rc, idx) => {
+                  const cat = categories.find(c => c.slug === rc.parentSlug);
+                  const Icon = cat ? ICON_MAP[cat.icon || 'Tag'] : null;
                   return (
                     <button
-                      key={rc.id}
+                      key={`${rc.id}-${rc.slug}-${idx}`}
                       onClick={() => {
-                        onSelect(rc.id, rc.name, getBreadcrumb(rc.slug), rc.slug, rc.parentSlug);
+                        const parent = cat || categories.find(c => c.slug === rc.parentSlug);
+                        const sub = parent?.children.find(s => s.slug === rc.slug || s.id === rc.id);
+                        if (parent && sub) {
+                          saveRecentCategory({ id: sub.id, name: sub.name, slug: sub.slug, parentSlug: parent.slug, parentName: parent.name });
+                          onSelect(sub.id, sub.name, `${parent.name} > ${sub.name}`, sub.slug, parent.slug);
+                          onClose();
+                          return;
+                        }
+                        if (categories.length > 0) return;
+                        const parentName = rc.parentName || cat?.name || '';
+                        onSelect(rc.id, rc.name, parentName ? `${parentName} > ${rc.name}` : rc.name, rc.slug, rc.parentSlug);
                         onClose();
                       }}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 hover:bg-primary-50 text-gray-700 hover:text-primary-600 rounded-full text-xs font-medium transition-colors border border-gray-100"
@@ -243,21 +310,17 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
             </div>
           )}
 
-          {searchResults
+          {!loading && !loadError && (searchResults
             ? searchResults.map((r, i) => (
                 <button
                   key={`${r.parent.id}-${r.sub.id}`}
                   onClick={() => handleSearchSelect(r.parent, r.sub)}
-                  className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left transition-colors ${
-                    i === focusedIndex ? 'bg-primary-50 text-primary-700' : 'hover:bg-gray-50 text-gray-700'
-                  }`}
+                  className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left transition-colors ${i === focusedIndex ? 'bg-primary-50 text-primary-700' : 'hover:bg-gray-50 text-gray-700'}`}
                   role="option"
                   aria-selected={i === focusedIndex}
                 >
                   <span className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center shrink-0 text-lg">
-                    {ICON_MAP[r.parent.icon] ? (
-                      (() => { const Icon = ICON_MAP[r.parent.icon]; return <Icon className="w-5 h-5 text-gray-600" />; })()
-                    ) : '📦'}
+                    {ICON_MAP[r.parent.icon || 'Tag'] ? (() => { const Icon = ICON_MAP[r.parent.icon || 'Tag']; return <Icon className="w-5 h-5 text-gray-600" />; })() : '📦'}
                   </span>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium truncate">{r.sub.name}</div>
@@ -266,15 +329,13 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
                 </button>
               ))
             : step === 'main'
-            ? CATEGORIES.map((cat, i) => {
-                const Icon = ICON_MAP[cat.icon];
+            ? categories.map((cat, i) => {
+                const Icon = ICON_MAP[cat.icon || 'Tag'];
                 return (
                   <button
                     key={cat.id}
                     onClick={() => handleSelectMain(cat)}
-                    className={`w-full flex items-center gap-3 px-3 py-3.5 rounded-xl text-left transition-colors ${
-                      i === focusedIndex ? 'bg-primary-50 text-primary-700' : 'hover:bg-gray-50 text-gray-700'
-                    }`}
+                    className={`w-full flex items-center gap-3 px-3 py-3.5 rounded-xl text-left transition-colors ${i === focusedIndex ? 'bg-primary-50 text-primary-700' : 'hover:bg-gray-50 text-gray-700'}`}
                     role="option"
                     aria-selected={i === focusedIndex}
                   >
@@ -288,24 +349,22 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
                   </button>
                 );
               })
-            : selectedParent?.children.map((sub, i) => (
+            : (selectedParent?.children || []).map((sub, i) => (
                 <button
                   key={sub.id}
                   onClick={() => handleSelectSub(sub)}
-                  className={`w-full flex items-center gap-3 px-3 py-3.5 rounded-xl text-left transition-colors ${
-                    i === focusedIndex ? 'bg-primary-50 text-primary-700' : 'hover:bg-gray-50 text-gray-700'
-                  }`}
+                  className={`w-full flex items-center gap-3 px-3 py-3.5 rounded-xl text-left transition-colors ${i === focusedIndex ? 'bg-primary-50 text-primary-700' : 'hover:bg-gray-50 text-gray-700'}`}
                   role="option"
                   aria-selected={i === focusedIndex}
                 >
                   <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center shrink-0">
-                    {CatIcon ? <CatIcon className="w-5 h-5 text-gray-600" /> : <span className="text-lg">📄</span>}
+                    {CatIcon ? <CatIcon className="w-5 h-5 text-gray-600" /> : <span className="text-lg">📦</span>}
                   </span>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium">{sub.name}</div>
                   </div>
                 </button>
-              ))
+              )))
           }
         </div>
       </div>
@@ -332,12 +391,4 @@ export default function CategoryModal({ isOpen, onClose, onSelect, currentCatego
       `}</style>
     </div>
   );
-}
-
-function getBreadcrumb(slug: string): string {
-  for (const cat of CATEGORIES) {
-    const sub = cat.children.find(s => s.slug === slug);
-    if (sub) return `${cat.name} > ${sub.name}`;
-  }
-  return slug;
 }

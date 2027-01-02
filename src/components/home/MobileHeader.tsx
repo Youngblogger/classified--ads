@@ -254,9 +254,9 @@ export default function MobileHeader({
                 className="flex items-center gap-2.5 w-full px-3.5 py-3 bg-slate-50/80 rounded-xl border border-slate-200 active:bg-slate-100 hover:border-slate-300 transition-colors cursor-pointer text-left"
                 aria-label="Open search"
               >
-                <Search className="w-4 h-4 text-primary-600 flex-shrink-0" />
+                <Search className="w-4 h-4 text-[#065F46] flex-shrink-0" />
                 <span className="text-[13px] text-slate-500 flex-1 truncate">Search phones, cars, properties...</span>
-                <span className="hidden xs:inline-flex items-center px-2.5 py-1 rounded-lg bg-primary-600 text-white text-[11px] font-semibold shrink-0">
+                <span className="hidden xs:inline-flex items-center px-2.5 py-1 rounded-lg bg-[#065F46] text-white text-[11px] font-semibold shrink-0">
                   Search
                 </span>
               </button>

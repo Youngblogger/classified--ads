@@ -253,7 +253,7 @@ export default function HeaderSearchBar({
         <button
           onClick={onSearch}
           type="button"
-          className="h-[50px] px-3 lg:px-5 inline-flex items-center justify-center gap-2 rounded-none bg-primary-600 text-white text-sm font-semibold shadow-sm hover:bg-primary-700 active:bg-primary-800 transition-colors shrink-0"
+          className="h-[50px] px-3 lg:px-5 inline-flex items-center justify-center gap-2 rounded-none bg-[#065F46] text-white text-sm font-semibold shadow-sm hover:bg-[#059669] active:bg-[#047857] transition-colors shrink-0"
           aria-label="Search listings"
         >
           <Search className="w-4 h-4" />

@@ -134,6 +134,7 @@ const nextConfig = {
     localPatterns: [
       { pathname: '/images/**' },
       { pathname: '/icons/**' },
+      { pathname: '/categoryPictures/**' },
       { pathname: '/placeholder-image.svg' },
       { pathname: '/placeholder-image.*' },
       { pathname: '/fallback-category.svg' },

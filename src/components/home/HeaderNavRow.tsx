@@ -30,7 +30,7 @@ export default function HeaderNavRow({ variant }: HeaderNavRowProps) {
     http.get('/categories')
       .then((res) => {
         if (active && Array.isArray(res.data?.data)) {
-          setNavCategories(res.data.data.slice(0, 12));
+          setNavCategories(res.data.data.slice(0, 16));
         }
       })
       .catch(() => {});
