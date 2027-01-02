@@ -97,7 +97,7 @@ function CategoryCardImage({ src, alt }: { src: string; alt: string }) {
       width={400}
       height={300}
       sizes="(max-width: 639px) 50vw, (max-width: 767px) 33vw, (max-width: 1023px) 25vw, 12.5vw"
-      className="h-full w-full rounded-[5px] object-cover transition-transform duration-200 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:transform-none"
+      className="h-full w-full rounded-[10px] object-cover transition-transform duration-200 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:transform-none"
       loading="lazy"
       onError={() => setImgSrc(FALLBACK_IMG)}
     />
@@ -211,11 +211,11 @@ export default function HomePage() {
                   </button>
                 </div>
               ) : catLoading ? (
-                <div className="grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-[5px]">
+                <div className="grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-[8px]">
                   {Array.from({ length: 16 }).map((_, i) => (
                     <div
                       key={i}
-                      className="flex flex-col bg-white rounded-2xl border border-[#E8EDF0] overflow-hidden animate-pulse"
+                      className="flex flex-col bg-white rounded-[8px] border border-[#E8EDF0] overflow-hidden animate-pulse"
                     >
                       <div className="aspect-[4/3] bg-[#F2F8F5]" />
                       <div className="px-2.5 pt-2 pb-2 space-y-1.5">
@@ -230,14 +230,14 @@ export default function HomePage() {
                   ))}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-[5px]">
+                <div className="grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-[8px]">
                   {topCategories.map((cat: any, index: number) => (
                     <Link
                       key={cat.id}
                       href={`/category/${cat.slug}`}
-                      className={`group flex flex-col bg-white rounded-2xl border border-[#E8EDF0] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden transition-all duration-200 ease-out hover:-translate-y-1 hover:border-[#087F5B] hover:shadow-[0_10px_24px_rgba(15,23,42,0.08)] motion-reduce:transition-none motion-reduce:hover:transform-none ${index === desktopLastRowStart ? desktopOffsetClass : ''}`}
+                      className={`group flex flex-col bg-white rounded-[8px] border border-[#E8EDF0] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden transition-all duration-200 ease-out hover:-translate-y-1 hover:border-[#087F5B] hover:shadow-[0_10px_24px_rgba(15,23,42,0.08)] motion-reduce:transition-none motion-reduce:hover:transform-none ${index === desktopLastRowStart ? desktopOffsetClass : ''}`}
                     >
-                      <div className="aspect-[4/3] overflow-hidden bg-transparent">
+                      <div className="aspect-[6/5] overflow-hidden bg-transparent">
                         <CategoryCardImage
                           src={getCategoryImageSrc(cat.slug)}
                           alt={`${cat.name} category`}
@@ -306,9 +306,9 @@ export default function HomePage() {
                   </button>
                 </div>
               ) : catLoading ? (
-                <div className="grid grid-cols-2 min-[480px]:grid-cols-3 gap-[5px]">
+                <div className="grid grid-cols-2 min-[480px]:grid-cols-3 gap-[8px]">
                   {Array.from({ length: 16 }).map((_, i) => (
-                    <div key={i} className="flex flex-col bg-white rounded-2xl border border-[#E8EDF0] overflow-hidden animate-pulse">
+                    <div key={i} className="flex flex-col bg-white rounded-[8px] border border-[#E8EDF0] overflow-hidden animate-pulse">
                       <div className="aspect-[4/3] bg-[#F2F8F5]" />
                       <div className="px-2.5 pt-2 pb-2 space-y-1.5">
                         <div className="h-3.5 bg-gray-200 rounded w-4/5" />
@@ -322,14 +322,14 @@ export default function HomePage() {
                   ))}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 min-[480px]:grid-cols-3 gap-[5px]">
+                <div className="grid grid-cols-2 min-[480px]:grid-cols-3 gap-[8px]">
                   {topCategories.map((cat: any) => (
                     <Link
                       key={cat.id}
                       href={`/category/${cat.slug}`}
-                      className="group flex flex-col bg-white rounded-2xl border border-[#E8EDF0] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden transition-all duration-200 ease-out active:scale-[0.99] hover:border-[#087F5B] hover:shadow-[0_10px_24px_rgba(15,23,42,0.08)] motion-reduce:transition-none motion-reduce:transform-none"
+                      className="group flex flex-col bg-white rounded-[8px] border border-[#E8EDF0] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden transition-all duration-200 ease-out active:scale-[0.99] hover:border-[#087F5B] hover:shadow-[0_10px_24px_rgba(15,23,42,0.08)] motion-reduce:transition-none motion-reduce:transform-none"
                     >
-                      <div className="aspect-[4/3] overflow-hidden bg-transparent">
+                      <div className="aspect-[6/5] overflow-hidden bg-transparent">
                         <CategoryCardImage
                           src={getCategoryImageSrc(cat.slug)}
                           alt={`${cat.name} category`}
@@ -430,6 +430,13 @@ export default function HomePage() {
     </div>
   );
 }
+
+
+
+
+
+
+
 
 
 
